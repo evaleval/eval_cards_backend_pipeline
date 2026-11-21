@@ -384,3 +384,94 @@ def test_canonical_spelling_still_wins_without_a_scoped_alias(con):
 
     assert ov["ev_s1#0"] == "math"
     assert ov["ev_s2#0"] == "gsm8k"
+
+
+def test_dataset_scoped_row_keeps_its_placement(con):
+    """One reward-bench folder holds RewardBench and RewardBench 2 records,
+    and both name a part `Safety`. Stage C placed the RewardBench 2 row by its
+    own stated dataset; slice promotion resolves `Safety` by the folder and
+    would move it back to RewardBench's Safety. The dataset placement stands;
+    the same override still lands on a row Stage C did not place that way."""
+    _make_canonical_benchmarks(con, [
+        ("rewardbench", None),
+        ("rewardbench-safety", "rewardbench"),
+        ("rewardbench-chat", "rewardbench"),
+        ("rewardbench-2", None),
+        ("rewardbench-2-safety", "rewardbench-2"),
+        ("rewardbench-2-ties", "rewardbench-2"),
+    ])
+    _make_aliases(con, [
+        ("RewardBench", "rewardbench", "benchmark", "confirmed", None),
+        ("RewardBench 2", "rewardbench-2", "benchmark", "confirmed", None),
+        ("Safety", "rewardbench-safety", "benchmark", "confirmed", None),
+        ("Chat", "rewardbench-chat", "benchmark", "confirmed", None),
+        ("Ties", "rewardbench-2-ties", "benchmark", "confirmed", None),
+    ])
+    a, b = "rb2-scoped", "rb2-unscoped"
+    _make_results_exploded(con, [
+        (a, 0, "reward-bench", "RewardBench 2", "Safety"),
+        (a, 1, "reward-bench", "RewardBench 2", "Ties"),
+        (b, 0, "reward-bench", "RewardBench 2", "Safety"),
+        (b, 1, "reward-bench", "RewardBench 2", "Ties"),
+    ])
+    con.execute(
+        "CREATE TABLE results_resolved AS "
+        "SELECT *, "
+        "  CASE WHEN evaluation_name = 'Safety' THEN 'rewardbench-2-safety' "
+        "       ELSE 'rewardbench-2-ties' END AS benchmark_id, "
+        "  CASE WHEN evaluation_name = 'Safety' AND evaluation_id = ? "
+        "       THEN 'dataset_scoped' ELSE 'exact' END "
+        "    AS benchmark_resolution_strategy "
+        "FROM results_exploded",
+        [a],
+    )
+
+    slice_promotion.apply_overrides(con)
+
+    got = dict(con.execute(
+        "SELECT evaluation_id, (benchmark_id, benchmark_resolution_strategy) "
+        "FROM results_resolved WHERE evaluation_name = 'Safety'"
+    ).fetchall())
+    assert got[a] == ("rewardbench-2-safety", "dataset_scoped")
+    assert got[b] == ("rewardbench-safety", "slice_promotion")
+
+
+def test_a_plus_spelling_does_not_take_its_base_benchmarks_name(con):
+    """`MBPP+` slugs to `mbpp`. Keyed by that slug, its alias overwrote the
+    exact `mbpp` alias, and every MBPP row was filed under MBPP+. Exact
+    spellings and normalized keys are separate, and the normalization keeps
+    `+`."""
+    _make_canonical_benchmarks(con, [("mbpp", None), ("mbpp-plus", None)])
+    _make_aliases(con, [
+        ("mbpp", "mbpp", "benchmark", "confirmed", None),
+        ("MBPP+", "mbpp-plus", "benchmark", "confirmed", None),
+    ])
+    _make_results_exploded(con, [
+        ("plain", 0, "mbpp", "mbpp", "mbpp"),
+        ("llm", 0, "llm-stats", "MBPP", "llm_stats.mbpp"),
+        ("plus", 0, "llm-stats", "MBPP+", "llm_stats.mbpp"),
+    ])
+    slice_promotion.compute_overrides(con)
+    got = dict(con.execute(
+        "SELECT source_record_path, canonical_id FROM slice_promotion_overrides"
+    ).fetchall())
+    assert got["plain.json"] == "mbpp"
+    assert got["llm.json"] == "mbpp"
+    assert got["plus.json"] == "mbpp-plus"
+
+
+def test_a_normalized_key_two_canonicals_claim_answers_nothing(con):
+    _make_canonical_benchmarks(con, [("a-one", None), ("a-two", None)])
+    _make_aliases(con, [
+        ("Foo Bar", "a-one", "benchmark", "confirmed", None),
+        ("foo-bar", "a-two", "benchmark", "confirmed", None),
+    ])
+    _make_results_exploded(con, [("x", 0, "src", "FOO BAR", "foo")])
+    slice_promotion.compute_overrides(con)
+    assert con.execute(
+        "SELECT canonical_id FROM slice_promotion_overrides"
+    ).fetchall() == []
+    # An exact spelling still answers.
+    assert slice_promotion.resolve_canonical(
+        "foo-bar", set(), *slice_promotion._load_registry_maps(con)[1:3]
+    ) == "a-two"

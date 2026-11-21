@@ -3354,6 +3354,9 @@ def build_comparison_index(con, snapshot_meta: dict) -> dict:
             -- and the comparison bounds silently come back NULL.
             LEFT JOIN canonical_metrics cmm ON cmm.id = r.metric_base_id
             WHERE m.grain = 'benchmark'
+              -- a merged metric whose cells disagree on direction states
+              -- none, and has no best score per model to compare
+              AND m.lower_is_better IS NOT NULL
               AND r.score_canonical IS NOT NULL
               AND r.model_route_id IS NOT NULL
               AND r.is_headline

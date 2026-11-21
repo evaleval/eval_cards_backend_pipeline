@@ -1,5 +1,5 @@
 {
-  "cache_schema_version": 25,
+  "cache_schema_version": 27,
   "tables": {
     "aliases": [
       ["raw_value", "VARCHAR"],
@@ -28,7 +28,8 @@
       ["scale_factor", "DOUBLE"],
       ["scale_offset", "DOUBLE"],
       ["source_config", "VARCHAR"],
-      ["note", "VARCHAR"]
+      ["note", "VARCHAR"],
+      ["lower_is_better", "BOOLEAN"]
     ],
     "benchmarks": [
       ["snapshot_id", "TIMESTAMP"],
@@ -291,6 +292,7 @@
       ["metric_display_name", "VARCHAR"],
       ["metric_unit", "VARCHAR"],
       ["lower_is_better", "BOOLEAN"],
+      ["lower_is_better_source", "VARCHAR"],
       ["derived_tags", "VARCHAR"],
       ["min_score", "DOUBLE"],
       ["max_score", "DOUBLE"],
@@ -472,6 +474,7 @@
       ["metric_kind", "VARCHAR"],
       ["metric_unit", "VARCHAR"],
       ["lower_is_better", "BOOLEAN"],
+      ["lower_is_better_source", "VARCHAR"],
       ["min_score", "DOUBLE"],
       ["max_score", "DOUBLE"],
       ["metric_kind_provenance", "VARCHAR"],
@@ -610,6 +613,7 @@
       ["metric_kind", "VARCHAR"],
       ["metric_unit", "VARCHAR"],
       ["lower_is_better", "BOOLEAN"],
+      ["lower_is_better_source", "VARCHAR"],
       ["min_score", "DOUBLE"],
       ["max_score", "DOUBLE"],
       ["metric_kind_provenance", "VARCHAR"],
@@ -736,6 +740,7 @@
       ["metric_kind", "VARCHAR"],
       ["metric_unit", "VARCHAR"],
       ["lower_is_better", "BOOLEAN"],
+      ["lower_is_better_source", "VARCHAR"],
       ["min_score", "DOUBLE"],
       ["max_score", "DOUBLE"],
       ["metric_kind_provenance", "VARCHAR"],
@@ -942,13 +947,17 @@
       ["evaluation_result_id", "VARCHAR"],
       ["fact_id", "VARCHAR"],
       ["_model_raw", "VARCHAR"],
-      ["_benchmark_id_structured", "VARCHAR"],
-      ["_benchmark_raw", "VARCHAR"],
       ["_metric_id_structured", "VARCHAR"],
       ["_metric_qualifier", "VARCHAR"],
       ["_metric_extracted", "VARCHAR"],
       ["_metric_name_wins", "BOOLEAN"],
       ["_metric_raw", "VARCHAR"],
+      ["_metric_id_resolved", "VARCHAR"],
+      ["_benchmark_id_structured", "VARCHAR"],
+      ["_benchmark_raw", "VARCHAR"],
+      ["_dataset_name", "VARCHAR"],
+      ["_benchmark_id_dataset", "VARCHAR"],
+      ["_benchmark_dataset_evidence", "VARCHAR"],
       ["_org_raw", "VARCHAR"],
       ["_harness_raw", "VARCHAR"],
       ["model_raw", "VARCHAR"],

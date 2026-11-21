@@ -40,7 +40,10 @@ from eval_card_backend.canonicalise.cache import (
     validate_letter,
 )
 from eval_card_backend import datafix
-from eval_card_backend.canonicalise.resolver_setup import register_udfs
+from eval_card_backend.canonicalise.resolver_setup import (
+    register_udfs,
+    require_resolver_api,
+)
 from eval_card_backend.config import (
     BENCHMARK_METADATA_DATASET_REPO,
     EEE_DATASET_REPO,
@@ -420,6 +423,7 @@ def run(
             "Metric resolution falls back to description extraction only.",
             registry_root,
         )
+    require_resolver_api(resolver)
     register_udfs(con, resolver, metric_catch_all_ids)
 
     # Restore cached prior outputs when starting mid-pipeline. Each table

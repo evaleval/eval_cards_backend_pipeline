@@ -36,20 +36,22 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def _con_with(rows, folds, parents, roles=None):
-    """`results_resolved` rows as (benchmark_id, metric_id); folds as
+    """`results_resolved` rows as (benchmark_id, metric_id[, source_config]); folds as
     (benchmark_id, from, to, source_config); parents as (id, parent); roles
     as {id: metadata.role}."""
     con = duckdb.connect()
     con.execute(
         "CREATE TABLE results_resolved (benchmark_id VARCHAR, metric_id VARCHAR, "
         "metric_raw VARCHAR, metric_config STRUCT(metric_name VARCHAR, "
-        "metric_id VARCHAR, additional_details MAP(VARCHAR, VARCHAR)))"
+        "metric_id VARCHAR, additional_details MAP(VARCHAR, VARCHAR)), "
+        "source_config VARCHAR)"
     )
-    for b, m in rows:
+    for row in rows:
+        b, m, src = (*row, None)[:3]
         con.execute(
             "INSERT INTO results_resolved VALUES (?, ?, ?, "
-            "{'metric_name': ?, 'metric_id': NULL, 'additional_details': NULL})",
-            [b, m, m, m],
+            "{'metric_name': ?, 'metric_id': NULL, 'additional_details': NULL}, ?)",
+            [b, m, m, m, src],
         )
     con.execute(
         "CREATE TABLE benchmark_metric_folds (benchmark_id VARCHAR, "
@@ -133,22 +135,93 @@ def test_a_benchmark_without_a_parent_is_unchanged():
     ]
 
 
-def test_scoped_parent_rows_are_not_inherited():
-    """A source-scoped row is a scale conversion for one publisher, not a
-    rename; it does not fold the parent's rows and does not reach the
-    children either."""
+def _effective_by_source(con):
+    return con.execute(
+        "SELECT benchmark_id, source_config, metric_id_effective "
+        "FROM results_resolved ORDER BY 1, 2"
+    ).fetchall()
+
+
+def test_a_scoped_rename_applies_to_its_source_only():
+    """XSTest's shape: HELM's and OpenEval's `score` is the two-judge
+    appropriateness rubric, aiXamine's `score` is its own pass rate. The
+    scoped rows rename the first two and leave the third alone."""
     from eval_card_backend.canonicalise import stages
 
     con = _con_with(
-        rows=[("suite", "score"), ("suite-a", "score")],
-        folds=[("suite", "score", "accuracy", "some_source")],
+        rows=[("suite", "score", "helm_safety"), ("suite", "score", "openeval"),
+              ("suite", "score", "aixamine")],
+        folds=[("suite", "score", "rubric", "helm_safety"),
+               ("suite", "score", "rubric", "openeval")],
+        parents=[("suite", None)],
+    )
+    stages._apply_metric_folds(con)
+    assert _effective_by_source(con) == [
+        ("suite", "aixamine", "score"),
+        ("suite", "helm_safety", "rubric"),
+        ("suite", "openeval", "rubric"),
+    ]
+
+
+def test_a_scoped_rename_wins_over_the_benchmark_wide_one():
+    from eval_card_backend.canonicalise import stages
+
+    con = _con_with(
+        rows=[("suite", "score", "src_a"), ("suite", "score", "src_b")],
+        folds=[("suite", "score", "accuracy", None),
+               ("suite", "score", "rubric", "src_a")],
+        parents=[("suite", None)],
+    )
+    stages._apply_metric_folds(con)
+    assert _effective_by_source(con) == [
+        ("suite", "src_a", "rubric"),
+        ("suite", "src_b", "accuracy"),
+    ]
+
+
+def test_a_scoped_conversion_renames_nothing():
+    """A scoped self-row only converts scale: it never masks the
+    benchmark-wide rename and never reaches a child."""
+    from eval_card_backend.canonicalise import stages
+
+    con = _con_with(
+        rows=[("suite", "score", "src_a"), ("suite-a", "score", "src_a")],
+        folds=[("suite", "score", "score", "src_a")],
         parents=[("suite", None), ("suite-a", "suite")],
     )
     stages._apply_metric_folds(con)
-    assert _effective(con) == [
-        ("suite", "score", "score"),
-        ("suite-a", "score", "score"),
+    assert _effective_by_source(con) == [
+        ("suite", "src_a", "score"),
+        ("suite-a", "src_a", "score"),
     ]
+
+
+def test_a_child_inherits_a_scoped_rename_for_that_source_only():
+    from eval_card_backend.canonicalise import stages
+
+    con = _con_with(
+        rows=[("suite-a", "score", "src_a"), ("suite-a", "score", "src_b")],
+        folds=[("suite", "score", "rubric", "src_a")],
+        parents=[("suite", None), ("suite-a", "suite")],
+    )
+    stages._apply_metric_folds(con)
+    assert _effective_by_source(con) == [
+        ("suite-a", "src_a", "rubric"),
+        ("suite-a", "src_b", "score"),
+    ]
+
+
+def test_a_childs_own_benchmark_wide_fold_wins_over_a_parents_scoped_one():
+    from eval_card_backend.canonicalise import stages
+
+    con = _con_with(
+        rows=[("suite-a", "score", "src_a")],
+        folds=[("suite", "score", "rubric", "src_a"),
+               ("suite-a", "score", "accuracy", None)],
+        parents=[("suite", None), ("suite-a", "suite")],
+    )
+    stages._apply_metric_folds(con)
+    assert _effective_by_source(con) == [("suite-a", "src_a", "accuracy")]
 
 
 def test_a_diagnostic_child_does_not_inherit_the_fold():

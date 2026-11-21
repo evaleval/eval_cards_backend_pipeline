@@ -993,6 +993,9 @@ _DIM_SCHEMAS: dict[str, list[tuple[str, str]]] = {
         # through to the scale classifier.
         ("source_config", "VARCHAR"),
         ("note", "VARCHAR"),
+        # The benchmark's own direction for `to_metric_id`, overriding the
+        # registry metric's default. NULL = no override (older snapshots too).
+        ("lower_is_better", "BOOLEAN"),
     ],
     # canonical_metrics — registry has score_type/lower_is_better/min/max
     # today; metric_kind / metric_unit are forward-looking. score_type stays
@@ -1519,18 +1522,6 @@ def stage_c_resolve_identities(con) -> None:
             SELECT
                 *,
                 model_info.id                                                     AS _model_raw,
-                -- Structured-name pre-step: for a dotted evaluation_name, the
-                -- segments are probed against the benchmark vocabulary and the
-                -- most specific surface form the registry knows wins
-                -- (bbq.bbq.overall → bbq; MMLU.MMLU-Pro.overall → MMLU-Pro;
-                -- vals_ai.mmlu_pro.biology → mmlu pro biology). NULL for every
-                -- name where no segment resolves, so those fall through to the
-                -- clean_eval_name spelling (source and declared namespace
-                -- segments dropped, metric tail dropped).
-                resolve_structured_benchmark_id(evaluation_name, source_config)   AS _benchmark_id_structured,
-                COALESCE(
-                    resolve_structured_benchmark_raw(evaluation_name, source_config),
-                    clean_eval_name_udf(evaluation_name, source_config))          AS _benchmark_raw,
                 -- Structured-id pre-step: positionless registry-membership
                 -- resolution over the namespaced metric_config.metric_id
                 -- segments (lmarena.elo.overall → elo). A registry-flagged
@@ -1575,12 +1566,72 @@ def stage_c_resolve_identities(con) -> None:
                 -- ('mean', 'score', 'Codegolf v2.2 benchmark'); a row whose
                 -- metric_name now resolves no longer carries the extraction
                 -- literal there.
+                -- An extracted phrase the registry does not know is a guess
+                -- at free text (a slice label, the subject of a sentence),
+                -- so a record that itself states a catch-all metric keeps
+                -- that statement (udfs.metric_stated_catch_all).
                 CASE WHEN _metric_id_structured IS NOT NULL
                      THEN trim(metric_config.metric_id)
                      WHEN _metric_name_wins
                      THEN trim(metric_config.metric_name)
-                     ELSE _metric_extracted
+                     ELSE COALESCE(
+                         -- A record with no metric_id and no metric_name
+                         -- whose description names no metric: its
+                         -- evaluation_name, when that is a registry metric
+                         -- and not a benchmark or part
+                         -- (udfs.metric_from_evaluation_name).
+                         metric_from_evaluation_name(
+                             evaluation_name,
+                             metric_config.metric_id,
+                             metric_config.metric_name,
+                             metric_config.evaluation_description,
+                             _metric_extracted, source_config,
+                             json_extract_string(source_data, '$.dataset_name')),
+                         metric_stated_catch_all(
+                             metric_config.metric_name,
+                             metric_config.metric_id,
+                             metric_config.evaluation_description,
+                             _metric_extracted, source_config),
+                         _metric_extracted)
                 END                                                               AS _metric_raw,
+                -- The metric the row resolved to, before any curated rewrite
+                -- (hotfixes, folds). The benchmark probe below and Stage D's
+                -- subset/role reads take it, so a trailing name segment that
+                -- only an alias makes a metric (`xstest.CD`: Chamfer
+                -- Distance) is a metric tail only on a row measuring it.
+                COALESCE(_metric_id_structured,
+                         resolve_canonical_id(_metric_raw, 'metric', source_config)) AS _metric_id_resolved,
+                -- Structured-name pre-step: for a dotted evaluation_name, the
+                -- segments are probed against the benchmark vocabulary and the
+                -- most specific surface form the registry knows wins
+                -- (bbq.bbq.overall → bbq; MMLU.MMLU-Pro.overall → MMLU-Pro;
+                -- vals_ai.mmlu_pro.biology → mmlu pro biology). NULL for every
+                -- name where no segment resolves, so those fall through to the
+                -- clean_eval_name spelling (source and declared namespace
+                -- segments dropped, metric tail dropped).
+                resolve_structured_benchmark_id(
+                    evaluation_name, source_config, _metric_id_resolved)          AS _benchmark_id_structured,
+                COALESCE(
+                    resolve_structured_benchmark_raw(
+                        evaluation_name, source_config, _metric_id_resolved),
+                    clean_eval_name_udf(evaluation_name, source_config))          AS _benchmark_raw,
+                -- Dataset-scoped placement: the row's name read inside the
+                -- dataset the row itself states, plus the evidence that placed
+                -- it (Resolver.match_benchmark_in_dataset). Only for names
+                -- whose structured reading leaves no subset, so a part the
+                -- structured probe found keeps its subset. NULL = no opinion.
+                json_extract_string(source_data, '$.dataset_name')                AS _dataset_name,
+                CASE WHEN resolve_structured_benchmark_subset(
+                              evaluation_name, source_config, _metric_id_resolved) IS NULL
+                     THEN resolve_benchmark_in_dataset(
+                              _benchmark_raw, _dataset_name, source_config,
+                              metric_config.evaluation_description)
+                END                                                               AS _benchmark_id_dataset,
+                CASE WHEN _benchmark_id_dataset IS NOT NULL
+                     THEN resolve_benchmark_in_dataset_evidence(
+                              _benchmark_raw, _dataset_name, source_config,
+                              metric_config.evaluation_description)
+                END                                                               AS _benchmark_dataset_evidence,
                 {org_raw_clean}                                                   AS _org_raw,
                 -- Concatenate name + version for resolver lookup, but treat
                 -- 'unknown'/empty version as no version at all. Upstream EEE
@@ -1629,15 +1680,22 @@ def stage_c_resolve_identities(con) -> None:
             resolve_reasoning_tokens(_model_raw,       'model', source_config) AS model_reasoning_tokens,
             resolve_resolution_source(_model_raw,      'model', source_config) AS resolution_source,
             resolve_resolution_granularity(_model_raw, 'model', source_config) AS resolution_granularity,
-            COALESCE(_benchmark_id_structured,
+            -- The row's own stated dataset (`source_data.dataset_name`) scopes
+            -- its name: `Safety` in a RewardBench 2 row is RewardBench 2's
+            -- Safety even in a folder that also holds RewardBench records.
+            COALESCE(_benchmark_id_dataset,
+                     _benchmark_id_structured,
                      resolve_canonical_id(_benchmark_raw, 'benchmark', source_config)) AS benchmark_id,
-            COALESCE(_metric_id_structured,
-                     resolve_canonical_id(_metric_raw, 'metric', source_config)) AS metric_id,
+            _metric_id_resolved                                          AS metric_id,
             resolve_canonical_id(_org_raw,       'org',       source_config) AS org_id,
             resolve_canonical_id(NULLIF(_harness_raw, ''), 'harness', source_config) AS harness_id,
 
             resolve_strategy(_model_raw,     'model',     source_config) AS model_resolution_strategy,
-            CASE WHEN _benchmark_id_structured IS NOT NULL THEN 'benchmark_structured'
+            CASE WHEN _benchmark_id_dataset IS DISTINCT FROM COALESCE(_benchmark_id_structured,
+                          resolve_canonical_id(_benchmark_raw, 'benchmark', source_config))
+                      AND _benchmark_id_dataset IS NOT NULL
+                 THEN 'dataset_scoped'
+                 WHEN _benchmark_id_structured IS NOT NULL THEN 'benchmark_structured'
                  ELSE resolve_strategy(_benchmark_raw, 'benchmark', source_config)
             END                                                          AS benchmark_resolution_strategy,
             CASE WHEN _metric_id_structured IS NOT NULL THEN 'metric_id_structured'
@@ -1706,79 +1764,106 @@ def stage_c_resolve_identities(con) -> None:
 def _apply_metric_folds(con) -> None:
     """Apply the registry's curated per-benchmark metric naming folds.
 
-    `metric_id_effective` = fold target when (benchmark_id, metric_id)
-    matches the benchmark-wide NAMING row in `benchmark_metric_folds`, else
-    `metric_id` unchanged. Source-scoped rows carry a scale conversion for one
-    publisher, not a different name, so the rename ignores them. Raw
-    `metric_id` is never overwritten — it is what the rename rule and the
-    resolution hotfixes key on.
+    `metric_id_effective` = the target of the NAMING row in
+    `benchmark_metric_folds` that matches (benchmark_id, metric_id) and
+    applies to the row's source, else `metric_id` unchanged. A row scoped to
+    the row's `source_config` wins over the benchmark-wide row: one source's
+    `score` can be a rubric another source's `score` is not (XSTest: HELM's
+    two-judge appropriateness score vs aiXamine's pass rate). A naming row
+    renames (to != from); a scoped row with to == from is only a published-
+    scale conversion and names nothing. Raw `metric_id` is never overwritten
+    — it is what the rename rule and the resolution hotfixes key on.
 
     A registry slice child is the same benchmark's data, so a naming fold
     defined for the benchmark applies to its slices: a row on a child with no
-    naming row of its own for that metric inherits the PARENT's. Global-MMLU-
-    Lite's 18 language rows resolve to `global-mmlu-lite-<lang>`; without
-    this they kept `score` while the totals folded to `accuracy`, and the
-    page forked into two metrics. A child's own fold wins; scoped
-    (scale-conversion) rows are never inherited; one level only, which is
-    all the registry has.
+    naming row of its own for that metric and source inherits the PARENT's,
+    scoped rows only for their own source. Global-MMLU-Lite's 18 language
+    rows resolve to `global-mmlu-lite-<lang>`; without this they kept `score`
+    while the totals folded to `accuracy`, and the page forked into two
+    metrics. A child's own fold wins; one level only, which is all the
+    registry has. Scale conversions are joined in Stage D on the row's own
+    benchmark and only when they target the effective metric, so they are
+    never inherited.
     """
     con.execute(
         "ALTER TABLE results_resolved ADD COLUMN metric_id_effective VARCHAR"
     )
     con.execute("UPDATE results_resolved SET metric_id_effective = metric_id")
-    con.execute(
-        """
-        UPDATE results_resolved AS r
-        SET metric_id_effective = f.to_metric_id
-        FROM benchmark_metric_folds f
-        WHERE r.benchmark_id = f.benchmark_id
-          AND r.metric_id = f.from_metric_id
-          AND f.source_config IS NULL
-        """
-    )
     inherited = con.execute(
         f"""
         SELECT cb.parent_benchmark_id, f.from_metric_id, f.to_metric_id,
+               f.source_config,
                COUNT(*) AS n, COUNT(DISTINCT r.benchmark_id) AS n_children
         FROM results_resolved r
         JOIN canonical_benchmarks cb ON cb.id = r.benchmark_id
         JOIN benchmark_metric_folds f
           ON f.benchmark_id = cb.parent_benchmark_id
          AND f.from_metric_id = r.metric_id
-         AND f.source_config IS NULL
+         AND {_NAMING_FOLD_APPLIES}
         WHERE {_INHERITED_FOLD_PREDICATE}
-        GROUP BY 1, 2, 3
+          AND (f.source_config IS NOT NULL OR NOT EXISTS (
+              SELECT 1 FROM benchmark_metric_folds sf
+              WHERE sf.benchmark_id = f.benchmark_id
+                AND sf.from_metric_id = f.from_metric_id
+                AND sf.source_config = r.source_config
+                AND sf.to_metric_id <> sf.from_metric_id))
+        GROUP BY 1, 2, 3, 4
         ORDER BY n DESC, 1, 2
         """
     ).fetchall()
-    con.execute(
-        f"""
-        UPDATE results_resolved AS r
-        SET metric_id_effective = f.to_metric_id
-        FROM canonical_benchmarks cb, benchmark_metric_folds f
-        WHERE cb.id = r.benchmark_id
-          AND f.benchmark_id = cb.parent_benchmark_id
-          AND f.from_metric_id = r.metric_id
-          AND f.source_config IS NULL
-          AND {_INHERITED_FOLD_PREDICATE}
-        """
-    )
+    # Lowest precedence first, each pass overwriting the one before: the
+    # parent's benchmark-wide row, the parent's row for this source, the
+    # row's own benchmark-wide row, its own row for this source.
+    for scoped in (False, True):
+        con.execute(
+            f"""
+            UPDATE results_resolved AS r
+            SET metric_id_effective = f.to_metric_id
+            FROM canonical_benchmarks cb, benchmark_metric_folds f
+            WHERE cb.id = r.benchmark_id
+              AND f.benchmark_id = cb.parent_benchmark_id
+              AND f.from_metric_id = r.metric_id
+              AND {_NAMING_FOLD_APPLIES}
+              AND f.source_config IS {'NOT ' if scoped else ''}NULL
+              AND {_INHERITED_FOLD_PREDICATE}
+            """
+        )
+    for scoped in (False, True):
+        con.execute(
+            f"""
+            UPDATE results_resolved AS r
+            SET metric_id_effective = f.to_metric_id
+            FROM benchmark_metric_folds f
+            WHERE r.benchmark_id = f.benchmark_id
+              AND r.metric_id = f.from_metric_id
+              AND {_NAMING_FOLD_APPLIES}
+              AND f.source_config IS {'NOT ' if scoped else ''}NULL
+            """
+        )
     n = con.execute(
         "SELECT COUNT(*) FROM results_resolved "
         "WHERE metric_id_effective IS DISTINCT FROM metric_id"
     ).fetchone()[0]
     log.info("stage C: metric folds re-keyed %d row(s)", n)
-    for parent, from_id, to_id, n_rows, n_children in inherited:
+    for parent, from_id, to_id, scope, n_rows, n_children in inherited:
         log.info(
-            "stage C: fold %s %s→%s inherited by %d row(s) on %d slice "
-            "child(ren)", parent, from_id, to_id, n_rows, n_children,
+            "stage C: fold %s %s→%s%s inherited by %d row(s) on %d slice "
+            "child(ren)", parent, from_id, to_id,
+            f" (source {scope})" if scope else "", n_rows, n_children,
         )
     _log_metric_fold_source_labels(con)
 
 
+# A fold row names a metric for a row when it renames (to != from; a scoped
+# self-row is a scale conversion only) and is benchmark-wide or scoped to the
+# row's source. `f` is the fold, `r` the results_resolved row.
+_NAMING_FOLD_APPLIES = """(f.to_metric_id <> f.from_metric_id
+              AND (f.source_config IS NULL OR f.source_config = r.source_config))"""
+
 # A row inherits its parent's naming fold only when it is on a real slice child
 # (a parent edge that is not the row itself) that is the parent's own data,
-# and the child has no naming row of its own for that metric name. A child
+# and the child has no naming row of its own for that metric name and the
+# row's source. A child
 # the registry marks `metadata.role = "diagnostic"` measures a DIFFERENT
 # quantity under the parent's name (BFCL's format-sensitivity standard
 # deviation is not an accuracy), so the parent's rename of its catch-all
@@ -1794,7 +1879,9 @@ _INHERITED_FOLD_PREDICATE = """
               SELECT 1 FROM benchmark_metric_folds own
               WHERE own.benchmark_id = r.benchmark_id
                 AND own.from_metric_id = r.metric_id
-                AND own.source_config IS NULL
+                AND own.to_metric_id <> own.from_metric_id
+                AND (own.source_config IS NULL
+                     OR own.source_config = r.source_config)
           )"""
 
 
@@ -1872,6 +1959,15 @@ def _log_metric_fold_source_labels(con) -> None:
         )
 
 
+# A row its own description placed on its stated dataset is that dataset's
+# own reading, not a slice of it: its raw spelling (`RewardBench` under
+# RewardBench 2) neither forms a slice nor counts towards one.
+_DATASET_OWN_READING = (
+    "COALESCE(benchmark_resolution_strategy = 'dataset_scoped' "
+    "AND _benchmark_dataset_evidence = 'description', FALSE)"
+)
+
+
 def _apply_slice_key(con) -> None:
     """Derive `slice_key` / `slice_name` on `results_resolved`.
 
@@ -1896,7 +1992,7 @@ def _apply_slice_key(con) -> None:
     con.execute("ALTER TABLE results_resolved ADD COLUMN slice_key VARCHAR")
     con.execute("ALTER TABLE results_resolved ADD COLUMN slice_name VARCHAR")
     con.execute(
-        """
+        f"""
         UPDATE results_resolved
         SET slice_key  = LOWER(TRIM(results_resolved.benchmark_raw)),
             slice_name = results_resolved.benchmark_raw
@@ -1905,11 +2001,13 @@ def _apply_slice_key(con) -> None:
             FROM results_resolved
             WHERE benchmark_id  IS NOT NULL
               AND benchmark_raw IS NOT NULL
+              AND NOT {_DATASET_OWN_READING}
             GROUP BY benchmark_id
             HAVING COUNT(DISTINCT LOWER(TRIM(benchmark_raw))) >= 2
         ) AS multi_slice
         WHERE results_resolved.benchmark_id  = multi_slice.benchmark_id
           AND results_resolved.benchmark_raw IS NOT NULL
+          AND NOT {_DATASET_OWN_READING}
         """
     )
 
@@ -2095,7 +2193,19 @@ def stage_d_join_dims_and_flatten(
                                   AS BOOLEAN), FALSE)
                          THEN NULL ELSE cmet.lower_is_better END,
                     rr.metric_config.metric_name,
-                    cmet.score_type
+                    cmet.score_type,
+                    -- The benchmark's own direction for the metric the row
+                    -- landed on (a registry fold row carrying
+                    -- `lower_is_better`); a row scoped to this source wins
+                    -- over the benchmark-wide one.
+                    (SELECT bd.lower_is_better
+                     FROM benchmark_metric_folds bd
+                     WHERE bd.benchmark_id = rr.benchmark_id
+                       AND bd.to_metric_id = COALESCE(rr.metric_id_effective, rr.metric_id)
+                       AND bd.lower_is_better IS NOT NULL
+                       AND (bd.source_config IS NULL OR bd.source_config = rr.source_config)
+                     ORDER BY bd.source_config IS NULL
+                     LIMIT 1)
                 )                                                      AS _meta,
                 co_org.display_name                                    AS org_display_canonical,
                 -- Raw collection key: slug(org)/slug(source_name)
@@ -2111,10 +2221,13 @@ def stage_d_join_dims_and_flatten(
             -- (rename-at-resolution): bounds, direction and score_type all
             -- describe the measurement the row actually reports.
             LEFT JOIN canonical_metrics    cmet     ON cmet.id = COALESCE(rr.metric_id_effective, rr.metric_id)
+            -- The source's published-scale conversion, only when it
+            -- converts into the metric the row was folded to.
             LEFT JOIN benchmark_metric_folds bmf
                    ON bmf.benchmark_id   = rr.benchmark_id
                   AND bmf.from_metric_id = rr.metric_id
                   AND bmf.source_config  = rr.source_config
+                  AND bmf.to_metric_id   = COALESCE(rr.metric_id_effective, rr.metric_id)
             LEFT JOIN canonical_orgs       co_org   ON co_org.id = rr.org_id
             LEFT JOIN cards_raw            c        ON c.benchmark_id = rr.benchmark_id
             LEFT JOIN composite_config_map ccm
@@ -2259,7 +2372,7 @@ def stage_d_join_dims_and_flatten(
             -- `bfcl-v3-single-turn` be a whole of its own page and a part of
             -- BFCL-v3.
             resolve_structured_benchmark_subset(
-                j.evaluation_name, j.source_config)                                      AS benchmark_subset,
+                j.evaluation_name, j.source_config, j._metric_id_resolved)               AS benchmark_subset,
             -- The source's own name for the result. Two results of one
             -- record can resolve to the same benchmark, metric and value
             -- (BFCL's web_search channels); Stage E's observation key needs
@@ -2267,7 +2380,7 @@ def stage_d_join_dims_and_flatten(
             -- facts, so the fact schema is unchanged.
             j.evaluation_name                                                            AS evaluation_name,
             (resolve_structured_benchmark_subset(
-                j.evaluation_name, j.source_config) IS NOT NULL)                         AS is_part,
+                j.evaluation_name, j.source_config, j._metric_id_resolved) IS NOT NULL)  AS is_part,
             -- The same question with the third answer kept: `whole`, `part`,
             -- or `unknown`. `is_part` is the two-way split (`part` vs the
             -- rest) that decides which rows enter a value; this column
@@ -2286,8 +2399,21 @@ def stage_d_join_dims_and_flatten(
             -- measured, so a cell made of those is labelled a pooling. The
             -- exact hit must name the benchmark the row was resolved to
             -- (hotfixes and slice promotion can move a row afterwards).
-            resolve_benchmark_observation_role(
-                j.evaluation_name, j.source_config, j.benchmark_id)                      AS observation_role,
+            -- A row its stated dataset placed is whole only when its name
+            -- spells, byte for byte, the benchmark it still sits on (the
+            -- same identity statement as an exact alias), or its description
+            -- placed it on the dataset itself. Such rows never
+            -- carry a structured subset, so `is_part` stays false.
+            -- A `description` placement is D's own reading: the row's own
+            -- description names D around the row name.
+            CASE WHEN j.benchmark_resolution_strategy = 'dataset_scoped'
+                      AND j._benchmark_dataset_evidence IN ('name_exact', 'description')
+                      AND j._benchmark_id_dataset = j.benchmark_id
+                 THEN 'whole'
+                 ELSE resolve_benchmark_observation_role(
+                          j.evaluation_name, j.source_config, j.benchmark_id,
+                          j._metric_id_resolved)
+            END                                                                          AS observation_role,
             -- Which split of the dataset the run scored, as the row states
             -- it. The `flat_split` CTE below fills in a total's split from
             -- its record's part rows (the split is a property of the RUN,
@@ -2458,6 +2584,9 @@ def stage_d_join_dims_and_flatten(
             j._meta.metric_kind                                                         AS metric_kind,
             j._meta.metric_unit                                                         AS metric_unit,
             j._meta.lower_is_better                                                     AS lower_is_better,
+            -- Which layer decided the direction: `benchmark`, `registry`,
+            -- `record` or `default` (higher is better).
+            j._meta.lower_is_better_source                                              AS lower_is_better_source,
             j._meta.min_score                                                           AS min_score,
             j._meta.max_score                                                           AS max_score,
             j._meta.metric_kind_provenance                                              AS metric_kind_provenance,
@@ -5843,6 +5972,7 @@ def stage_j_eval_results_view(
                 tr.metric_source_label        AS rep_metric_source_label,
                 tr.n_samples                  AS rep_n_samples,
                 tr.lower_is_better            AS rep_lower_is_better,
+                tr.lower_is_better_source     AS rep_lower_is_better_source,
                 tr.metric_unit                AS rep_metric_unit,
                 tr.parent_benchmark_id        AS rep_parent_benchmark_id,
                 tr.model_raw                  AS rep_model_raw,
@@ -6190,6 +6320,7 @@ def stage_j_eval_results_view(
             metric_display_name,
             rep_metric_unit                                       AS metric_unit,
             rep_lower_is_better                                   AS lower_is_better,
+            rep_lower_is_better_source                            AS lower_is_better_source,
             b_derived_tags                                        AS derived_tags,
             COALESCE(cmet_min_score, 0)                           AS min_score,
             COALESCE(cmet_max_score, 1)                           AS max_score,
@@ -6883,15 +7014,34 @@ def _build_slice_parent_candidates(con) -> None:
             FROM child_of
             GROUP BY 1
         ),
+        parent_direction AS (
+            -- The parent benchmark's own direction for a metric: registry
+            -- fold rows carrying `lower_is_better`, benchmark-wide
+            -- (source_config NULL) or for one source.
+            SELECT benchmark_id, to_metric_id, source_config,
+                   BOOL_OR(lower_is_better) AS lower_is_better
+            FROM benchmark_metric_folds
+            WHERE lower_is_better IS NOT NULL
+            GROUP BY 1, 2, 3
+        ),
         child_cells AS (
             SELECT erv.composite_slug, c.parent_benchmark_id,
+                   -- What the parent's own rule says for this child's source:
+                   -- the row scoped to the source config the child's facts
+                   -- came from wins over the benchmark-wide one, as in Stage
+                   -- D. The config is read off the cell's representative
+                   -- fact: a composite slug is a different identifier
+                   -- (`terminal-bench-2.1` publishes as `terminal-bench-2-1`).
+                   COALESCE(ds.lower_is_better, du.lower_is_better)
+                                                  AS _parent_override,
                    erv.model_key, erv.metric_id, erv.metric_base_id,
                    erv.metric_qualifier,
                    erv.protocol_condition, erv.judge_condition, erv.split,
                    erv.benchmark_id, erv.evaluation_id, erv.model_info,
                    erv.score, erv.score_canonical, erv.score_normalized,
                    erv.score_details.sample_size AS n_samples,
-                   erv.lower_is_better, erv.metric_unit, erv.metric_display_name,
+                   erv.lower_is_better, erv.lower_is_better_source,
+                   erv.metric_unit, erv.metric_display_name,
                    erv.min_score, erv.max_score, erv.scale_conversion,
                    erv.composite_display_name, erv.evaluation_timestamp,
                    erv.evaluator_relationships, erv.has_first_party,
@@ -6901,6 +7051,15 @@ def _build_slice_parent_candidates(con) -> None:
             FROM _erv_cells erv
             JOIN child_of c
               ON c.child_benchmark_id = erv.benchmark_id
+            LEFT JOIN fact_results rf ON rf.fact_id = erv._rep_fact_id
+            LEFT JOIN parent_direction ds
+                   ON ds.benchmark_id  = c.parent_benchmark_id
+                  AND ds.to_metric_id  = erv.metric_base_id
+                  AND ds.source_config = rf.source_config
+            LEFT JOIN parent_direction du
+                   ON du.benchmark_id  = c.parent_benchmark_id
+                  AND du.to_metric_id  = erv.metric_base_id
+                  AND du.source_config IS NULL
             -- Every condition row of the child, not only its headline one:
             -- the parent is built per condition, so the children that count
             -- towards a judge are the ones that published under that judge.
@@ -6944,7 +7103,21 @@ def _build_slice_parent_candidates(con) -> None:
                                           AS _score_normalized_wmean,
                 CAST(COUNT(DISTINCT benchmark_id) AS INTEGER) AS children_present,
                 CAST(COUNT(*) AS INTEGER) AS fact_row_count,
-                BOOL_OR(COALESCE(lower_is_better, FALSE)) AS lower_is_better,
+                -- Children that disagree on direction make no parent (the
+                -- HAVING below), so every child states `_children_lower`.
+                -- The parent benchmark's own direction for the metric wins
+                -- over it, the same precedence Stage D gives a fact; the
+                -- HAVING also refuses a parent whose contributing sources
+                -- resolve different directions. The layer that decided is
+                -- `benchmark` under an override, else named only when the
+                -- children all share it.
+                BOOL_OR(COALESCE(lower_is_better, FALSE)) AS _children_lower,
+                BOOL_OR(COALESCE(_parent_override, COALESCE(lower_is_better, FALSE)))
+                                          AS lower_is_better,
+                CASE WHEN COUNT(_parent_override) > 0 THEN 'benchmark'
+                     WHEN COUNT(DISTINCT lower_is_better_source) > 1 THEN 'mixed'
+                     ELSE MIN(lower_is_better_source)
+                END AS lower_is_better_source,
                 MAX(metric_unit)          AS metric_unit,
                 MAX(metric_display_name)  AS metric_display_name,
                 MAX(min_score)            AS min_score,
@@ -6975,7 +7148,12 @@ def _build_slice_parent_candidates(con) -> None:
                 ) ORDER BY benchmark_id) AS aggregate_components
             FROM child_cells
             GROUP BY 1, 2, 3, 4, 5, 6, 7
+            -- A mean of a higher-is-better part and a lower-is-better part
+            -- has no direction, so no parent value is synthesized from them.
             HAVING COUNT(*) > 0
+               AND COUNT(DISTINCT COALESCE(lower_is_better, FALSE)) = 1
+               AND COUNT(DISTINCT COALESCE(_parent_override,
+                                           COALESCE(lower_is_better, FALSE))) = 1
         ),
         candidates AS (
             -- A parent that reports this cell itself keeps its own number —
@@ -7009,13 +7187,20 @@ def _build_slice_parent_candidates(con) -> None:
         SELECT r.* EXCLUDE (_score_published_mean, _score_published_wmean,
                             _score_canonical_mean, _score_canonical_wmean,
                             _score_normalized_mean, _score_normalized_wmean,
-                            _n_scale_classes, _scale_conversion_rep, _weighted),
+                            _n_scale_classes, _scale_conversion_rep, _weighted,
+                            _children_lower),
             CASE WHEN r._weighted THEN '{AGG_WEIGHTED_MEAN}'
                  ELSE '{AGG_MEAN}' END AS value_aggregation,
             (CASE WHEN r._weighted THEN r._score_canonical_wmean
                   ELSE r._score_canonical_mean END) AS score_canonical,
-            (CASE WHEN r._weighted THEN r._score_normalized_wmean
-                  ELSE r._score_normalized_mean END) AS score_normalized,
+            -- The children's normalised scores face the children's direction;
+            -- under a parent direction that reverses it, so does the twin.
+            (CASE WHEN r.lower_is_better IS DISTINCT FROM r._children_lower
+                  THEN 1 - (CASE WHEN r._weighted THEN r._score_normalized_wmean
+                                 ELSE r._score_normalized_mean END)
+                  ELSE (CASE WHEN r._weighted THEN r._score_normalized_wmean
+                             ELSE r._score_normalized_mean END)
+             END) AS score_normalized,
             CASE WHEN r._n_scale_classes > 1
                  THEN (CASE WHEN r._weighted THEN r._score_canonical_wmean
                             ELSE r._score_canonical_mean END)
@@ -7092,6 +7277,7 @@ def _insert_slice_parent_rows(
             r.metric_display_name,
             r.metric_unit,
             r.lower_is_better,
+            r.lower_is_better_source,
             resolve_benchmark_tags_udf(b.display_name, b.benchmark_id) AS derived_tags,
             r.min_score, r.max_score,
             r.score_normalized,
@@ -8996,7 +9182,7 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
                    r.metric_id_effective, r.metric_base_id,
                    r.model_key, r.model_info,
                    r.score, r.score_canonical, r.scale_conversion,
-                   r.protocol_condition,
+                   r.protocol_condition, r.lower_is_better,
                    CAST(NULL AS VARCHAR) AS slice_id,
                    CAST(NULL AS VARCHAR) AS slice_display_name
             FROM eval_results_view r
@@ -9012,7 +9198,7 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
                    r.metric_id_effective, r.metric_base_id,
                    r.model_key, r.model_info,
                    r.score, r.score_canonical, r.scale_conversion,
-                   r.protocol_condition,
+                   r.protocol_condition, r.lower_is_better,
                    r.benchmark_id AS slice_id,
                    COALESCE(cbs.display_name, r.benchmark_id)
                        AS slice_display_name
@@ -9040,6 +9226,13 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
         metric_stats AS (
             SELECT benchmark_id, metric_id_effective,
                    MAX(metric_base_id)             AS metric_base_id,
+                   -- The direction the merged cells themselves resolved to
+                   -- (benchmark override, registry, record), not the
+                   -- registry default for the metric. NULL when the cells
+                   -- disagree: the page then states no direction.
+                   CASE WHEN COUNT(DISTINCT COALESCE(lower_is_better, FALSE)) = 1
+                        THEN BOOL_OR(COALESCE(lower_is_better, FALSE))
+                   END                             AS lower_is_better,
                    COUNT(*)                        AS results_count,
                    COUNT(DISTINCT model_key)       AS models_count,
                    -- the denominator behind any average over this metric:
@@ -9077,6 +9270,7 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
                    -- the registry id behind it, for the metric-meta joins
                    metric_base_id      AS default_metric_base_id,
                    COALESCE(is_registry_preferred, FALSE) AS preferred_from_registry,
+                   lower_is_better,
                    results_count, models_count, scored_models_count, sources_count
             FROM chosen WHERE rk = 1
         ),
@@ -9088,7 +9282,7 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
                            -- converted pool first; unconverted no_bounds
                            -- pool as fallback; flagged rows are excluded
                            CASE WHEN p.scale_conversion = 'no_bounds' THEN 1 ELSE 0 END ASC,
-                           CASE WHEN COALESCE(cm.lower_is_better, FALSE)
+                           CASE WHEN dm.lower_is_better
                                 THEN p.score_canonical
                                 ELSE -p.score_canonical
                            END ASC,
@@ -9107,8 +9301,9 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
             JOIN default_metric dm
               ON dm.benchmark_id = p.benchmark_id
              AND p.metric_id_effective = dm.default_metric_id
-            LEFT JOIN canonical_metrics cm ON cm.id = dm.default_metric_base_id
             WHERE p.scale_conversion != 'flagged'
+              -- cells that disagree on direction have no best result
+              AND dm.lower_is_better IS NOT NULL
               -- slice-grain pages get NO best_result: a best across
               -- different slices compares incomparables (same rule as the
               -- comparison-index merged entries)
@@ -9173,7 +9368,7 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
                        'results_count': CAST(ms.results_count AS INTEGER),
                        'models_count': CAST(ms.models_count AS INTEGER),
                        'sources_count': CAST(ms.sources_count AS INTEGER),
-                       'lower_is_better': cm.lower_is_better
+                       'lower_is_better': ms.lower_is_better
                    }} ORDER BY ms.results_count DESC, ms.metric_id_effective ASC)
                        AS metrics
             FROM metric_stats ms
@@ -9206,7 +9401,7 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
             COALESCE(cm.display_name, dm.default_metric_id)
                                                     AS preferred_metric_display_name,
             dm.preferred_from_registry,
-            COALESCE(cm.lower_is_better, FALSE)     AS lower_is_better,
+            dm.lower_is_better                      AS lower_is_better,
             CAST(dm.sources_count  AS INTEGER)      AS sources_count,
             CAST(so.all_sources_count AS INTEGER)   AS all_sources_count,
             CAST(dm.results_count  AS INTEGER)      AS results_count,

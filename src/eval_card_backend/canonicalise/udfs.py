@@ -48,6 +48,7 @@ __all__ = [
     "derive_metric_meta_udf_body",
     "fact_id_py",
     "log_resolver_summary",
+    "make_dataset_scoped_benchmark_udfs",
     "make_resolver_udfs",
     "reset_resolver_counters",
     "variant_parent_id_py",
@@ -297,6 +298,14 @@ def make_resolver_udfs(resolver, metric_catch_all_ids: frozenset = frozenset()):
             return None
         return result.canonical_id
 
+    def _name_refines(name: str, extracted: str) -> bool:
+        """Does `name` say more than the keyword extraction found: every token
+        of the keyword appears in the name, and the name has more ("Macro
+        Accuracy" refines "Accuracy")."""
+        name_tokens = set(_tokens(name))
+        ext_tokens = set(_tokens(extracted))
+        return bool(ext_tokens) and ext_tokens < name_tokens
+
     def metric_name_wins_py(
         metric_name: str | None,
         description: str | None,
@@ -330,9 +339,133 @@ def make_resolver_udfs(resolver, metric_catch_all_ids: frozenset = frozenset()):
             return True
         if ext == direct:
             return False
-        name_tokens = set(_tokens(metric_name))
-        ext_tokens = set(_tokens(extracted))
-        return bool(ext_tokens) and ext_tokens < name_tokens
+        return _name_refines(metric_name, extracted)
+
+    def metric_stated_catch_all_py(
+        metric_name: str | None,
+        metric_id: str | None,
+        description: str | None,
+        extracted: str | None,
+        source_config: str | None,
+    ) -> str | None:
+        """The record's own catch-all metric statement, when that is all the
+        record says and extraction only guessed.
+
+        `extract_metric` passes a 2-3 word phrase through unchanged and cuts
+        prose at " on ", in case the result is an alias ("Refusal Rate",
+        "Equivalent (CoT)"). When the registry does not know the phrase it
+        was a guess at free text: a slice label ("BBQ — Age") or the subject
+        of a sentence ("MM-ClawBench evaluates models"), not a metric. If the
+        record itself states a catch-all (its metric_name resolves to one,
+        or its namespaced metric_id names exactly one and nothing else),
+        that statement is the metric and this returns its spelling.
+
+        NULL, so the extraction stands, for a description the registry
+        recognises, for a single bare token (a harness metric key such as
+        `final_stderr` or `mean` is the most specific thing the record
+        says), and for a record that states no catch-all (a name the
+        registry lacks is a gap to show, not a `score`).
+
+        Fail-safe like the other pre-steps: off without catch-all flags."""
+        if not metric_catch_all_ids:
+            return None
+        if not description or not isinstance(description, str) or not description.strip():
+            return None
+        if not extracted or not isinstance(extracted, str):
+            return None
+        if len(extracted.split()) < 2:
+            return None
+        try:
+            if _resolve_cached(extracted, "metric", source_config).canonical_id is not None:
+                return None
+        except Exception:
+            return None
+        if metric_name and isinstance(metric_name, str) and metric_name.strip():
+            try:
+                named = _resolve_cached(metric_name, "metric", source_config).canonical_id
+            except Exception:
+                named = None
+            if named in metric_catch_all_ids:
+                return metric_name.strip()
+            if named is not None:
+                return None
+        if not metric_id or not isinstance(metric_id, str) or not metric_id.strip():
+            return None
+        try:
+            # No catch-all set passed: a lone catch-all segment is then
+            # reported like any other single disclosed metric.
+            stated = resolver.resolve_structured_metric(metric_id, source_config)
+        except Exception:
+            return None
+        if stated is not None and stated.canonical_id in metric_catch_all_ids:
+            return stated.matched_segment
+        return None
+
+    def metric_from_evaluation_name_py(
+        evaluation_name: str | None,
+        metric_id: str | None,
+        metric_name: str | None,
+        description: str | None,
+        extracted: str | None,
+        source_config: str | None,
+        dataset_name: str | None,
+    ) -> str | None:
+        """The record's `evaluation_name`, when it is the only place the record
+        names its metric.
+
+        AlpacaEval's leaderboard records state no `metric_id` and no
+        `metric_name`; the measurement is the row's name ("Win Rate",
+        "Average Response Length") and the description is a sentence with no
+        metric keyword in it, so extraction returns the catch-all for both and
+        a win rate and a token count share one cell.
+
+        Returns the name only when ALL hold:
+          - the record has no `metric_id` and no `metric_name`;
+          - it has a description, and extraction from it found only a
+            catch-all, or a keyword the name refines by the same test
+            `metric_name_wins` applies ("Discrete Win Rate" beside a
+            description that only says "win rate");
+          - the name resolves to a non-catch-all metric on the registry's
+            exact or normalized tier (global aliases and those scoped to this
+            row's source) — never a fuzzy or keyword match;
+          - the name is not also a benchmark, nor a part of the dataset the
+            row states.
+        A name the registry flags as a catch-all (`Score`, `Average`) is
+        never a specific metric, so it never wins here.
+        NULL otherwise, so the row resolves exactly as it did."""
+        if not metric_catch_all_ids:
+            return None
+
+        def _blank(value) -> bool:
+            return not isinstance(value, str) or not value.strip()
+
+        if _blank(evaluation_name) or not _blank(metric_id) or not _blank(metric_name):
+            return None
+        if _blank(description) or _blank(extracted):
+            return None
+        name = evaluation_name.strip()
+        try:
+            guessed = _resolve_cached(extracted, "metric", source_config).canonical_id
+            named = resolver.resolve(name, "metric", source_config, mode="exact")
+            if named.canonical_id is None or named.canonical_id in metric_catch_all_ids:
+                return None
+            if guessed not in metric_catch_all_ids and (
+                guessed is None
+                or guessed == named.canonical_id
+                or not _name_refines(name, extracted)
+            ):
+                return None
+            if named.strategy not in ("exact", "normalized"):
+                return None
+            if resolver.resolve(name, "benchmark", source_config, mode="exact").canonical_id:
+                return None
+            if resolver.match_benchmark_in_dataset(
+                name, dataset_name, source_config, description
+            ) is not None:
+                return None
+        except Exception:
+            return None
+        return name
 
     def resolve_structured_metric_id_py(
         raw_id: str | None, source_config: str | None
@@ -359,37 +492,50 @@ def make_resolver_udfs(resolver, metric_catch_all_ids: frozenset = frozenset()):
         return match.qualifier if match is not None else None
 
     @functools.lru_cache(maxsize=4096)
-    def _structured_benchmark_cached(raw_name: str, source_config: str | None):
-        return resolver.resolve_structured_benchmark(raw_name, source_config)
+    def _structured_benchmark_cached(
+        raw_name: str, source_config: str | None, row_metric_id: str | None
+    ):
+        return resolver.resolve_structured_benchmark(
+            raw_name, source_config, row_metric_id=row_metric_id
+        )
 
-    def _structured_benchmark(raw_name: str | None, source_config: str | None):
+    def _structured_benchmark(
+        raw_name: str | None, source_config: str | None, row_metric_id: str | None
+    ):
         """Segment-wise registry-membership resolution over a dotted
         `evaluation_name` (see Resolver.resolve_structured_benchmark). None
-        on any miss so Stage C falls back to the clean_eval_name path."""
+        on any miss so Stage C falls back to the clean_eval_name path.
+
+        `row_metric_id` is the metric the row resolved to: a trailing segment
+        that only an alias makes a metric is a metric tail only when that
+        alias names it (`xstest.CD` on a `score` row is a category)."""
         if not raw_name or not isinstance(raw_name, str) or not raw_name.strip():
             return None
         try:
-            return _structured_benchmark_cached(raw_name, source_config)
+            return _structured_benchmark_cached(raw_name, source_config, row_metric_id)
         except Exception:
             return None
 
     def resolve_structured_benchmark_id_py(
-        raw_name: str | None, source_config: str | None
+        raw_name: str | None, source_config: str | None,
+        row_metric_id: str | None = None,
     ) -> str | None:
-        match = _structured_benchmark(raw_name, source_config)
+        match = _structured_benchmark(raw_name, source_config, row_metric_id)
         return match.canonical_id if match is not None else None
 
     def resolve_structured_benchmark_raw_py(
-        raw_name: str | None, source_config: str | None
+        raw_name: str | None, source_config: str | None,
+        row_metric_id: str | None = None,
     ) -> str | None:
         """The surface form the structured match recorded: the winning
         benchmark segment plus its subset segments. Carries the subset so
         `_apply_slice_key` still sees a per-subset raw."""
-        match = _structured_benchmark(raw_name, source_config)
+        match = _structured_benchmark(raw_name, source_config, row_metric_id)
         return match.benchmark_raw if match is not None else None
 
     def resolve_structured_benchmark_subset_py(
-        raw_name: str | None, source_config: str | None
+        raw_name: str | None, source_config: str | None,
+        row_metric_id: str | None = None,
     ) -> str | None:
         """The REAL subset the structured match found, or NULL.
 
@@ -401,14 +547,14 @@ def make_resolver_udfs(resolver, metric_catch_all_ids: frozenset = frozenset()):
         first and `anatomy` for the second, which is what the value rule needs
         to tell a whole observation from a part. `benchmark_raw` keeps the
         full spelling for the display slice either way."""
-        match = _structured_benchmark(raw_name, source_config)
+        match = _structured_benchmark(raw_name, source_config, row_metric_id)
         if match is None or match.subset_is_identity:
             return None
         return match.subset
 
     def resolve_benchmark_observation_role_py(
         raw_name: str | None, source_config: str | None,
-        benchmark_id: str | None,
+        benchmark_id: str | None, row_metric_id: str | None = None,
     ) -> str:
         """What the row is VERIFIED to have observed: `whole`, `part`, or
         `unknown`.
@@ -433,7 +579,7 @@ def make_resolver_udfs(resolver, metric_catch_all_ids: frozenset = frozenset()):
         one benchmark and nothing about what the row measured; those rows
         stay `unknown` and pool exactly as they always have, the label just
         stops asserting something resolution never checked."""
-        match = _structured_benchmark(raw_name, source_config)
+        match = _structured_benchmark(raw_name, source_config, row_metric_id)
         if match is not None:
             return match.observation_role
         if not raw_name or not isinstance(raw_name, str) or benchmark_id is None:
@@ -467,7 +613,46 @@ def make_resolver_udfs(resolver, metric_catch_all_ids: frozenset = frozenset()):
         resolve_benchmark_observation_role_py,
         resolve_metric_direct_py,
         metric_name_wins_py,
+        metric_stated_catch_all_py,
+        metric_from_evaluation_name_py,
     )
+
+
+def make_dataset_scoped_benchmark_udfs(resolver):
+    """`(resolve_benchmark_in_dataset, resolve_benchmark_in_dataset_evidence)`
+    over `(row_name, dataset_name, source_config, description)`: the benchmark
+    the row names inside the dataset the row states, and the evidence that
+    placed it; each NULL for no opinion (see
+    `Resolver.match_benchmark_in_dataset`)."""
+
+    @functools.lru_cache(maxsize=16384)
+    def _cached(row_name, dataset_name, source_config, description):
+        return resolver.match_benchmark_in_dataset(
+            row_name, dataset_name, source_config, description
+        )
+
+    def _match(row_name, dataset_name, source_config, description):
+        if not isinstance(row_name, str) or not isinstance(dataset_name, str):
+            return None
+        if not isinstance(description, str):
+            description = None
+        return _cached(row_name, dataset_name, source_config, description)
+
+    def resolve_benchmark_in_dataset_py(
+        row_name: str | None, dataset_name: str | None,
+        source_config: str | None, description: str | None,
+    ) -> str | None:
+        match = _match(row_name, dataset_name, source_config, description)
+        return match.canonical_id if match is not None else None
+
+    def resolve_benchmark_in_dataset_evidence_py(
+        row_name: str | None, dataset_name: str | None,
+        source_config: str | None, description: str | None,
+    ) -> str | None:
+        match = _match(row_name, dataset_name, source_config, description)
+        return match.evidence if match is not None else None
+
+    return resolve_benchmark_in_dataset_py, resolve_benchmark_in_dataset_evidence_py
 
 
 def log_resolver_summary(top_n: int = 10) -> None:
@@ -559,6 +744,7 @@ def derive_metric_meta_udf_body(
     registry_lower_is_better,
     metric_name,
     registry_score_type,
+    benchmark_lower_is_better=None,
 ) -> dict:
     """DuckDB wrapper for `metric_meta_hotfix.derive_metric_meta`.
 
@@ -576,6 +762,7 @@ def derive_metric_meta_udf_body(
         registry_lower_is_better,
         metric_name,
         registry_score_type=registry_score_type,
+        benchmark_lower_is_better=benchmark_lower_is_better,
     )
 
 

@@ -22,13 +22,17 @@ def _make_results_resolved(con, rows):
         "CREATE TABLE results_resolved ("
         "  rowid       INTEGER, "
         "  benchmark_id  VARCHAR, "
-        "  benchmark_raw VARCHAR"
+        "  benchmark_raw VARCHAR, "
+        "  benchmark_resolution_strategy VARCHAR, "
+        "  _benchmark_dataset_evidence VARCHAR"
         ")"
     )
-    for i, (bid, braw) in enumerate(rows):
+    for i, row in enumerate(rows):
+        bid, braw = row[:2]
+        strategy, evidence = row[2:4] if len(row) > 2 else ("exact", None)
         con.execute(
-            "INSERT INTO results_resolved VALUES (?, ?, ?)",
-            [i, bid, braw],
+            "INSERT INTO results_resolved VALUES (?, ?, ?, ?, ?)",
+            [i, bid, braw, strategy, evidence],
         )
 
 
@@ -164,3 +168,15 @@ def test_mixed_single_and_multi_slice_benchmarks(con):
     assert rows[1] == (1, "astronomy", "Astronomy")
     assert rows[2] == (2, None, None)
     assert rows[3] == (3, None, None)
+
+
+def test_a_description_placed_total_is_not_a_slice(con):
+    """A RewardBench 2 total named `RewardBench`, placed on rewardbench-2 by
+    its own description, is the benchmark's own reading: its spelling neither
+    becomes a slice nor makes the other spelling one."""
+    _make_results_resolved(con, [
+        ("rewardbench-2", "RewardBench", "dataset_scoped", "description"),
+        ("rewardbench-2", "rewardbench 2"),
+    ])
+    _apply_slice_key(con)
+    assert _slices(con) == [(0, None, None), (1, None, None)]

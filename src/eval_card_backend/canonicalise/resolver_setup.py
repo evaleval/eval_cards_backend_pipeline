@@ -6,10 +6,43 @@ connection per pipeline run.
 """
 from __future__ import annotations
 
+import inspect
+
 from eval_entity_resolver.eee import extract_metric
 
 from eval_card_backend import slugs
 from eval_card_backend.canonicalise import evalcard_tags, udfs
+
+
+# Resolver methods the UDFs call, with the arguments this pipeline passes.
+_REQUIRED_RESOLVER_API = {
+    "resolve_structured_benchmark": ("row_metric_id",),
+    "match_benchmark_in_dataset": (
+        "row_name", "dataset_name", "source_config", "description",
+    ),
+}
+
+
+def require_resolver_api(resolver) -> None:
+    """Refuse a resolver that lacks a method or argument the UDFs call.
+
+    The structured UDFs swallow resolver exceptions so one bad name never
+    stops a bake; an older resolver would therefore fail on every row and
+    silently turn that resolution off. Checked once, before the UDFs are
+    registered."""
+    missing = []
+    for method, args in _REQUIRED_RESOLVER_API.items():
+        probe = getattr(resolver, method, None)
+        params = inspect.signature(probe).parameters if callable(probe) else {}
+        missing += [f"{method}({arg}=...)" for arg in args if arg not in params]
+    if missing:
+        raise RuntimeError(
+            f"{type(resolver).__module__}.{type(resolver).__name__} lacks "
+            f"{', '.join(missing)}. The eval-entity-resolver installed is older "
+            "than this pipeline: install it from an eval-entity-registry commit "
+            "that has them (locally the sibling checkout; in CI the RESOLVER_REF "
+            "that the registry data manifest's seed_git_sha names)."
+        )
 
 
 def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) -> None:
@@ -30,7 +63,21 @@ def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) 
         resolve_benchmark_observation_role_py,
         resolve_metric_direct_py,
         metric_name_wins_py,
+        metric_stated_catch_all_py,
+        metric_from_evaluation_name_py,
     ) = udfs.make_resolver_udfs(resolver, metric_catch_all_ids)
+
+    con.create_function(
+        "metric_from_evaluation_name", metric_from_evaluation_name_py,
+        ["VARCHAR"] * 7, "VARCHAR",
+        null_handling="special",
+    )
+
+    con.create_function(
+        "metric_stated_catch_all", metric_stated_catch_all_py,
+        ["VARCHAR", "VARCHAR", "VARCHAR", "VARCHAR", "VARCHAR"], "VARCHAR",
+        null_handling="special",
+    )
 
     con.create_function(
         "resolve_metric_direct", resolve_metric_direct_py,
@@ -104,31 +151,47 @@ def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) 
     )
     # Structured benchmark pre-step: the benchmark-side counterpart, probing
     # the dotted evaluation_name's segments against the benchmark vocabulary
-    # instead of concatenating them.
+    # instead of concatenating them. The third argument is the metric the row
+    # resolved to, which decides whether an alias-only tail is a metric.
     con.create_function(
         "resolve_structured_benchmark_id", resolve_structured_benchmark_id_py,
-        ["VARCHAR", "VARCHAR"], "VARCHAR",
+        ["VARCHAR", "VARCHAR", "VARCHAR"], "VARCHAR",
         null_handling="special",
     )
     con.create_function(
         "resolve_structured_benchmark_raw", resolve_structured_benchmark_raw_py,
-        ["VARCHAR", "VARCHAR"], "VARCHAR",
+        ["VARCHAR", "VARCHAR", "VARCHAR"], "VARCHAR",
         null_handling="special",
     )
     con.create_function(
         "resolve_structured_benchmark_subset",
         resolve_structured_benchmark_subset_py,
-        ["VARCHAR", "VARCHAR"], "VARCHAR",
+        ["VARCHAR", "VARCHAR", "VARCHAR"], "VARCHAR",
         null_handling="special",
     )
     # The same match read as an observation role — whole / part / unknown.
     # A name the structured path could not read is a whole only when a
     # byte-exact alias names the benchmark the row resolved to (third
-    # argument); otherwise it is recorded as unread.
+    # argument); otherwise it is recorded as unread. The fourth is the row's
+    # metric, as for the structured pre-step.
     con.create_function(
         "resolve_benchmark_observation_role",
         resolve_benchmark_observation_role_py,
-        ["VARCHAR", "VARCHAR", "VARCHAR"], "VARCHAR",
+        ["VARCHAR", "VARCHAR", "VARCHAR", "VARCHAR"], "VARCHAR",
+        null_handling="special",
+    )
+    # The row's benchmark read inside its own stated dataset
+    # (`source_data.dataset_name`), which outranks the folder-scoped and
+    # global aliases when it has an opinion.
+    in_dataset_id, in_dataset_evidence = udfs.make_dataset_scoped_benchmark_udfs(resolver)
+    con.create_function(
+        "resolve_benchmark_in_dataset", in_dataset_id,
+        ["VARCHAR", "VARCHAR", "VARCHAR", "VARCHAR"], "VARCHAR",
+        null_handling="special",
+    )
+    con.create_function(
+        "resolve_benchmark_in_dataset_evidence", in_dataset_evidence,
+        ["VARCHAR", "VARCHAR", "VARCHAR", "VARCHAR"], "VARCHAR",
         null_handling="special",
     )
     con.create_function(
@@ -253,6 +316,7 @@ def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) 
     metric_meta_out_type = (
         "STRUCT(metric_kind VARCHAR, metric_unit VARCHAR, "
         "min_score DOUBLE, max_score DOUBLE, lower_is_better BOOLEAN, "
+        "lower_is_better_source VARCHAR, "
         "metric_kind_provenance VARCHAR, metric_unit_provenance VARCHAR)"
     )
     con.create_function(
@@ -267,6 +331,7 @@ def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) 
             "BOOLEAN",   # registry_lower_is_better
             "VARCHAR",   # metric_name (drives the regex heuristic)
             "VARCHAR",   # registry_score_type (binary|continuous|levels — feeds proportion-shape heuristic)
+            "BOOLEAN",   # benchmark_lower_is_better (the benchmark's override)
         ],
         metric_meta_out_type,
         null_handling="special",

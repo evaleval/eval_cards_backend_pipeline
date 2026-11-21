@@ -113,6 +113,41 @@ def slugify(s: str | None) -> str:
     return s
 
 
+def _norm_key(raw: str) -> tuple[str, str]:
+    """The normalized-tier key of an alias spelling, tagged so it never meets
+    an exact key in the same map: the slug, except that `+` is kept, so
+    `MBPP+` and `MBPP` stay apart while `FinSearchComp T2&T3` still meets
+    `finsearchcomp-t2-t3`. (The resolver's `normalize` deletes `&` without a
+    separator and would lose that second match.)"""
+    s = str(raw).strip().lower()
+    s = re.sub(r"[_\s]+", "-", s)
+    s = re.sub(r"[^a-z0-9+/.-]+", "-", s)
+    return ("normalized", re.sub(r"-+", "-", s).strip("-"))
+
+
+def _alias_lookup(aliases: dict, raw: str, scope: str | None = None) -> str | None:
+    """Exact spelling first, then the normalized tier. A normalized key two
+    canonicals claim is stored as None (ambiguous) and answers nothing."""
+    exact_key = (scope, raw) if scope is not None else raw
+    norm_key = (scope, _norm_key(raw)) if scope is not None else _norm_key(raw)
+    hit = aliases.get(exact_key)
+    if hit is not None:
+        return hit
+    return aliases.get(norm_key)
+
+
+def _canonical_identity(raw: str, canonical_set: set[str]) -> str | None:
+    """`raw` as a canonical id, verbatim or slugged. The slug is accepted only
+    when it drops nothing but case and separators: `slugify("MBPP+")` is
+    `mbpp`, a different benchmark."""
+    if raw in canonical_set:
+        return raw
+    slug = slugify(raw)
+    if slug in canonical_set and _norm_key(slug) == _norm_key(raw):
+        return slug
+    return None
+
+
 def family_stem(
     folder: str,
     canonical_set: set[str],
@@ -155,21 +190,15 @@ def resolve_canonical(
 ) -> str | None:
     if not raw:
         return None
-    keys = (raw, raw.lower(), slugify(raw))
     # Config-scoped first (matches AliasStore.lookup precedence).
     if source_config and scoped_alias_to_canonical:
-        for k in keys:
-            scoped = scoped_alias_to_canonical.get((source_config, k))
-            if scoped is not None:
-                return scoped
-    for k in keys:
-        if k in alias_to_canonical:
-            return alias_to_canonical[k]
-    if raw in canonical_set:
-        return raw
-    if slugify(raw) in canonical_set:
-        return slugify(raw)
-    return None
+        scoped = _alias_lookup(scoped_alias_to_canonical, raw, source_config)
+        if scoped is not None:
+            return scoped
+    hit = _alias_lookup(alias_to_canonical, raw)
+    if hit is not None:
+        return hit
+    return _canonical_identity(raw, canonical_set)
 
 
 def resolve_canonical_strict(
@@ -211,22 +240,19 @@ def resolve_canonical_strict(
     s = slugify(raw)
     if not s or s in _GENERIC_WORDS:
         return None
-    keys = (raw, raw.lower(), s)
     # Config-scoped first (matches AliasStore.lookup precedence), ahead of
     # the global-canonical identity so a scoped alias is never shadowed by a
     # canonical that happens to share its spelling.
     if source_config and scoped_alias_to_canonical:
-        for k in keys:
-            scoped = scoped_alias_to_canonical.get((source_config, k))
-            if scoped is not None:
-                return scoped
-    if s in canonical_set:
-        return s
+        scoped = _alias_lookup(scoped_alias_to_canonical, raw, source_config)
+        if scoped is not None:
+            return scoped
+    identity = _canonical_identity(raw, canonical_set)
+    if identity is not None:
+        return identity
     # Global / unscoped fallback.
     if alias_to_canonical:
-        for k in keys:
-            if k in alias_to_canonical:
-                return alias_to_canonical[k]
+        return _alias_lookup(alias_to_canonical, raw)
     return None
 
 
@@ -298,16 +324,28 @@ def _load_registry_maps(
         "SELECT raw_value, canonical_id, source_config FROM aliases "
         "WHERE entity_type='benchmark' AND status IN ('confirmed','auto')"
     ).fetchall()
+    # Exact spellings and normalized keys are kept apart; a key two
+    # canonicals claim is ambiguous (None) rather than last-write-wins.
+    ambiguous: set = set()
+
+    def _put(target: dict, key, cid: str) -> None:
+        if key in ambiguous:
+            return
+        if key in target and target[key] != cid:
+            target[key] = None
+            ambiguous.add(key)
+        else:
+            target[key] = cid
+
     for raw, cid, source_config in rows:
         if not raw or not cid:
             continue
-        keys = (raw, raw.lower(), slugify(raw))
         if source_config:
-            for k in keys:
-                scoped_alias_to_canonical[(source_config, k)] = cid
+            _put(scoped_alias_to_canonical, (source_config, raw), cid)
+            _put(scoped_alias_to_canonical, (source_config, _norm_key(raw)), cid)
         else:
-            for k in keys:
-                alias_to_canonical[k] = cid
+            _put(alias_to_canonical, raw, cid)
+            _put(alias_to_canonical, _norm_key(raw), cid)
     return canonical_set, alias_to_canonical, scoped_alias_to_canonical, parent
 
 
@@ -400,7 +438,10 @@ def compute_overrides(con) -> int:
             scoped_alias_to_canonical=scoped_alias_to_canonical,
         )
         composite = EXPLICIT_COMPOSITE_MAP.get(folder)
-        ds_slug = slugify(ds_name) or slugify(folder)
+        # The dataset part of the key keeps `+`: a plain slug would put
+        # `MBPP+` and `MBPP` rows in one bucket and give both whichever
+        # dataset canonical it met first.
+        ds_slug = (_norm_key(ds_name)[1] if ds_name else "") or slugify(folder)
         bucket_key = (folder, family, composite, ds_slug)
 
         cand = candidates.setdefault(bucket_key, {
@@ -502,6 +543,8 @@ def apply_overrides(con) -> int:
           AND rr.result_idx = ovr.result_idx
           AND ovr.canonical_id IS NOT NULL
           AND rr.benchmark_id IS DISTINCT FROM ovr.canonical_id
+          -- A row placed by its own stated dataset keeps that placement.
+          AND rr.benchmark_resolution_strategy IS DISTINCT FROM 'dataset_scoped'
         RETURNING 1
         """
     ).fetchall()

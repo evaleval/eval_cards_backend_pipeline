@@ -623,6 +623,169 @@ def test_suite_mean_on_a_lower_is_better_metric(tmp_path, monkeypatch):
     assert abs(normalized - 0.80) < 1e-9
 
 
+def _two_direction_children(con, first, second):
+    """`mmlu-suite` with two children, each `(score, lower_is_better, source)`."""
+    _wipe_mmlu(con)
+    _make_suite(con)
+    for bench, (score, lower, source) in ((None, first), ("mmlu-b", second)):
+        _clone_fact(con, level="root", is_part=False, score=score, slice_key=None,
+                    model="m1", benchmark=bench, lower_is_better=lower)
+        con.execute(
+            "UPDATE fact_results SET lower_is_better_source = ? WHERE benchmark_key = ?",
+            [source, bench or "mmlu"],
+        )
+
+
+def test_children_that_disagree_on_direction_make_no_suite_row(tmp_path, monkeypatch):
+    """0.8 where higher is better and 0.2 where lower is better average to a
+    0.5 that is better in neither direction, so the suite gets no row. The
+    children keep theirs."""
+    pytest.importorskip("duckdb")
+    out = _run_through_stage_i(tmp_path, monkeypatch, "fixtures_clean")
+    con = _materialise_view(out, mutate=lambda con: _two_direction_children(
+        con, (0.8, False, "benchmark"), (0.2, True, "record")))
+    assert con.execute(
+        "SELECT count(*) FROM eval_results_view WHERE benchmark_id = 'mmlu-suite'"
+    ).fetchone()[0] == 0
+    assert con.execute(
+        "SELECT benchmark_id, lower_is_better, lower_is_better_source "
+        "FROM eval_results_view WHERE benchmark_id IN ('mmlu', 'mmlu-b') ORDER BY 1"
+    ).fetchall() == [("mmlu", False, "benchmark"), ("mmlu-b", True, "record")]
+
+
+def test_children_agreeing_from_different_layers_report_a_mixed_source(
+    tmp_path, monkeypatch
+):
+    """Both children are lower-is-better, one because its benchmark says so
+    and one because its record does: the suite row keeps the direction and
+    names neither layer as the one that decided it."""
+    pytest.importorskip("duckdb")
+    out = _run_through_stage_i(tmp_path, monkeypatch, "fixtures_clean")
+    con = _materialise_view(out, mutate=lambda con: _two_direction_children(
+        con, (0.4, True, "benchmark"), (0.2, True, "record")))
+    assert [(round(s, 6), d, src) for s, d, src in con.execute(
+        "SELECT score, lower_is_better, lower_is_better_source "
+        "FROM eval_results_view WHERE benchmark_id = 'mmlu-suite'"
+    ).fetchall()] == [(0.3, True, "mixed")]
+
+
+def test_the_parents_own_direction_wins_over_its_children(tmp_path, monkeypatch):
+    """Both children resolve higher-is-better, but the registry states the
+    suite's own direction for the metric as lower: the suite row says lower,
+    from the benchmark layer, and its normalised twin turns with it."""
+    pytest.importorskip("duckdb")
+    from eval_card_backend.canonicalise import stages
+
+    out = _run_through_stage_i(tmp_path, monkeypatch, "fixtures_clean")
+
+    def mutate(con):
+        _two_direction_children(con, (0.4, False, "registry"), (0.2, False, "registry"))
+        ddl = ", ".join(f"{c} {t}" for c, t in stages._DIM_SCHEMAS["benchmark_metric_folds"])
+        con.execute(f"CREATE TABLE benchmark_metric_folds ({ddl})")
+        con.execute(
+            "INSERT INTO benchmark_metric_folds BY NAME SELECT 'mmlu-suite' AS benchmark_id, "
+            "'accuracy' AS from_metric_id, 'accuracy' AS to_metric_id, TRUE AS lower_is_better"
+        )
+
+    con = _materialise_view(out, mutate=mutate)
+    rows = con.execute(
+        "SELECT score, lower_is_better, lower_is_better_source, score_normalized "
+        "FROM eval_results_view WHERE benchmark_id = 'mmlu-suite'"
+    ).fetchall()
+    assert [(round(s, 6), d, src, round(n, 6)) for s, d, src, n in rows] == [
+        (0.3, True, "benchmark", 0.7)
+    ]
+    # the children keep the direction they resolved to
+    assert con.execute(
+        "SELECT DISTINCT lower_is_better FROM eval_results_view "
+        "WHERE benchmark_id IN ('mmlu', 'mmlu-b')"
+    ).fetchall() == [(False,)]
+
+
+def _fold_direction(con, source_config, lower):
+    from eval_card_backend.canonicalise import stages
+
+    ddl = ", ".join(f"{c} {t}" for c, t in stages._DIM_SCHEMAS["benchmark_metric_folds"])
+    con.execute(f"CREATE TABLE IF NOT EXISTS benchmark_metric_folds ({ddl})")
+    con.execute(
+        "INSERT INTO benchmark_metric_folds BY NAME SELECT 'mmlu-suite' AS benchmark_id, "
+        "'accuracy' AS from_metric_id, 'accuracy' AS to_metric_id, "
+        "? AS source_config, ? AS lower_is_better",
+        [source_config, lower],
+    )
+
+
+def test_a_source_scoped_parent_direction_reads_the_real_source_config(
+    tmp_path, monkeypatch
+):
+    """The override is scoped to the config the facts came from
+    (`suite_bench_2.1`), which is not the slug the composite publishes under.
+    It still takes effect."""
+    pytest.importorskip("duckdb")
+    out = _run_through_stage_i(tmp_path, monkeypatch, "fixtures_clean")
+
+    def mutate(con):
+        _two_direction_children(con, (0.4, False, "registry"), (0.2, False, "registry"))
+        con.execute("UPDATE fact_results SET source_config = 'suite_bench_2.1' "
+                    "WHERE benchmark_key IN ('mmlu', 'mmlu-b')")
+        assert con.execute(
+            "SELECT count(*) FROM fact_results WHERE composite_slug = 'suite_bench_2.1'"
+        ).fetchone()[0] == 0
+        _fold_direction(con, "suite_bench_2.1", True)
+
+    con = _materialise_view(out, mutate=mutate)
+    assert [(round(s, 6), d, src) for s, d, src in con.execute(
+        "SELECT score, lower_is_better, lower_is_better_source "
+        "FROM eval_results_view WHERE benchmark_id = 'mmlu-suite'"
+    ).fetchall()] == [(0.3, True, "benchmark")]
+
+
+def test_an_override_scoped_to_another_source_does_not_apply(tmp_path, monkeypatch):
+    pytest.importorskip("duckdb")
+    out = _run_through_stage_i(tmp_path, monkeypatch, "fixtures_clean")
+
+    def mutate(con):
+        _two_direction_children(con, (0.4, False, "registry"), (0.2, False, "registry"))
+        _fold_direction(con, "some_other_config", True)
+
+    con = _materialise_view(out, mutate=mutate)
+    assert con.execute(
+        "SELECT lower_is_better, lower_is_better_source "
+        "FROM eval_results_view WHERE benchmark_id = 'mmlu-suite'"
+    ).fetchall() == [(False, "registry")]
+
+
+def test_sources_resolving_different_parent_directions_make_no_suite_row(
+    tmp_path, monkeypatch
+):
+    """One child's source has a lower-is-better override for the suite, the
+    other's has none and stays higher-is-better: no single direction, no row."""
+    pytest.importorskip("duckdb")
+    out = _run_through_stage_i(tmp_path, monkeypatch, "fixtures_clean")
+
+    def mutate(con):
+        _two_direction_children(con, (0.4, False, "registry"), (0.2, False, "registry"))
+        con.execute("UPDATE fact_results SET source_config = 'cfg_a' WHERE benchmark_key = 'mmlu'")
+        con.execute("UPDATE fact_results SET source_config = 'cfg_b' WHERE benchmark_key = 'mmlu-b'")
+        _fold_direction(con, "cfg_a", True)
+
+    con = _materialise_view(out, mutate=mutate)
+    assert con.execute(
+        "SELECT count(*) FROM eval_results_view WHERE benchmark_id = 'mmlu-suite'"
+    ).fetchone()[0] == 0
+
+
+def test_children_agreeing_from_one_layer_keep_its_name(tmp_path, monkeypatch):
+    pytest.importorskip("duckdb")
+    out = _run_through_stage_i(tmp_path, monkeypatch, "fixtures_clean")
+    con = _materialise_view(out, mutate=lambda con: _two_direction_children(
+        con, (0.4, True, "record"), (0.2, True, "record")))
+    assert con.execute(
+        "SELECT lower_is_better, lower_is_better_source "
+        "FROM eval_results_view WHERE benchmark_id = 'mmlu-suite'"
+    ).fetchall() == [(True, "record")]
+
+
 def test_an_aggregate_child_is_not_a_part_of_its_parent(tmp_path, monkeypatch):
     """A child the registry marks `metadata.role = "aggregate"` is the
     source's own rollup OVER its siblings, not a part alongside them.

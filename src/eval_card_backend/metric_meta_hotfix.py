@@ -219,6 +219,7 @@ def derive_metric_meta(
     registry_lower_is_better: Any,
     metric_name: str | None,
     registry_score_type: Any = None,
+    benchmark_lower_is_better: Any = None,
 ) -> dict:
     """Return resolved metric meta for a single fact row.
 
@@ -277,15 +278,23 @@ def derive_metric_meta(
         else:
             _record(field, "default_null_under_unbounded_registry" if unbounded else "default_null")
 
-    if registry_lower_is_better is not None:
+    # Direction: the benchmark's own override for this metric, then the
+    # registry metric's direction, then the record's declaration, then
+    # higher-is-better. `lower_is_better_source` names the layer that decided.
+    if benchmark_lower_is_better is not None:
+        lower_is_better = bool(benchmark_lower_is_better)
+        lower_is_better_source = "benchmark"
+    elif registry_lower_is_better is not None:
         lower_is_better = bool(registry_lower_is_better)
-        _record("lower_is_better", "registry")
+        lower_is_better_source = "registry"
     elif eee_lower is not None:
         lower_is_better = bool(eee_lower)
-        _record("lower_is_better", "eee_record")
+        lower_is_better_source = "record"
     else:
         lower_is_better = False
-        _record("lower_is_better", "heuristic_default")
+        lower_is_better_source = "default"
+    _record("lower_is_better", {"record": "eee_record", "default": "heuristic_default"}
+            .get(lower_is_better_source, lower_is_better_source))
 
     # metric_unit — registry, then EEE, then proportion-from-shape heuristic.
     if registry_metric_unit is not None:
@@ -331,6 +340,7 @@ def derive_metric_meta(
         "min_score": min_score,
         "max_score": max_score,
         "lower_is_better": lower_is_better,
+        "lower_is_better_source": lower_is_better_source,
         "metric_kind_provenance": metric_kind_provenance,
         "metric_unit_provenance": metric_unit_provenance,
     }

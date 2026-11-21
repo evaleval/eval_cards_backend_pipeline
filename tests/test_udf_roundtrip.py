@@ -384,7 +384,7 @@ def test_derive_metric_meta_udf_round_trip_proportion_heuristic(con):
         "SELECT derive_metric_meta_udf("
         "  '{}'::JSON,"
         "  NULL, NULL, 0.0, 1.0, FALSE,"
-        "  'Accuracy', 'continuous')"
+        "  'Accuracy', 'continuous', NULL)"
     ).fetchone()[0]
     py = derive_metric_meta(
         {}, None, None, 0.0, 1.0, False, "Accuracy", registry_score_type="continuous"
@@ -392,6 +392,7 @@ def test_derive_metric_meta_udf_round_trip_proportion_heuristic(con):
     assert sql["metric_kind"] == py["metric_kind"] == "accuracy"
     assert sql["metric_unit"] == py["metric_unit"] == "proportion"
     assert sql["lower_is_better"] == py["lower_is_better"] is False
+    assert sql["lower_is_better_source"] == py["lower_is_better_source"] == "registry"
     assert sql["min_score"] == py["min_score"] == 0.0
     assert sql["max_score"] == py["max_score"] == 1.0
 
@@ -402,7 +403,7 @@ def test_derive_metric_meta_udf_registry_wins(con):
         "SELECT derive_metric_meta_udf("
         "  '{\"metric_kind\": \"score\"}'::JSON,"
         "  'accuracy', NULL, NULL, NULL, NULL,"
-        "  'Accuracy', NULL)"
+        "  'Accuracy', NULL, NULL)"
     ).fetchone()[0]
     assert sql["metric_kind"] == "accuracy"
 
@@ -413,7 +414,7 @@ def test_derive_metric_meta_udf_synonym_normalisation(con):
         "SELECT derive_metric_meta_udf("
         "  '{\"metric_unit\": \"percentage\"}'::JSON,"
         "  NULL, NULL, NULL, NULL, NULL,"
-        "  NULL, NULL)"
+        "  NULL, NULL, NULL)"
     ).fetchone()[0]
     assert sql["metric_unit"] == "percent"
 
