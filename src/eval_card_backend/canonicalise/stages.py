@@ -549,18 +549,17 @@ def _cell_level_tail_sql() -> str:
 # How a shown number was computed from its inputs, published on
 # `eval_results_view.value_aggregation`:
 #
-#   NULL            the value is one row's own number, or there is none
-#   'median'        several SUBMITTED readings of one quantity at one level —
-#                   MMLU's three answer-extraction totals, MATH's two lm-eval
-#                   tasks. Repeated measurements of the same thing, so the
-#                   middle one represents them.
-#   'mean' /        the pipeline combined the PARTS of a benchmark into a
-#   'weighted_mean' whole. An average, not a middle: a suite score is the
-#                   average of its tasks, weighted by how many samples each
-#                   task covers when every one of them says.
+#   NULL      the value is one row's own number, or there is none
+#   'median'  several SUBMITTED readings of one quantity at one level —
+#             MMLU's three answer-extraction totals, MATH's two lm-eval
+#             tasks. Repeated measurements of the same thing, so the
+#             middle one represents them.
+#   'mean'    the pipeline combined the PARTS of a benchmark into a whole.
+#             An unweighted average across parts so every model and source
+#             uses the same formula regardless of whether sample counts are
+#             reported.
 AGG_MEDIAN = "median"
 AGG_MEAN = "mean"
-AGG_WEIGHTED_MEAN = "weighted_mean"
 
 
 # ---------------------------------------------------------------------------
@@ -1149,63 +1148,190 @@ def _load_dim(con, name: str, dim_paths: dict) -> None:
     )
 
 
-def _derive_model_root_id(con) -> None:
-    """Overwrite `canonical_models.model_group_id` with the genuine
-    transitive root (identity group) for every row.
+_IDENTITY_VARIANT_AXES: frozenset[str] = frozenset({"version", "mode"})
+_NON_IDENTITY_VARIANT_AXES: frozenset[str] = frozenset(
+    {"size", "training_stage", "tier", "modality"}
+)
 
-    Model-resolution-rework: the registry column that carries the
-    identity-group root was renamed `root_model_id` -> `model_group_id`
-    (renamed in place, NOT duplicated). This walk reads and overwrites
-    that renamed column; semantics are unchanged.
 
-    The registry populates `model_group_id` only on identity-preserving
-    chains (quantized + version snapshots), where the resolver also
-    collapses leaves to the group before reaching the producer. Variant
-    chains — e.g. `grok-4-0407` whose `parent_model_id` is `grok-4` —
-    are not collapsed by the resolver and stay visible as distinct
-    canonical ids on fact rows. Without a transitive walk, signal
-    grouping fragments the same identity across its variants.
+def _identity_parent_id(
+    parents_json: str | None,
+    *,
+    current_id: str,
+    current_org: str | None,
+    org_by_id: dict[str, str | None],
+    known_ids: set[str],
+    has_org: bool,
+) -> str | None:
+    """Return the deterministic identity-preserving parent id from `parents`,
+    or None.
 
-    The walk alternates two edge kinds until fixed point: the registry's
-    incoming `model_group_id` (identity-group root) and `parent_model_id`
-    (first `variant` edge, derived earlier in this stage from the typed
-    `parents` list). A model with no parent of either kind resolves to
-    itself. Cycle-safe: a revisited node terminates the chain.
-
-    The column is overwritten in place so downstream readers get one
-    coherent meaning of "root model" without having to choose between
-    competing columns.
+    Mirrors the registry's `model_group_id` edge rule: same-org `quantized`
+    edges and `variant` edges on `axis in ('version', 'mode')`. Structural
+    family axes (`size`, `training_stage`, `tier`, `modality`) and untyped
+    `variant` edges stay out so distinct sizes, base/chat stages, tiers, and
+    modalities remain separate model groups.
     """
+    from eval_entity_resolver.canonical_store import decode_parents
+
+    candidates: list[str] = []
+    for edge in decode_parents(parents_json):
+        if not isinstance(edge, dict):
+            continue
+        rel = edge.get("relationship")
+        is_identity = rel == "quantized" or (
+            rel == "variant" and edge.get("axis") in _IDENTITY_VARIANT_AXES
+        )
+        if not is_identity:
+            continue
+        pid = edge.get("id")
+        if not pid or pid == current_id or pid not in known_ids:
+            continue
+        if has_org:
+            target_org = org_by_id.get(pid)
+            if current_org is None or target_org is None:
+                if current_org is not None or target_org is not None:
+                    continue
+                cur_prefix = current_id.split("/", 1)[0].lower() if "/" in current_id else None
+                tgt_prefix = pid.split("/", 1)[0].lower() if "/" in pid else None
+                if cur_prefix != tgt_prefix:
+                    continue
+            elif target_org != current_org:
+                continue
+        candidates.append(pid)
+    return min(candidates) if candidates else None
+
+
+def _assert_model_groups_preserve_non_identity_axes(con) -> None:
+    """Refuse any `canonical_models` table where a non-identity variant edge
+    (`size`, `training_stage`, `tier`, `modality`) collapses child and parent
+    into the same `model_group_id`.
+    """
+    cols = {
+        r[0]
+        for r in con.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'canonical_models'"
+        ).fetchall()
+    }
+    if "parents" not in cols or "model_group_id" not in cols:
+        return
+
+    from eval_entity_resolver.canonical_store import decode_parents
+
     rows = con.execute(
-        "SELECT id, parent_model_id, model_group_id FROM canonical_models"
+        "SELECT id, model_group_id, parents FROM canonical_models"
     ).fetchall()
-    variant_parent: dict[str, str | None] = {row[0]: row[1] for row in rows}
-    quant_root: dict[str, str | None] = {row[0]: row[2] for row in rows}
+    group_by_id: dict[str, str | None] = {r[0]: r[1] for r in rows}
+    collisions: list[str] = []
+    for mid, child_group, parents_json in rows:
+        if not child_group or not parents_json:
+            continue
+        for edge in decode_parents(parents_json):
+            if not isinstance(edge, dict):
+                continue
+            if (
+                edge.get("relationship") == "variant"
+                and edge.get("axis") in _NON_IDENTITY_VARIANT_AXES
+            ):
+                pid = edge.get("id")
+                if not pid or pid == mid:
+                    continue
+                parent_group = group_by_id.get(pid)
+                target_group = parent_group if parent_group is not None else pid
+                if child_group in (target_group, pid):
+                    collisions.append(
+                        f"{mid} -> {pid} (axis={edge.get('axis')}, group={child_group})"
+                    )
+    if collisions:
+        sample = "; ".join(sorted(collisions)[:10])
+        raise ValueError(
+            f"canonical_models.model_group_id collapses {len(collisions)} "
+            f"non-identity variant edge(s): {sample}"
+        )
+
+
+def _derive_model_root_id(con) -> None:
+    """Populate `canonical_models.model_group_id` with each row's transitive
+    identity-group root.
+
+    The registry populates `model_group_id` over same-org `quantized` and
+    `variant` (`axis in ('version', 'mode')`) edges, setting self at every
+    group root. When a row carries a non-null `model_group_id`, the walk
+    follows `model_group_id` transitively and stops at a self-edge without
+    climbing structural variant edges (`size`, `training_stage`, `tier`,
+    `modality`).
+
+    When a row has a NULL `model_group_id`, the walk falls back to
+    identity-preserving edges in `parents` using the same predicate, or self
+    when none applies. Cycle-safe: a revisited node terminates the walk.
+    """
+    cols = {
+        r[0]
+        for r in con.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'canonical_models'"
+        ).fetchall()
+    }
+    has_parents = "parents" in cols
+    has_org = "org_id" in cols
+    select_cols = ["id", "model_group_id"]
+    if has_parents:
+        select_cols.append("parents")
+    if has_org:
+        select_cols.append("org_id")
+    rows = con.execute(
+        f"SELECT {', '.join(select_cols)} FROM canonical_models"
+    ).fetchall()
+    if not rows:
+        return
+
+    known_ids: set[str] = set()
+    group_root: dict[str, str | None] = {}
+    parents_by_id: dict[str, str | None] = {}
+    org_by_id: dict[str, str | None] = {}
+    for row in rows:
+        mid = row[0]
+        known_ids.add(mid)
+        group_root[mid] = row[1]
+        idx = 2
+        if has_parents:
+            parents_by_id[mid] = row[idx]
+            idx += 1
+        if has_org:
+            org_by_id[mid] = row[idx]
+
+    identity_parent: dict[str, str | None] = {}
+    if has_parents:
+        for mid in known_ids:
+            identity_parent[mid] = _identity_parent_id(
+                parents_by_id.get(mid),
+                current_id=mid,
+                current_org=org_by_id.get(mid) if has_org else None,
+                org_by_id=org_by_id,
+                known_ids=known_ids,
+                has_org=has_org,
+            )
 
     def walk_to_root(start: str) -> str:
         visited = {start}
         current = start
         while True:
-            # Self-edge guard (`!= current`): post model-resolution-rework the
-            # registry's `model_group_id` is ALWAYS-PRESENT and equals self at
-            # a group root (a self-edge), so the quant-root step must terminate
-            # rather than loop. Same guard on the variant-parent step.
-            qr = quant_root.get(current)
-            if qr and qr != current and qr not in visited:
-                visited.add(qr)
-                current = qr
-                continue
-            vp = variant_parent.get(current)
-            if vp and vp != current and vp not in visited:
-                visited.add(vp)
-                current = vp
+            qr = group_root.get(current)
+            if qr is not None:
+                if qr != current and qr not in visited:
+                    visited.add(qr)
+                    current = qr
+                    continue
+                return current
+            ip = identity_parent.get(current)
+            if ip and ip != current and ip not in visited:
+                visited.add(ip)
+                current = ip
                 continue
             return current
 
-    roots = [(model_id, walk_to_root(model_id)) for model_id in variant_parent]
-
-    if not roots:
-        return
+    roots = [(model_id, walk_to_root(model_id)) for model_id in known_ids]
 
     con.execute("DROP TABLE IF EXISTS _model_root_updates")
     con.execute("CREATE TEMP TABLE _model_root_updates (id VARCHAR, root VARCHAR)")
@@ -1219,6 +1345,8 @@ def _derive_model_root_id(con) -> None:
         "WHERE cm.id = u.id"
     )
     con.execute("DROP TABLE _model_root_updates")
+
+    _assert_model_groups_preserve_non_identity_axes(con)
 
 
 def stage_a_backfill_open_weights(
@@ -5223,17 +5351,12 @@ def _diagnostic_role_sql(metadata_expr: str) -> str:
 
 
 def _pooled_value_aggregates_sql(col: str, prefix: str) -> str:
-    """Every pooled statistic for one score column, over a cell's value rows.
+    """Pooled median for one score column over a cell's value rows.
 
-    Median AND mean are computed for both layers — the first-party value rows
-    and all of them — because which one the cell publishes depends on its
-    aggregation level and on whether any first-party row scored, and an
-    aggregate cannot branch on its own results. The outer SELECT picks.
-
-    `*_wmean_ok` is the weighting precondition: every value row carries an
-    `n_samples`, and they sum to something. A suite score weighted by sample
-    count is only meaningful when no part is missing its count — one absent
-    weight and the average silently becomes a different quantity.
+    Computed for both layers — first-party value rows and all value rows — so
+    the outer SELECT can prefer first-party when it scored and fall through
+    otherwise. Complete suite rollups (`derived`, unweighted mean) are built
+    separately in `_build_slice_parent_candidates`.
     """
     parts: list[str] = []
     for tag, flt in (
@@ -5244,60 +5367,20 @@ def _pooled_value_aggregates_sql(col: str, prefix: str) -> str:
         ),
         ("all", f"_is_value_row AND {col} IS NOT NULL"),
     ):
-        parts += [
-            f"MEDIAN({col}) FILTER (WHERE {flt}) AS {prefix}_median_{tag}",
-            f"{order_free_avg_sql(col, flt)} AS {prefix}_mean_{tag}",
-            f"({order_free_sum_sql(f'{col} * n_samples', flt)}"
-            f" / NULLIF(SUM(n_samples) FILTER (WHERE {flt} AND n_samples IS NOT NULL), 0))"
-            f" AS {prefix}_wmean_{tag}",
-            f"(COUNT(*) FILTER (WHERE {flt}) > 0"
-            f" AND COUNT(*) FILTER (WHERE {flt})"
-            f"   = COUNT(*) FILTER (WHERE {flt} AND n_samples IS NOT NULL)"
-            f" AND COALESCE(SUM(n_samples) FILTER (WHERE {flt}), 0) > 0)"
-            f" AS {prefix}_wmean_ok_{tag}",
-        ]
+        parts.append(f"MEDIAN({col}) FILTER (WHERE {flt}) AS {prefix}_median_{tag}")
     return ",\n                ".join(parts)
 
 
 def _pooled_value_pick_sql(prefix: str, alias: str = "ta") -> str:
-    """The number a cell publishes, out of `_pooled_value_aggregates_sql`.
-
-    A `derived` cell is the pipeline combining parts into a whole and takes
-    the mean; every other level is several submitted readings of one quantity
-    and takes the median. The first-party layer is preferred at both, by
-    falling through when it produced nothing.
-    """
-    fp_mean = (
-        f"CASE WHEN {alias}.{prefix}_wmean_ok_fp THEN {alias}.{prefix}_wmean_fp "
-        f"ELSE {alias}.{prefix}_mean_fp END"
-    )
-    all_mean = (
-        f"CASE WHEN {alias}.{prefix}_wmean_ok_all THEN {alias}.{prefix}_wmean_all "
-        f"ELSE {alias}.{prefix}_mean_all END"
-    )
-    return (
-        f"CASE WHEN {alias}._value_level = 'derived' "
-        f"     THEN COALESCE({fp_mean}, {all_mean}) "
-        f"     ELSE COALESCE({alias}.{prefix}_median_fp, {alias}.{prefix}_median_all) "
-        f"END"
-    )
+    """The pooled cell value out of `_pooled_value_aggregates_sql`, preferring
+    the first-party layer when it produced a score."""
+    return f"COALESCE({alias}.{prefix}_median_fp, {alias}.{prefix}_median_all)"
 
 
-def _pooled_aggregation_pick_sql(prefix: str, alias: str = "ta") -> str:
-    """How that number was computed, for `value_aggregation`. NULL when only
-    one row went in — nothing was aggregated."""
-    use_fp = f"{alias}.{prefix}_mean_fp IS NOT NULL"
-    weighted = (
-        f"CASE WHEN {use_fp} THEN {alias}.{prefix}_wmean_ok_fp "
-        f"ELSE {alias}.{prefix}_wmean_ok_all END"
-    )
-    return (
-        f"CASE WHEN {alias}._n_value_rows <= 1 THEN NULL "
-        f"     WHEN {alias}._value_level = 'derived' "
-        f"     THEN CASE WHEN {weighted} THEN '{AGG_WEIGHTED_MEAN}' "
-        f"               ELSE '{AGG_MEAN}' END "
-        f"     ELSE '{AGG_MEDIAN}' END"
-    )
+def _pooled_aggregation_pick_sql(alias: str = "ta") -> str:
+    """How a pooled cell's number was computed, for `value_aggregation`. NULL
+    when only one row went in — nothing was aggregated."""
+    return f"CASE WHEN {alias}._n_value_rows <= 1 THEN NULL ELSE '{AGG_MEDIAN}' END"
 
 
 def _qualify_sort_key(sort_key: str, alias: str) -> str:
@@ -5910,7 +5993,7 @@ def stage_j_eval_results_view(
         SELECT
                 ta.*,
                 {_pooled_value_pick_sql("_can")} AS _score_canonical,
-                {_pooled_aggregation_pick_sql("_pub")} AS _value_aggregation,
+                {_pooled_aggregation_pick_sql()} AS _value_aggregation,
                 -- The shown number and the scale it is on, decided together.
                 -- With one conversion class the cell publishes the source's
                 -- own number, as it always has. With several, no published
@@ -6959,12 +7042,11 @@ def _build_slice_parent_candidates(con) -> None:
     gets no row: a mean over 13 of 14 categories is a different quantity from
     BFCL-v3, and nothing on the page would say so.
 
-    The value is a MEAN, not a median. These are the parts of one benchmark
-    being combined into a whole, not repeated readings of one quantity, and
-    the average of the parts is what a suite score is. It is weighted by
-    `n_samples` when every child carries one — a 50-item category should not
-    count as much as a 2,000-item one — and unweighted otherwise;
-    `value_aggregation` says which. `aggregate_components` lists the children,
+    The value is an unweighted MEAN, not a median. These are the parts of one
+    benchmark being combined into a whole, not repeated readings of one
+    quantity, and an equal-weight mean across parts keeps the formula uniform
+    across models and sources regardless of whether sample sizes are reported.
+    `value_aggregation` is `'mean'`, `aggregate_components` lists the children,
     `fact_row_count` is how many there were, and every per-fact context field
     is NULL: no fact of the parent's own exists to describe.
 
@@ -7039,7 +7121,6 @@ def _build_slice_parent_candidates(con) -> None:
                    erv.protocol_condition, erv.judge_condition, erv.split,
                    erv.benchmark_id, erv.evaluation_id, erv.model_info,
                    erv.score, erv.score_canonical, erv.score_normalized,
-                   erv.score_details.sample_size AS n_samples,
                    erv.lower_is_better, erv.lower_is_better_source,
                    erv.metric_unit, erv.metric_display_name,
                    erv.min_score, erv.max_score, erv.scale_conversion,
@@ -7085,22 +7166,13 @@ def _build_slice_parent_candidates(con) -> None:
                 -- average over their published numbers lands on no scale.
                 CAST(COUNT(DISTINCT scale_conversion) AS INTEGER)
                                           AS _n_scale_classes,
-                -- The suite value: the mean of its parts, sample-weighted
-                -- when every part says how many samples it covers.
-                (COUNT(*) = COUNT(n_samples) AND COALESCE(SUM(n_samples), 0) > 0)
-                                          AS _weighted,
+                -- The suite value: consistent unweighted mean across parts.
                 {order_free_avg_sql("score")}
                                           AS _score_published_mean,
-                {order_free_sum_sql("score * n_samples")} / NULLIF(SUM(n_samples), 0)
-                                          AS _score_published_wmean,
                 {order_free_avg_sql("score_canonical")}
                                           AS _score_canonical_mean,
-                {order_free_sum_sql("score_canonical * n_samples")} / NULLIF(SUM(n_samples), 0)
-                                          AS _score_canonical_wmean,
                 {order_free_avg_sql("score_normalized")}
                                           AS _score_normalized_mean,
-                {order_free_sum_sql("score_normalized * n_samples")} / NULLIF(SUM(n_samples), 0)
-                                          AS _score_normalized_wmean,
                 CAST(COUNT(DISTINCT benchmark_id) AS INTEGER) AS children_present,
                 CAST(COUNT(*) AS INTEGER) AS fact_row_count,
                 -- Children that disagree on direction make no parent (the
@@ -7184,28 +7256,22 @@ def _build_slice_parent_candidates(con) -> None:
                   AND (erv.split IS NULL OR erv.split IS NOT DISTINCT FROM r.split)
             )
         )
-        SELECT r.* EXCLUDE (_score_published_mean, _score_published_wmean,
-                            _score_canonical_mean, _score_canonical_wmean,
-                            _score_normalized_mean, _score_normalized_wmean,
-                            _n_scale_classes, _scale_conversion_rep, _weighted,
+        SELECT r.* EXCLUDE (_score_published_mean,
+                            _score_canonical_mean,
+                            _score_normalized_mean,
+                            _n_scale_classes, _scale_conversion_rep,
                             _children_lower),
-            CASE WHEN r._weighted THEN '{AGG_WEIGHTED_MEAN}'
-                 ELSE '{AGG_MEAN}' END AS value_aggregation,
-            (CASE WHEN r._weighted THEN r._score_canonical_wmean
-                  ELSE r._score_canonical_mean END) AS score_canonical,
+            '{AGG_MEAN}' AS value_aggregation,
+            r._score_canonical_mean AS score_canonical,
             -- The children's normalised scores face the children's direction;
             -- under a parent direction that reverses it, so does the twin.
             (CASE WHEN r.lower_is_better IS DISTINCT FROM r._children_lower
-                  THEN 1 - (CASE WHEN r._weighted THEN r._score_normalized_wmean
-                                 ELSE r._score_normalized_mean END)
-                  ELSE (CASE WHEN r._weighted THEN r._score_normalized_wmean
-                             ELSE r._score_normalized_mean END)
+                  THEN 1 - r._score_normalized_mean
+                  ELSE r._score_normalized_mean
              END) AS score_normalized,
             CASE WHEN r._n_scale_classes > 1
-                 THEN (CASE WHEN r._weighted THEN r._score_canonical_wmean
-                            ELSE r._score_canonical_mean END)
-                 ELSE (CASE WHEN r._weighted THEN r._score_published_wmean
-                            ELSE r._score_published_mean END)
+                 THEN r._score_canonical_mean
+                 ELSE r._score_published_mean
             END AS score,
             CASE WHEN r._n_scale_classes > 1
                  THEN 'mixed' ELSE r._scale_conversion_rep
@@ -7353,15 +7419,10 @@ def _insert_slice_parent_rows(
                               AND b.benchmark_id   = r.parent_benchmark_id
         """
     )
-    n_weighted = con.execute(
-        f"SELECT count(*) FROM _erv_parent_rows "
-        f"WHERE value_aggregation = '{AGG_WEIGHTED_MEAN}'"
-    ).fetchone()[0]
     log.info(
-        "stage J: materialised %d slice-parent row(s) as the MEAN of their "
-        "registry children's cell values, complete task sets only "
-        "(%d sample-size weighted, %d unweighted)",
-        n_parent, n_weighted, n_parent - n_weighted,
+        "stage J: materialised %d slice-parent row(s) as the unweighted MEAN of "
+        "their registry children's cell values, complete task sets only",
+        n_parent,
     )
 
 

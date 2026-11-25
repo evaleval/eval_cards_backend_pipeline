@@ -544,11 +544,12 @@ def test_fact_less_slice_parent_is_the_mean_of_its_children(tmp_path, monkeypatc
     ).fetchone()[0] == 3
 
 
-def test_suite_mean_is_sample_weighted_when_every_child_says_its_n(
+def test_suite_mean_stays_unweighted_even_when_every_child_says_its_n(
     tmp_path, monkeypatch
 ):
-    """A 50-item category should not count as much as a 2,000-item one. When
-    every part carries its sample count the suite mean is weighted by it."""
+    """Parent suite rollups always use the unweighted mean across parts so
+    models on the same leaderboard and sources for the same benchmark are
+    scored with one consistent formula regardless of `n_samples`."""
     pytest.importorskip("duckdb")
     out = _run_through_stage_i(tmp_path, monkeypatch, "fixtures_clean")
 
@@ -567,14 +568,14 @@ def test_suite_mean_is_sample_weighted_when_every_child_says_its_n(
         "SELECT score, value_aggregation FROM eval_results_view "
         "WHERE benchmark_id = 'mmlu-suite'"
     ).fetchone()
-    # (0.40*100 + 0.60*300) / 400 = 0.55, where the flat mean would be 0.50
-    assert abs(row[0] - 0.55) < 1e-9
-    assert row[1] == "weighted_mean"
+    # Flat mean is 0.50 (sample-weighted would be 0.55)
+    assert abs(row[0] - 0.50) < 1e-9
+    assert row[1] == "mean"
 
 
 def test_suite_mean_is_unweighted_when_one_child_has_no_n(tmp_path, monkeypatch):
-    """One absent weight and a weighted average silently becomes a different
-    quantity, so the rule is all-or-nothing."""
+    """Consistent unweighted mean when one child carries `n_samples` and
+    another does not."""
     pytest.importorskip("duckdb")
     out = _run_through_stage_i(tmp_path, monkeypatch, "fixtures_clean")
 

@@ -27,11 +27,11 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-# Fingerprint of the table shapes this code writes into a stage cache. Bump
-# whenever a stage's cached output gains, loses or re-types a column: a
-# `--from-stage` run against an older cache would otherwise restore the old
-# shape and fail deep inside a later stage's SQL with a binder error.
-CACHE_SCHEMA_VERSION = 27
+# Fingerprint of the table shapes and semantics this code writes into a stage
+# cache. Bump whenever a stage's cached output gains, loses, or re-types a
+# column, or changes table semantics in a way that makes pre-bump caches unsafe
+# to resume into downstream stages.
+CACHE_SCHEMA_VERSION = 28
 
 _SCHEMA_MARKER = "_cache_schema.json"
 # Which EEE sources the cached tables were built from (private-source toggle
