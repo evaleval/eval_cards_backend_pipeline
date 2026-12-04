@@ -5131,7 +5131,8 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
         leaf_dates AS (
             SELECT
                 um.model_key,
-                leaf_cm.release_date AS leaf_release_date
+                leaf_cm.release_date AS leaf_release_date,
+                leaf_cm.params_billions AS leaf_params_billions
             FROM used_models um,
                  UNNEST(um.resolved_leaf_ids) AS t(leaf_id)
             LEFT JOIN canonical_models leaf_cm ON leaf_cm.id = t.leaf_id
@@ -5141,7 +5142,14 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
                 ld.model_key,
                 MIN(ld.leaf_release_date) FILTER (
                     WHERE fc.cutoff IS NULL
-                ) AS leaf_release_date
+                ) AS leaf_release_date,
+                CASE
+                    WHEN COUNT(DISTINCT ROUND(ld.leaf_params_billions, 1))
+                         FILTER (WHERE ld.leaf_params_billions IS NOT NULL AND ld.leaf_params_billions > 0) = 1
+                    THEN MEDIAN(ld.leaf_params_billions)
+                         FILTER (WHERE ld.leaf_params_billions IS NOT NULL AND ld.leaf_params_billions > 0)
+                    ELSE NULL
+                END AS leaf_params_billions
             FROM leaf_dates ld
             LEFT JOIN family_cutoffs fc
                    ON fc.model_key = ld.model_key
@@ -5176,7 +5184,7 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
             cm.org_id,
             cm.family,
             cm.architecture,
-            cm.params_billions,
+            COALESCE(cm.params_billions, lr.leaf_params_billions) AS params_billions,
             cm.parent_model_id,
             -- Model-resolution-rework end-state names (registry-side, in
             -- place): `root_model_id` -> `model_group_id` (the always-present
@@ -8329,9 +8337,16 @@ def stage_j_models_view(con, snapshot_id: str) -> None:
                                                         AS hf_repo_id,
             m.architecture,
             CAST(NULL AS VARCHAR)                       AS params,
-            COALESCE(m.params_billions,
-                     extract_params_billions_udf(m.display_name))
-                                                        AS params_billions,
+            COALESCE(
+                m.params_billions,
+                CASE
+                    WHEN m.open_weights IS NOT FALSE THEN COALESCE(
+                        extract_params_billions_udf(m.display_name),
+                        extract_params_billions_udf(m.model_id)
+                    )
+                    ELSE NULL
+                END
+            )                                           AS params_billions,
             m.open_weights                              AS open_weights,
             -- Modalities pulled through from canonical_models. NULL when
             -- registry has no data; frontend treats NULL the same as []

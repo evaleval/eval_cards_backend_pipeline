@@ -766,21 +766,54 @@ def derive_metric_meta_udf_body(
     )
 
 
-_PARAM_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*([tmb])\b", re.IGNORECASE)
-_PARAM_MULTIPLIERS = {"t": 1000, "b": 1, "m": 0.001}
+_KNOWN_MOE_TOTAL_B: tuple[tuple[re.Pattern[str], float], ...] = (
+    (re.compile(r"(?<![a-z0-9])(?:8x22b|22bx8)(?![a-z0-9])", re.IGNORECASE), 140.62),
+    (re.compile(r"(?<![a-z0-9])(?:8x7b|7bx8)(?![a-z0-9])", re.IGNORECASE), 46.7),
+)
+# Underscore-decimal shorthand (`internlm2-1_8b` -> 1.8B) requires a non-underscore
+# left delimiter so versioned names (`v9_2_14B`) match `14B` instead.
+_UNDERSCORE_DECIMAL_B_RE = re.compile(
+    r"(?:^|[\s\-/:(])(\d)_(\d)b(?=$|[\s\-_/:),.])", re.IGNORECASE
+)
+_PARAM_RE = re.compile(
+    r"(?<![a-z0-9.])(\d+(?:\.\d+)?)\s*([tmb])(?![a-z0-9])", re.IGNORECASE
+)
+_PARAM_MULTIPLIERS = {"t": 1000.0, "b": 1.0, "m": 0.001}
 
 
 def extract_params_billions_py(model_name: str | None) -> float | None:
-    """Best-effort parameter count extraction from a model name string."""
+    """Conservative parameter count extraction (in billions) from a model name or ID.
+
+    Ignores active-only MoE tokens (`A3B`), quantization/context tags (`FP8`, `BF16`,
+    `128K`, `1M`), and version numbers (`v2`, `2025`).
+    """
     if not model_name:
         return None
-    matches = list(_PARAM_RE.finditer(model_name))
-    if not matches:
-        return None
-    last = matches[-1]
-    value = float(last.group(1))
-    unit = last.group(2).lower()
-    return value * _PARAM_MULTIPLIERS[unit]
+    for pattern, total_b in _KNOWN_MOE_TOTAL_B:
+        if pattern.search(model_name):
+            return total_b
+
+    u_match = _UNDERSCORE_DECIMAL_B_RE.search(model_name)
+    if u_match:
+        return float(f"{u_match.group(1)}.{u_match.group(2)}")
+
+    bt_values: list[float] = []
+    m_values: list[float] = []
+    for match in _PARAM_RE.finditer(model_name):
+        value = float(match.group(1))
+        unit = match.group(2).lower()
+        if unit == "t" and 0.1 <= value <= 10.0:
+            bt_values.append(value * _PARAM_MULTIPLIERS[unit])
+        elif unit == "b" and 0.05 <= value <= 5000.0:
+            bt_values.append(value * _PARAM_MULTIPLIERS[unit])
+        elif unit == "m" and 10.0 <= value < 1000.0:
+            m_values.append(round(value * _PARAM_MULTIPLIERS[unit], 4))
+
+    if bt_values:
+        return bt_values[-1]
+    if m_values:
+        return m_values[-1]
+    return None
 
 
 _BENCHMARK_PRIORITY_TIERS: tuple[tuple[int, re.Pattern[str]], ...] = (

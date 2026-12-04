@@ -463,3 +463,72 @@ def test_frontend_contract_gate_refuses_null_developer_and_missing_rollups(tmp_p
     assert any("missing required saturation keys" in v for v in violations)
     assert any("missing reporting_orgs list" in v for v in violations)
     assert any("benchmark_index.json[mmlu]" in v for v in violations)
+
+
+# ---------------------------------------------------------------------------
+# 6. Open-model params_billions extraction and leaf propagation contract
+# ---------------------------------------------------------------------------
+
+
+def test_extract_params_billions_handles_open_model_names_and_rejects_non_sizes():
+    from eval_card_backend.canonicalise.udfs import extract_params_billions_py
+
+    # Explicit dense, MoE total, underscore-delimited, and Mixtral patterns
+    assert extract_params_billions_py("Qwen3.5-35B-A3B") == 35.0
+    assert extract_params_billions_py("Qwen3-235B-A22B-Instruct") == 235.0
+    assert extract_params_billions_py("cognitivecomputations/dolphin-mistral-24b-venice-edition") == 24.0
+    assert extract_params_billions_py("weqweasdas/hh_rlhf_rm_open_llama_3b") == 3.0
+    assert extract_params_billions_py("pankajmathur/orca_mini_v9_2_14B") == 14.0
+    assert extract_params_billions_py("internlm/internlm2-1_8b") == 1.8
+    assert extract_params_billions_py("mistralai/Mixtral-8x22B-v0.1") == 140.62
+    assert extract_params_billions_py("mistralai/Mixtral-8x7B-Instruct-v0.1") == 46.7
+    assert extract_params_billions_py("google/mt5-small-300M") == 0.3
+
+    # Non-size tokens, active-only MoE, context lengths, quant tags, closed names
+    assert extract_params_billions_py("Kimi-VL-A3B-Instruct") is None
+    assert extract_params_billions_py("GPT-4o") is None
+    assert extract_params_billions_py("Claude 4 Sonnet") is None
+    assert extract_params_billions_py("Llama-4-1M-FP8-BF16-128K") is None
+    assert extract_params_billions_py("Model-v2-2025-int4") is None
+
+
+def test_models_view_params_fallback_uses_model_id_and_skips_closed_models():
+    """models_view falls back to model_id for open models, never fabricates for closed."""
+    from eval_card_backend.canonicalise.udfs import extract_params_billions_py
+
+    con = duckdb.connect()
+    con.create_function(
+        "extract_params_billions_udf",
+        extract_params_billions_py,
+        return_type="DOUBLE",
+        null_handling="special",
+    )
+    rows = con.execute(
+        """
+        WITH m(model_id, display_name, open_weights, params_billions) AS (
+            VALUES
+                ('cognitivecomputations/dolphin-mistral-24b-venice-edition', 'Uncensored', TRUE, NULL::DOUBLE),
+                ('mistralai/mixtral-8x22b', 'Mixtral 8x22B', TRUE, NULL::DOUBLE),
+                ('closed-lab/proprietary-70b', 'Proprietary 70B', FALSE, NULL::DOUBLE),
+                ('closed-lab/curated', 'Curated', FALSE, 42.0::DOUBLE)
+        )
+        SELECT
+            model_id,
+            COALESCE(
+                m.params_billions,
+                CASE
+                    WHEN m.open_weights IS NOT FALSE THEN COALESCE(
+                        extract_params_billions_udf(m.display_name),
+                        extract_params_billions_udf(m.model_id)
+                    )
+                    ELSE NULL
+                END
+            ) AS params_billions
+        FROM m
+        """
+    ).fetchall()
+    by_id = dict(rows)
+    assert by_id["cognitivecomputations/dolphin-mistral-24b-venice-edition"] == 24.0
+    assert by_id["mistralai/mixtral-8x22b"] == 140.62
+    assert by_id["closed-lab/proprietary-70b"] is None
+    assert by_id["closed-lab/curated"] == 42.0
