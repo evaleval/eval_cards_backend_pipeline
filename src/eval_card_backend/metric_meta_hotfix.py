@@ -116,8 +116,14 @@ _NAME_TO_METRIC_KIND_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\belo\b", re.I),                                          "elo"),
     (re.compile(r"\b(?:refusal|abstain)[\s_]?rate\b", re.I),                "refusal_rate"),
     (re.compile(r"\b(?:cost|usd|dollar|price)\b", re.I),                    "cost"),
-    (re.compile(r"\b(?:latency|elapsed|wall[\s_]?time)\b", re.I),           "latency"),
-    (re.compile(r"\bthroughput\b|tokens?[\s_/]?per[\s_]?sec", re.I),        "throughput"),
+    (re.compile(
+        r"\b(?:throughput|rtfx)\b|tokens?[\s_/-]*per[\s_/-]*sec(?:ond)?s?\b|\btok\s*/\s*s\b",
+        re.I,
+    ),                                                                       "throughput"),
+    (re.compile(
+        r"\b(?:latency|elapsed|wall[\s_-]?time|ttft|ttfa|time[\s_-]+to[\s_-]+first)\b",
+        re.I,
+    ),                                                                       "latency"),
     (re.compile(r"\brank\b", re.I),                                         "rank"),
     (re.compile(r"\b(?:standard[\s_]?deviation|stddev|variance)\b", re.I),  "standard_deviation"),
     (re.compile(r"\b(?:sensitivity|delta)\b", re.I),                        "difference"),
@@ -278,15 +284,39 @@ def derive_metric_meta(
         else:
             _record(field, "default_null_under_unbounded_registry" if unbounded else "default_null")
 
+    # metric_kind — registry, then EEE, then name-regex, then 'score' default.
+    # Resolved before direction so throughput metrics (e.g.
+    # median-output-tokens-per-second) never inherit a bogus lower_is_better=True.
+    if registry_metric_kind is not None:
+        metric_kind = registry_metric_kind
+        metric_kind_provenance = "registry"
+    elif eee_kind is not None:
+        metric_kind = eee_kind
+        metric_kind_provenance = "eee_record"
+    else:
+        regex_kind = _infer_metric_kind_from_name(metric_name)
+        if regex_kind is not None:
+            metric_kind = regex_kind
+            metric_kind_provenance = "heuristic_regex"
+        else:
+            metric_kind = _DEFAULT_METRIC_KIND
+            metric_kind_provenance = "heuristic_default"
+    _record("metric_kind", metric_kind_provenance)
+
     # Direction: the benchmark's own override for this metric, then the
     # registry metric's direction, then the record's declaration, then
-    # higher-is-better. `lower_is_better_source` names the layer that decided.
+    # higher-is-better. Throughput metrics (tokens/sec) are strictly
+    # higher-is-better when no explicit benchmark or registry direction says
+    # otherwise. `lower_is_better_source` names the layer that decided.
     if benchmark_lower_is_better is not None:
         lower_is_better = bool(benchmark_lower_is_better)
         lower_is_better_source = "benchmark"
     elif registry_lower_is_better is not None:
         lower_is_better = bool(registry_lower_is_better)
         lower_is_better_source = "registry"
+    elif metric_kind == "throughput":
+        lower_is_better = False
+        lower_is_better_source = "default"
     elif eee_lower is not None:
         lower_is_better = bool(eee_lower)
         lower_is_better_source = "record"
@@ -317,23 +347,6 @@ def derive_metric_meta(
         metric_unit_provenance = "default_null"
     _record("metric_unit", metric_unit_provenance)
 
-    # metric_kind — registry, then EEE, then name-regex, then 'score' default.
-    if registry_metric_kind is not None:
-        metric_kind = registry_metric_kind
-        metric_kind_provenance = "registry"
-    elif eee_kind is not None:
-        metric_kind = eee_kind
-        metric_kind_provenance = "eee_record"
-    else:
-        regex_kind = _infer_metric_kind_from_name(metric_name)
-        if regex_kind is not None:
-            metric_kind = regex_kind
-            metric_kind_provenance = "heuristic_regex"
-        else:
-            metric_kind = _DEFAULT_METRIC_KIND
-            metric_kind_provenance = "heuristic_default"
-    _record("metric_kind", metric_kind_provenance)
-
     return {
         "metric_kind": metric_kind,
         "metric_unit": metric_unit,
@@ -344,3 +357,71 @@ def derive_metric_meta(
         "metric_kind_provenance": metric_kind_provenance,
         "metric_unit_provenance": metric_unit_provenance,
     }
+
+
+_METRIC_KIND_TO_GROUP: dict[str, str] = {
+    "accuracy":   "capability",
+    "elo":        "capability",
+    "score":      "capability",
+    "pass":       "capability",
+    "f1":         "capability",
+    "win_rate":   "capability",
+    "winrate":    "capability",
+    "cost":       "cost",
+    "throughput": "speed",
+    "speed":      "speed",
+    "latency":    "latency",
+    "time":       "latency",
+    "rank":       "rank",
+    "difference": "robustness",
+}
+
+_METRIC_NAME_GROUP_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("cost",       re.compile(r"\b(?:cost|usd|dollar|price)\b", re.IGNORECASE)),
+    ("speed",      re.compile(
+        r"\b(?:throughput|rtfx)\b|tokens?[\s_/-]*per[\s_/-]*sec(?:ond)?s?\b|\btok\s*/\s*s\b",
+        re.IGNORECASE,
+    )),
+    ("latency",    re.compile(
+        r"\b(?:latency|elapsed|wall[\s_-]?time|ttft|ttfa|time[\s_-]+to[\s_-]+first|"
+        r"p\d{2,3}|percentile)\b",
+        re.IGNORECASE,
+    )),
+    ("rank",       re.compile(r"\brank\b", re.IGNORECASE)),
+    ("robustness", re.compile(
+        r"\b(?:sensitivity|delta|stddev|standard[\s_]?deviation|"
+        r"variance|robustness)\b",
+        re.IGNORECASE,
+    )),
+    ("efficiency", re.compile(r"\b(?:attempts|retries|tries)\b", re.IGNORECASE)),
+    ("capability", re.compile(
+        r"\b(?:accuracy|acc|elo|score|pass@\d+|win[\s_]?rate|f1|"
+        r"exact[\s_]?match|em|bleu|rouge(?:-\d+)?|recall|precision|"
+        r"mrr|ndcg|coverage|correct|harmlessness)\b",
+        re.IGNORECASE,
+    )),
+)
+
+
+def classify_metric_group(metric_kind: str | None, metric_name: str | None) -> str:
+    """Return the tab-strip group for a metric (`capability`, `cost`, `speed`,
+    `latency`, `robustness`, `efficiency`, `rank`, `other`).
+
+    Throughput metrics (e.g. `median-output-tokens-per-second`) classify under
+    `speed` rather than `latency` because higher values are better.
+
+    TODO(upstream): `canonical_metrics` does not yet carry a canonical UI
+    group / `metric_kind` column across all metrics, so the producer infers
+    tab-strip groups here from `metric_kind` and metric name patterns.
+    Remove when: `canonical_metrics` populates `metric_kind` / `metric_group`
+    authoritatively for all metrics in `eval-entity-registry`.
+    """
+    if metric_kind:
+        kind = metric_kind.strip().lower()
+        if kind in _METRIC_KIND_TO_GROUP:
+            return _METRIC_KIND_TO_GROUP[kind]
+    if metric_name:
+        for group, pattern in _METRIC_NAME_GROUP_RULES:
+            if pattern.search(metric_name):
+                return group
+    return "other"

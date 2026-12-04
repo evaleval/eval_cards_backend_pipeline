@@ -188,6 +188,7 @@
     "robustness",
     "efficiency",
     "cost",
+    "speed",
     "latency",
     "rank",
     "other"

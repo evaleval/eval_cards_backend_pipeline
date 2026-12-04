@@ -36,11 +36,13 @@ from pathlib import Path
 
 import duckdb
 
+from eval_card_backend import metric_meta_hotfix
 from eval_card_backend.canonicalise import (
     comparison_tables, evalcard_tags, hierarchy_dedup, hierarchy_hotfixes,
 )
 from eval_card_backend.config import IGNORED_CONFIGS
 from eval_card_backend.signals.reproducibility import SETUP_ITEMS
+from eval_card_backend.signals.saturation import compute_corpus_saturation
 from eval_card_backend.slugs import url_encode
 
 log = logging.getLogger(__name__)
@@ -543,6 +545,209 @@ def _total_benchmarks(con) -> int:
     return int(row[0] or 0)
 
 
+# Clean display casing for reporting organizations whose raw or registry
+# display names arrive in slug form.
+_ORG_DISPLAY_CASING: dict[str, str] = {
+    "aixamine": "aiXamine",
+    "lmsys": "LMSYS",
+    "swiss-ai-initiative": "Swiss AI Initiative",
+    "swiss ai initiative": "Swiss AI Initiative",
+    "vectara": "Vectara",
+    "vals.ai": "Vals.ai",
+    "vals-ai": "Vals.ai",
+    "llm stats": "LLM Stats",
+    "llm-stats": "LLM Stats",
+    "epoch ai": "Epoch AI",
+    "epoch-ai": "Epoch AI",
+    "stanford crfm": "Stanford CRFM",
+    "stanford-crfm": "Stanford CRFM",
+    "artificial analysis": "Artificial Analysis",
+    "artificial-analysis": "Artificial Analysis",
+    "papers with code": "Papers with Code",
+    "papers-with-code": "Papers with Code",
+    "uk ai security institute": "UK AI Security Institute",
+    "open eval commons": "Open Eval Commons",
+}
+
+# Multi-suite collection prefixes mapped to their canonical reporting org and slug.
+_SUITE_ORG_PREFIXES: tuple[tuple[re.Pattern[str], str, str], ...] = (
+    (re.compile(r"^aixamine\b", re.I), "aiXamine", "aixamine"),
+    (re.compile(r"^helm\b", re.I), "Stanford CRFM", "stanford-crfm"),
+    (re.compile(r"^epoch(?:\s+ai)?\b", re.I), "Epoch AI", "epoch-ai"),
+    (re.compile(r"^vals\.?ai\b", re.I), "Vals.ai", "vals-ai"),
+    (re.compile(r"^llm[\s-]*stats\b", re.I), "LLM Stats", "llm-stats"),
+    (re.compile(r"^artificial[\s-]*analysis\b", re.I), "Artificial Analysis", "artificial-analysis"),
+    (re.compile(r"^papers\s*with\s*code\b", re.I), "Papers with Code", "papers-with-code"),
+    (re.compile(r"^apertus\b", re.I), "Swiss AI Initiative", "swiss-ai-initiative"),
+    (re.compile(r"^openeval\b", re.I), "Open Eval Commons", "open-eval-commons"),
+)
+
+_SINGLE_MODEL_ARTIFACT_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\b\d+(?:\.\d+)?[BM]\b.*\b(?:BF16|FP16|FP8|INT[48]|GGUF)\b", re.I),
+    re.compile(r"\bAll\s+\d+\s+.+\bSplits\b", re.I),
+    re.compile(r"\blocal evaluation run\b", re.I),
+    re.compile(r"^oruk[-_\s]+asr[-_\s]+evaluations$", re.I),
+)
+
+_LEGAL_SUFFIX_RE = re.compile(
+    r"\s*\([^)]*(?:Ltd|Inc|LLC|company|GmbH|Corp)[^)]*\)\s*$", re.I
+)
+
+
+def is_single_model_artifact_title(raw: str | None) -> bool:
+    """Return True for raw single-model run / paper / split-list titles that
+    should not be promoted as top reporting organizations."""
+    if not raw or not isinstance(raw, str):
+        return True
+    s = raw.strip()
+    if not s:
+        return True
+    if any(p.search(s) for p in _SINGLE_MODEL_ARTIFACT_PATTERNS):
+        return True
+    if len(s) > 72 and any(ch in s for ch in ("—", "–", "(")):
+        return True
+    return False
+
+
+def _slugify_org(name: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
+    return slug or "unknown"
+
+
+def canonicalize_reporting_org(
+    raw: str | None,
+    org_by_key: dict[str, dict] | None = None,
+) -> tuple[str, str] | None:
+    """Resolve a raw evaluator or suite label to `(reporting_org, organization_slug)`.
+
+    Returns None for blank strings or single-model paper/run artifacts.
+    """
+    if not raw or not isinstance(raw, str):
+        return None
+    cleaned = " ".join(raw.strip().split())
+    if not cleaned or is_single_model_artifact_title(cleaned):
+        return None
+
+    norm = _normalize_org_key(cleaned)
+    reg = (org_by_key or {}).get(norm)
+    if reg:
+        reg_name = reg["name"]
+        reg_key = _normalize_org_key(reg_name)
+        display = _ORG_DISPLAY_CASING.get(reg_key) or _ORG_DISPLAY_CASING.get(norm) or reg_name
+        slug = reg.get("id") or _slugify_org(display)
+        return display, slug
+
+    if norm in _ORG_DISPLAY_CASING:
+        display = _ORG_DISPLAY_CASING[norm]
+        return display, _slugify_org(display)
+
+    for pattern, org_name, org_slug in _SUITE_ORG_PREFIXES:
+        if pattern.search(cleaned):
+            return org_name, org_slug
+
+    stripped = _LEGAL_SUFFIX_RE.sub("", cleaned).strip() or cleaned
+    return stripped, _slugify_org(stripped)
+
+
+def _reporting_orgs_rollup(con) -> list[dict]:
+    """Canonical reporting-organization rollup across non-slice benchmarks.
+
+    Unifies multi-suite organizations (e.g. aiXamine, Stanford CRFM) and flags
+    single-model paper/run artifacts (`max_models < 2` or artifact titles) so
+    consumers can display clean top reporting organizations directly.
+    """
+    if not _table_exists(con, "evals_view"):
+        return []
+
+    org_by_key: dict[str, dict] = {}
+    if _table_exists(con, "canonical_orgs"):
+        for oid, display_name, website, logo_url in con.execute(
+            "SELECT id, display_name, website, logo_url FROM canonical_orgs"
+        ).fetchall():
+            if not display_name:
+                continue
+            entry = {
+                "id": oid,
+                "name": display_name,
+                "website": website,
+                "logo_url": logo_url,
+            }
+            org_by_key[_normalize_org_key(display_name)] = entry
+            if oid:
+                org_by_key[_normalize_org_key(oid)] = entry
+
+    rows = con.execute(
+        """
+        SELECT
+            benchmark_id,
+            composite_slug,
+            composite_display_name,
+            COALESCE(models_count, 0) AS models_count,
+            evaluator_names
+        FROM evals_view
+        WHERE NOT COALESCE(is_slice, FALSE)
+          AND benchmark_id IS NOT NULL
+        ORDER BY benchmark_id ASC, composite_slug ASC
+        """
+    ).fetchall()
+
+    buckets: dict[str, dict] = {}
+    for bid, slug, comp_display, models_count, eval_names in rows:
+        raw_orgs = [e.strip() for e in (eval_names or []) if isinstance(e, str) and e.strip()]
+        candidates = raw_orgs if raw_orgs else [comp_display or slug or ""]
+        seen_in_row: set[str] = set()
+        for raw_org in candidates:
+            if is_single_model_artifact_title(slug) and len(candidates) == 1:
+                continue
+            resolved = canonicalize_reporting_org(raw_org, org_by_key)
+            if resolved is None:
+                continue
+            display_name, org_slug = resolved
+            key = _normalize_org_key(display_name)
+            if key in seen_in_row:
+                continue
+            seen_in_row.add(key)
+            bucket = buckets.get(key)
+            if bucket is None:
+                reg = org_by_key.get(key) or org_by_key.get(_normalize_org_key(org_slug))
+                bucket = {
+                    "reporting_org": display_name,
+                    "organization_slug": (reg["id"] if reg and reg.get("id") else org_slug),
+                    "benchmarks": set(),
+                    "suites": set(),
+                    "max_models": 0,
+                    "website": reg.get("website") if reg else None,
+                    "logo_url": reg.get("logo_url") if reg else None,
+                }
+                buckets[key] = bucket
+            bucket["benchmarks"].add(bid)
+            if slug:
+                bucket["suites"].add(slug)
+            mc = int(models_count or 0)
+            if mc > bucket["max_models"]:
+                bucket["max_models"] = mc
+
+    all_rollups: list[dict] = []
+    for b in buckets.values():
+        is_artifact = b["max_models"] < 2 or is_single_model_artifact_title(b["reporting_org"])
+        all_rollups.append({
+            "reporting_org": b["reporting_org"],
+            "organization_slug": b["organization_slug"],
+            "benchmarks_count": len(b["benchmarks"]),
+            "suites_count": max(1, len(b["suites"])),
+            "max_models": b["max_models"],
+            "is_single_model_artifact": is_artifact,
+            "website": b["website"],
+            "logo_url": b["logo_url"],
+        })
+
+    all_rollups.sort(
+        key=lambda x: (-x["benchmarks_count"], -x["max_models"], x["organization_slug"])
+    )
+    non_artifacts = [r for r in all_rollups if not r["is_single_model_artifact"]]
+    return non_artifacts if non_artifacts else all_rollups
+
+
 def write_headline(con, out_dir: Path, snapshot_meta: dict) -> Path:
     from eval_card_backend.canonicalise.evalcard_tags import VALID_TAGS
 
@@ -564,7 +769,9 @@ def write_headline(con, out_dir: Path, snapshot_meta: dict) -> Path:
         "completeness":    _stratified(_completeness_block),
         "provenance":      _stratified(_provenance_block),
         "comparability":   _stratified(_comparability_block),
+        "saturation":      compute_corpus_saturation(con),
         "reporting_org_count": _reporting_org_count(con),
+        "reporting_orgs":     _reporting_orgs_rollup(con),
         "total_benchmarks":   _total_benchmarks(con),
         "developers":      _developers_list(con),
         "model_families":  _model_families_list(con),
@@ -2922,6 +3129,7 @@ _METRIC_GROUP_ORDER = (
     "robustness",
     "efficiency",
     "cost",
+    "speed",
     "latency",
     "rank",
     "other",
@@ -2929,70 +3137,10 @@ _METRIC_GROUP_ORDER = (
 _METRIC_GROUP_INDEX = {group: i for i, group in enumerate(_METRIC_GROUP_ORDER)}
 
 
-# Authoritative mapping when `metric_kind` is populated on the fact row
-# (registry preferred, EEE_meta fallback, regex inference last — see
-# `metric_meta_hotfix._infer_metric_kind_from_name`). Mirrors the legacy
-# producer's table so cutover doesn't reshuffle the tab strip.
-_METRIC_KIND_TO_GROUP: dict[str, str] = {
-    "accuracy":   "capability",
-    "elo":        "capability",
-    "score":      "capability",
-    "pass":       "capability",
-    "f1":         "capability",
-    "win_rate":   "capability",
-    "winrate":    "capability",
-    "cost":       "cost",
-    "latency":    "latency",
-    "throughput": "latency",
-    "time":       "latency",
-    "rank":       "rank",
-    "difference": "robustness",
-}
-
-# Order matters: first matching pattern wins, listed most-specific first
-# so e.g. "Latency Standard Deviation" lands in latency rather than
-# robustness. Used when `metric_kind` is absent — covers the long tail of
-# metric names the hotfix UDF couldn't classify upstream.
-_METRIC_NAME_GROUP_RULES: tuple[tuple[str, "re.Pattern[str]"], ...] = (
-    ("cost",       re.compile(r"\b(?:cost|usd|dollar|price)\b", re.IGNORECASE)),
-    ("latency",    re.compile(
-        r"\b(?:latency|throughput|elapsed|wall[\s_]?time|"
-        r"tokens?[\s_/]?(?:per|sec|s)\b|p\d{2,3}|percentile)\b",
-        re.IGNORECASE,
-    )),
-    ("rank",       re.compile(r"\brank\b", re.IGNORECASE)),
-    ("robustness", re.compile(
-        r"\b(?:sensitivity|delta|stddev|standard[\s_]?deviation|"
-        r"variance|robustness)\b",
-        re.IGNORECASE,
-    )),
-    ("efficiency", re.compile(r"\b(?:attempts|retries|tries)\b", re.IGNORECASE)),
-    ("capability", re.compile(
-        r"\b(?:accuracy|acc|elo|score|pass@\d+|win[\s_]?rate|f1|"
-        r"exact[\s_]?match|em|bleu|rouge(?:-\d+)?|recall|precision|"
-        r"mrr|ndcg|coverage|correct|harmlessness)\b",
-        re.IGNORECASE,
-    )),
-)
-
-
 def _classify_metric_group(metric_kind: str | None, metric_name: str | None) -> str:
-    """Return the tab-strip bucket for a metric.
-
-    Precedence: `metric_kind` (registry > EEE > inferred) → name regex →
-    `"other"`. Caller is responsible for passing the metric_kind sourced
-    from `fact_results`, where the hotfix UDF has already applied that
-    precedence at canonicalisation time.
-    """
-    if metric_kind:
-        kind = metric_kind.strip().lower()
-        if kind in _METRIC_KIND_TO_GROUP:
-            return _METRIC_KIND_TO_GROUP[kind]
-    if metric_name:
-        for group, pattern in _METRIC_NAME_GROUP_RULES:
-            if pattern.search(metric_name):
-                return group
-    return "other"
+    """Return the tab-strip bucket for a metric (`speed` for throughput,
+    `latency` for response-time metrics, `cost` for USD/pricing, etc.)."""
+    return metric_meta_hotfix.classify_metric_group(metric_kind, metric_name)
 
 
 def build_comparison_index(con, snapshot_meta: dict) -> dict:
@@ -3519,8 +3667,15 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
     `parent_benchmark_id` are at the entry level so consumers can fold
     slices into their parent if they want to.
     """
+    has_metrics_count = _column_exists(con, "evals_view", "metrics_count")
+    has_cost_col = _column_exists(con, "evals_view", "has_cost_metric")
+    has_latency_col = _column_exists(con, "evals_view", "has_latency_metric")
+    metrics_count_expr = "COALESCE(ev.metrics_count, 0)" if has_metrics_count else "0"
+    has_cost_expr = "COALESCE(ev.has_cost_metric, FALSE)" if has_cost_col else "FALSE"
+    has_latency_expr = "COALESCE(ev.has_latency_metric, FALSE)" if has_latency_col else "FALSE"
+
     rows = con.execute(
-        """
+        f"""
         SELECT
             ev.benchmark_id,
             ev.family_id,
@@ -3534,9 +3689,14 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
             ev.metric_config.evaluation_description AS primary_metric_display_name,
             ev.metric_config.lower_is_better        AS lower_is_better,
             ev.metric_config.unit                   AS metric_unit,
+            ev.metric_config.min_score              AS metric_min_score,
+            ev.metric_config.max_score              AS metric_max_score,
             ev.models_count,
             ev.avg_score,
-            ev.top_score
+            ev.top_score,
+            {metrics_count_expr}                    AS metrics_count,
+            {has_cost_expr}                         AS has_cost_metric,
+            {has_latency_expr}                      AS has_latency_metric
         FROM evals_view ev
         WHERE ev.benchmark_id IS NOT NULL
         ORDER BY ev.benchmark_id, ev.composite_slug
@@ -3586,9 +3746,35 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
                 "is_slice":            bool(rec["is_slice"]),
                 "parent_benchmark_id": rec["parent_benchmark_id"],
                 "preferred_metric_id": preferred.get(bid),
+                "metrics_count":       0,
+                "has_cost_metric":     False,
+                "has_latency_metric":  False,
+                "top_score":           None,
                 "appearances":         [],
             }
             benchmarks[bid] = entry
+        app_metrics_count = int(rec["metrics_count"] or 0)
+        app_has_cost = bool(rec["has_cost_metric"])
+        app_has_latency = bool(rec["has_latency_metric"])
+        if app_metrics_count > entry["metrics_count"]:
+            entry["metrics_count"] = app_metrics_count
+        if app_has_cost:
+            entry["has_cost_metric"] = True
+        if app_has_latency:
+            entry["has_latency_metric"] = True
+        raw_top = rec["top_score"]
+        min_s, max_s = rec["metric_min_score"], rec["metric_max_score"]
+        if (
+            raw_top is not None
+            and isinstance(raw_top, (int, float))
+            and math.isfinite(raw_top)
+            and min_s == 0
+            and max_s == 1
+            and not bool(rec["lower_is_better"])
+            and 0.0 <= raw_top <= 1.0
+        ):
+            if entry["top_score"] is None or raw_top > entry["top_score"]:
+                entry["top_score"] = float(raw_top)
         entry["appearances"].append({
             "composite_slug":              rec["composite_slug"],
             "composite_display_name":      rec["composite_display_name"]
@@ -3603,6 +3789,9 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
             "avg_score":                   rec["avg_score"],
             "top_score":                   rec["top_score"],
             "models_count":                int(rec["models_count"] or 0),
+            "metrics_count":               app_metrics_count,
+            "has_cost_metric":             app_has_cost,
+            "has_latency_metric":          app_has_latency,
             # Modal scale_conversion of this source's rows on the merged
             # default metric; None when the source doesn't report it.
             "preferred_metric_conversion": dominant_conversion.get(

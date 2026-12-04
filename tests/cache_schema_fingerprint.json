@@ -1,5 +1,5 @@
 {
-  "cache_schema_version": 28,
+  "cache_schema_version": 29,
   "tables": {
     "aliases": [
       ["raw_value", "VARCHAR"],
@@ -395,6 +395,8 @@
       ["comparability_summary", "STRUCT(total_groups INTEGER, groups_with_variant_check INTEGER, groups_with_cross_party_check INTEGER, variant_divergent_count INTEGER, cross_party_divergent_count INTEGER)"],
       ["instance_data", "STRUCT(available BOOLEAN, url_count BIGINT, sample_urls VARCHAR[], models_with_loaded_instances INTEGER)"],
       ["metrics_count", "INTEGER"],
+      ["has_cost_metric", "BOOLEAN"],
+      ["has_latency_metric", "BOOLEAN"],
       ["metric_names", "VARCHAR[]"],
       ["leaderboard_metrics", "STRUCT(column_key VARCHAR, metric_summary_id VARCHAR, metric_id VARCHAR, metric_name VARCHAR, display_name VARCHAR, canonical_display_name VARCHAR, lower_is_better BOOLEAN, unit VARCHAR, \"scope\" VARCHAR, subtask_key VARCHAR, subtask_name VARCHAR)[]"],
       ["leaderboard_rows", "STRUCT(model_info STRUCT(\"name\" VARCHAR, id VARCHAR, developer VARCHAR, inference_platform VARCHAR, inference_engine VARCHAR, model_version VARCHAR, architecture VARCHAR, parameter_count VARCHAR, release_date VARCHAR, model_url VARCHAR, open_weights BOOLEAN, modalities STRUCT(\"input\" VARCHAR[], output VARCHAR[])), model_route_id VARCHAR, evaluation_timestamp TIMESTAMP, source_metadata STRUCT(source_name VARCHAR, source_type VARCHAR, source_organization_name VARCHAR, source_organization_url VARCHAR, evaluator_relationship VARCHAR, source_url VARCHAR, publication_date DATE), source_data STRUCT(dataset_name VARCHAR, source_type VARCHAR, hf_repo VARCHAR, hf_split VARCHAR, samples_number INTEGER, url VARCHAR[], dataset_url VARCHAR, dataset_version VARCHAR), \"values\" MAP(VARCHAR, DOUBLE), metrics_present INTEGER)[]"],
@@ -861,6 +863,7 @@
       ["developer", "VARCHAR"],
       ["release_date", "VARCHAR"],
       ["model_url", "VARCHAR"],
+      ["hf_repo_id", "VARCHAR"],
       ["architecture", "VARCHAR"],
       ["params", "VARCHAR"],
       ["params_billions", "DOUBLE"],
