@@ -51,6 +51,11 @@ _ALIAS_MAP: dict[str, tuple[str, ...]] = {
     "helm-lite": ("helm_lite_*",),
     "mt-bench": ("mt_bench", "mtbench"),
     "videomme": ("videomme-w-sub", "videomme-w-o-sub"),
+    "finance-agent-v2": ("fabv2-1*", "fabv2-*"),
+    "hlab": ("hlab-v1*", "hlab-*"),
+    "emb-vals": ("emb-v1-1*", "emb-v1-*"),
+    "robo-bench": ("robo-bench*", "robobench*"),
+    "aixamine": ("aixamine-*",),
 }
 
 
@@ -64,12 +69,16 @@ def normalize_stem(s: str) -> str:
 
 def _alias_lookup(benchmark_id: str) -> str | None:
     """Match against the alias map, supporting trailing `*` glob entries."""
+    norm = normalize_stem(benchmark_id)
     for stem, members in _ALIAS_MAP.items():
         for member in members:
             if member.endswith("*"):
-                if benchmark_id.startswith(member[:-1]):
+                prefix = member[:-1]
+                trailing_sep = prefix.endswith(("-", "_"))
+                norm_prefix = normalize_stem(prefix) + ("-" if trailing_sep else "")
+                if benchmark_id.startswith(prefix) or norm.startswith(norm_prefix):
                     return stem
-            elif member == benchmark_id:
+            elif member == benchmark_id or normalize_stem(member) == norm:
                 return stem
     return None
 

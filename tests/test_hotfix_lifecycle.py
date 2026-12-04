@@ -73,8 +73,6 @@ ALLOWED_TABLES_OUTSIDE_HOTFIX_MODULES: dict[str, str] = {
     "eval_card_backend.canonicalise.evalcard_tags:_FALLBACK_RULES": "3ab1403adbac0e56",
     "eval_card_backend.canonicalise.sidecars:_FALLBACK_ACRONYMS": "e137e973f45681bd",
     "eval_card_backend.canonicalise.sidecars:_FAMILY_PRIMARY_OVERRIDE": "5eccffbef645d91e",
-    "eval_card_backend.canonicalise.sidecars:_METRIC_KIND_TO_GROUP": "28d0a39033f4f650",
-    "eval_card_backend.canonicalise.sidecars:_METRIC_NAME_GROUP_RULES": "c055711c8b37ed4d",
 }
 
 NAME_PATTERN = re.compile(r"hotfix|override|_RULES$|_FIX(?:ES)?$|_PATCH", re.IGNORECASE)
