@@ -1,5 +1,5 @@
 {
-  "cache_schema_version": 29,
+  "cache_schema_version": 30,
   "tables": {
     "aliases": [
       ["raw_value", "VARCHAR"],
