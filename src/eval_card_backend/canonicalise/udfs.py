@@ -766,44 +766,50 @@ def derive_metric_meta_udf_body(
     )
 
 
-# Total parameters of the Mixtral expert layouts: `8x7B` is not 8 * 7 = 56B
-# because the experts share attention and embeddings.
-_KNOWN_MOE_TOTAL_B: tuple[tuple[re.Pattern[str], float], ...] = (
-    (re.compile(r"(?<![a-z0-9])(?:8x22b|22bx8)(?![a-z0-9])", re.IGNORECASE), 140.62),
-    (re.compile(r"(?<![a-z0-9])(?:8x7b|7bx8)(?![a-z0-9])", re.IGNORECASE), 46.7),
+# A size token: digits and a `T`/`B`/`M` unit, not glued to letters, digits
+# or a `.` on either side, so `A3B`, `BF16` and the fraction of `A2.5B` are
+# never sizes. `_` counts as a delimiter. `10_7b` reads as 10.7B, `_` standing
+# for the decimal point, unless the integer part itself follows a `_`
+# (`v9_2_14B` is a version then 14B).
+_PARAM_RE = re.compile(
+    r"(?<![a-z0-9.])(?:(\d+)_(\d+)|(\d+(?:\.\d+)?))\s*([tmb])(?![a-z0-9])",
+    re.IGNORECASE,
 )
-# A size token starts at a word boundary and not right after a `.`, so the
-# fraction of a decimal (`A2.5B` -> `5B`, `Qwen1.5B` -> `5B`) is never read as
-# a size on its own.
-_PARAM_RE = re.compile(r"\b(?<!\.)(\d+(?:\.\d+)?)\s*([tmb])\b", re.IGNORECASE)
 _PARAM_MULTIPLIERS = {"t": 1000, "b": 1, "m": 0.001}
 
 
 def extract_params_billions_py(model_name: str | None) -> float | None:
     """Best-effort parameter count extraction from a model name string.
 
-    A `B`/`T` token wins over an `M` token (`7B ... 1M` is a 7B model with a
-    1M-token context; `7B Nectar 3.8m` names a dataset size), and a bare `1M`
-    is the context-length tag, never a size.
+    Only the part after the last `/` is read: the namespace names an org
+    (`1024m/PHI-4-Hindi`). A `B`/`T` token wins over an `M` token (`7B ...
+    1M` is a 7B model with a 1M-token context), and a token set off by
+    spaces or hyphens wins over one touching a `_` (`8B-...-Iter1_bt_2b` is
+    8B). An `M` token is a size only as a whole number other than 1: `1M`
+    is the context tag and `1.3130m` is not a count of parameters.
     """
     if not model_name:
         return None
-    for pattern, total_b in _KNOWN_MOE_TOTAL_B:
-        if pattern.search(model_name):
-            return total_b
-    sizes: list[float] = []
-    millions: list[float] = []
-    for match in _PARAM_RE.finditer(model_name):
-        value = float(match.group(1))
-        unit = match.group(2).lower()
-        if unit != "m":
-            sizes.append(value * _PARAM_MULTIPLIERS[unit])
-        elif value != 1:
-            millions.append(value * _PARAM_MULTIPLIERS[unit])
-    if sizes:
-        return sizes[-1]
-    if millions:
-        return millions[-1]
+    name = model_name.rsplit("/", 1)[-1]
+    ranked: dict[tuple[bool, bool], list[float]] = {}
+    for match in _PARAM_RE.finditer(name):
+        unit = match.group(4).lower()
+        follows_underscore = match.start() > 0 and name[match.start() - 1] == "_"
+        if match.group(1) is not None and not follows_underscore:
+            value = float(f"{match.group(1)}.{match.group(2)}")
+            touches_underscore = False
+        else:
+            value = float(match.group(2) if match.group(1) is not None else match.group(3))
+            touches_underscore = match.group(1) is not None or follows_underscore
+        touches_underscore = touches_underscore or name[match.end():match.end() + 1] == "_"
+        if value == 0 or (unit == "m" and (value == 1 or value != int(value))):
+            continue
+        ranked.setdefault((unit != "m", not touches_underscore), []).append(
+            value * _PARAM_MULTIPLIERS[unit]
+        )
+    for rank in ((True, True), (True, False), (False, True), (False, False)):
+        if ranked.get(rank):
+            return ranked[rank][-1]
     return None
 
 

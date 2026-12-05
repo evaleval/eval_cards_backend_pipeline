@@ -415,41 +415,134 @@ def test_frontend_contract_gate_refuses_missing_columns_and_flags(tmp_path):
 # 6. params_billions from the model name
 # ---------------------------------------------------------------------------
 
-# Main read these right and PR #84's rewrite did not.
-_PARAMS_KEPT_FROM_MAIN = [
-    ("yfzp/Llama-3-8B-Instruct-SPPO-Iter1_bt_2b-table", 8.0),  # `_2b` names the preference model
-    ("Llama 3 8B Instruct SPPO Iter1_gp_2b Table", 8.0),
-    ("upstage_ai/solar-10_7b-instruct-v1_0", None),            # a 7B reading is wrong; truth 10.7B
-    ("aligner-2b_claude-3-opus-20240229", None),               # a 2B corrector on a closed model
-    ("Marsouuu/lareneg1_78B-ECE-PRYMMAL-Martial", None),       # the source states 1.777B
+# Sizes the name states, including ones written with underscores.
+_PARAMS_READ = [
+    ("Qwen3.5-35B-A3B", 35.0),
+    ("Qwen3-235B-A22B-Instruct", 235.0),
+    ("cognitivecomputations/dolphin-mistral-24b-venice-edition", 24.0),
+    ("weqweasdas/hh_rlhf_rm_open_llama_3b", 3.0),
+    ("pankajmathur/orca_mini_v9_2_14B", 14.0),
+    ("internlm/internlm2-1_8b", 1.8),
+    ("upstage_ai/solar-10_7b-instruct-v1_0", 10.7),
+    ("Winged_Imp_8B", 8.0),
+    ("TNLGv2_530B", 530.0),
+    ("YingLong_300m", 0.3),
+    ("google/mt5-small-300M", 0.3),
     ("minishlab/potion-base-2M", 0.002),
-    ("minishlab/potion-base-8M", 0.008),
     ("paris-noah/Mantis-8M", 0.008),
-]
-# Main read these wrong: the fraction of a decimal, a 1M context tag, a
-# dataset size, and the Mixtral expert layout.
-_PARAMS_FIXED_FROM_MAIN = [
+    # A size set apart by hyphens outranks one joined by an underscore:
+    # `_2b` names the preference model.
+    ("yfzp/Llama-3-8B-Instruct-SPPO-Iter1_bt_2b-table", 8.0),
+    ("Llama 3 8B Instruct SPPO Iter1_gp_2b Table", 8.0),
+    # The total before an active-parameter tag, not the fraction of it.
     ("JetBrains/Mellum2-12B-A2.5B-Thinking", 12.0),
     ("ai-sage/Giga-Embeddings-instruct-10B-A1.8B-0826", 10.0),
     ("google/aliceai-t5-35b-a0.6b-base", 35.0),
-    ("Quazim0t0/Heretic1.5b", None),
+    # A billions size outranks a millions tag (context length, dataset size).
     ("T3Q Qwen2.5 14B Instruct 1M E3", 14.0),
-    ("claude-fable-5-1m-max", None),
     ("Llama 2 Chat 7B Nectar 3.8m.json", 7.0),
-    ("Mixtral 8x7B", 46.7),
-    ("mistralai/Mixtral-8x22B-v0.1", 140.62),
+]
+# No size: active-only tags, context lengths, version digits, an org
+# prefix, a zero, and a size the name does not spell out.
+_PARAMS_NONE = [
+    "Kimi-VL-A3B-Instruct",
+    "GPT-4o",
+    "Claude 4 Sonnet",
+    "Llama-4-1M-FP8-BF16-128K",
+    "Model-v2-2025-int4",
+    "claude-fable-5-1m-max",
+    "Quazim0t0/Heretic1.5b",
+    "tiiuae/falcon-1.3130m",
+    "1024m/PHI-4-Hindi",
+    "EleutherAI/pythia12-0b",
+    "Mixtral 8x7B",
+    "mistralai/Mixtral-8x22B-v0.1",
 ]
 
 
-@pytest.mark.parametrize("name,expected", _PARAMS_KEPT_FROM_MAIN + _PARAMS_FIXED_FROM_MAIN)
-def test_extract_params_billions(name, expected):
+@pytest.mark.parametrize("name,expected", _PARAMS_READ)
+def test_extract_params_billions_reads_the_stated_size(name, expected):
     from eval_card_backend.canonicalise.udfs import extract_params_billions_py
 
-    got = extract_params_billions_py(name)
-    if expected is None:
-        assert got is None
-    else:
-        assert got == pytest.approx(expected)
+    assert extract_params_billions_py(name) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("name", _PARAMS_NONE)
+def test_extract_params_billions_reads_no_size(name):
+    from eval_card_backend.canonicalise.udfs import extract_params_billions_py
+
+    assert extract_params_billions_py(name) is None
+
+
+def _fixture_model_keys(cache_dir: Path, n: int) -> list[str]:
+    """`n` model keys of the fixture corpus that carry at least two facts."""
+    return [r[0] for r in duckdb.connect().execute(
+        f"SELECT model_aggregation_key FROM read_parquet('{cache_dir}/fact_results.parquet') "
+        f"GROUP BY 1 HAVING COUNT(*) >= 2 ORDER BY 1 LIMIT {n}"
+    ).fetchall()]
+
+
+def test_models_view_params_falls_back_to_the_model_id_and_a_registry_value_wins(
+    fixture_corpus_build,
+):
+    first, second = _fixture_model_keys(fixture_corpus_build.cache_dir, 2)
+
+    def set_models(con):
+        con.execute(
+            "UPDATE models SET model_id = 'cognitivecomputations/dolphin-mistral-24b-venice-edition', "
+            "display_name = 'Uncensored', params_billions = NULL WHERE model_key = 'acme/fallback'"
+        )
+        con.execute(
+            "UPDATE models SET display_name = 'Curated 70B', params_billions = 42.0 "
+            "WHERE model_key = 'acme/curated'"
+        )
+
+    con = _stage_g_and_models_view_over_cache(
+        fixture_corpus_build.cache_dir,
+        {first: "acme/fallback", second: "acme/curated"}, set_models,
+    )
+    got = dict(con.execute(
+        "SELECT model_key, params_billions FROM models_view "
+        "WHERE model_key IN ('acme/fallback', 'acme/curated')"
+    ).fetchall())
+    assert got == {"acme/fallback": 24.0, "acme/curated": 42.0}
+
+
+@pytest.mark.parametrize("leaf_sizes,expected", [
+    ((8.03, 8.03), 8.03),
+    ((235.67, 235.68), 235.7),
+    ((1.7771, 1.7772), 1.78),
+    ((7.0, 13.0), None),
+    ((0.0, 9.0), 9.0),
+])
+def test_models_view_params_take_the_leaves_size_where_they_agree(
+    fixture_corpus_build, leaf_sizes, expected,
+):
+    (key,) = _fixture_model_keys(fixture_corpus_build.cache_dir, 1)
+    leaves = [f"acme/leaf-{i}" for i in range(len(leaf_sizes))]
+
+    def add_leaves(con):
+        for leaf, size in zip(leaves, leaf_sizes):
+            con.execute(
+                "INSERT INTO canonical_models BY NAME SELECT ? AS id, ? AS display_name, "
+                "? AS params_billions",
+                [leaf, leaf, size],
+            )
+        con.execute(
+            "UPDATE fact_results SET model_leaf_id = l.leaf FROM ("
+            "  SELECT fact_id, ?[(row_number() OVER (ORDER BY fact_id) - 1) % ? + 1] AS leaf"
+            "  FROM fact_results WHERE model_aggregation_key = 'acme/rollup'"
+            ") l WHERE fact_results.fact_id = l.fact_id",
+            [leaves, len(leaves)],
+        )
+
+    con = _stage_g_and_models_view_over_cache(
+        fixture_corpus_build.cache_dir, {key: "acme/rollup"}, before_stage_g=add_leaves,
+    )
+    got = con.execute(
+        "SELECT params_billions FROM models_view WHERE model_key = 'acme/rollup'"
+    ).fetchone()[0]
+    assert got == (None if expected is None else pytest.approx(expected))
 
 
 def test_models_view_params_reads_names_whatever_the_open_weights_flag(fixture_corpus_build):

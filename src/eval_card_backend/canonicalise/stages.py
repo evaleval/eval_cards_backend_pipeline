@@ -5115,12 +5115,19 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
                 MIN(ld.leaf_release_date) FILTER (
                     WHERE fc.cutoff IS NULL
                 ) AS leaf_release_date,
+                -- The leaves' size when they agree, at the precision they
+                -- agree on (235.67 and 235.68 publish 235.7); no size when
+                -- they disagree at one decimal.
                 CASE
+                    WHEN COUNT(DISTINCT ld.leaf_params_billions)
+                         FILTER (WHERE ld.leaf_params_billions > 0) = 1
+                    THEN MIN(ld.leaf_params_billions) FILTER (WHERE ld.leaf_params_billions > 0)
+                    WHEN COUNT(DISTINCT ROUND(ld.leaf_params_billions, 2))
+                         FILTER (WHERE ld.leaf_params_billions > 0) = 1
+                    THEN ROUND(MIN(ld.leaf_params_billions) FILTER (WHERE ld.leaf_params_billions > 0), 2)
                     WHEN COUNT(DISTINCT ROUND(ld.leaf_params_billions, 1))
-                         FILTER (WHERE ld.leaf_params_billions IS NOT NULL AND ld.leaf_params_billions > 0) = 1
-                    THEN MEDIAN(ld.leaf_params_billions)
-                         FILTER (WHERE ld.leaf_params_billions IS NOT NULL AND ld.leaf_params_billions > 0)
-                    ELSE NULL
+                         FILTER (WHERE ld.leaf_params_billions > 0) = 1
+                    THEN ROUND(MIN(ld.leaf_params_billions) FILTER (WHERE ld.leaf_params_billions > 0), 1)
                 END AS leaf_params_billions
             FROM leaf_dates ld
             LEFT JOIN family_cutoffs fc
