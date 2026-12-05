@@ -1,7 +1,7 @@
 """Automated frontend contract gate tests for warehouse views and sidecars.
 
 Validates every invariant documented in `docs/FRONTEND_CONTRACT.md`, including:
-- non-null `developer` fallback (`"unknown"`) and bogus hyphen-split org guard;
+- `developer` left NULL when the registry names no developer;
 - `model_url` / `hf_repo_id` preservation on `models_view` and `eval_results_view`;
 - Artificial Analysis 0.000 zero-sentinel nulling and `median-output-tokens-per-second`
   classification under `speed` (`metric_kind = "throughput"`, `lower_is_better = False`);
@@ -50,15 +50,6 @@ def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
             for req in ("developer", "model_url", "hf_repo_id"):
                 if req not in cols:
                     violations.append(f"models_view missing column: {req}")
-            if "developer" in cols:
-                bad_dev = con.execute(
-                    f"SELECT COUNT(*) FROM read_parquet('{models_pq}') "
-                    f"WHERE developer IS NULL OR TRIM(developer) = ''"
-                ).fetchone()[0]
-                if bad_dev:
-                    violations.append(
-                        f"models_view has {bad_dev} row(s) with NULL/blank developer"
-                    )
         else:
             violations.append("missing models_view.parquet")
 
@@ -138,25 +129,53 @@ def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def test_bogus_hyphen_split_org_guard_and_unknown_fallback():
+def _stage_g_and_models_view_over_cache(cache_dir: Path, rekey: dict[str, str]):
+    """Run the real Stage G and models_view over the fixture corpus's stage
+    cache after re-keying some models in `fact_results` (old key -> new key,
+    unresolved)."""
+    from eval_card_backend import slugs
+    from eval_card_backend.canonicalise import udfs
+
     con = duckdb.connect()
-    sql = stages._is_bogus_hyphen_split_org_sql("slug")
-    rows = con.execute(
-        f"""
-        SELECT slug, {sql} AS is_bogus
-        FROM (VALUES
-            ('nvidia-nemotron-3-nano-30b-a3b-bf16-w/nvidia-nemotron-3-nano-30b-a3b-bf16-w-tools'),
-            ('meta-llama/meta-llama-3-8b'),
-            ('openai/gpt-4o'),
-            ('orgless-model')
-        ) t(slug)
-        """
-    ).fetchall()
-    result = dict(rows)
-    assert result["nvidia-nemotron-3-nano-30b-a3b-bf16-w/nvidia-nemotron-3-nano-30b-a3b-bf16-w-tools"] is True
-    assert result["meta-llama/meta-llama-3-8b"] is False
-    assert result["openai/gpt-4o"] is False
-    assert result["orgless-model"] is False
+    con.execute("SET TimeZone = 'UTC'")
+    stage_g_outputs = {
+        "models", "benchmarks", "composites", "families", "benchmark_catalog",
+        "models_view", "evals_view", "merged_evals_view",
+    }
+    for p in sorted(cache_dir.glob("*.parquet")):
+        if p.stem not in stage_g_outputs:
+            con.execute(f"CREATE TABLE {p.stem} AS SELECT * FROM read_parquet('{p}')")
+    con.create_function("url_encode_udf", slugs.url_encode, ["VARCHAR"], "VARCHAR", null_handling="special")
+    con.create_function("extract_params_billions_udf", udfs.extract_params_billions_py, ["VARCHAR"], "DOUBLE", null_handling="special")
+    con.create_function("benchmark_priority_udf", udfs.benchmark_priority_py, ["VARCHAR"], "INTEGER", null_handling="special")
+    for old, new in rekey.items():
+        con.execute(
+            "UPDATE fact_results SET model_aggregation_key = ?, model_id = NULL, "
+            "model_leaf_id = NULL, model_raw = ? WHERE model_aggregation_key = ?",
+            [new, new, old],
+        )
+    stages.stage_g_materialise_dim_tables(con, "2026-04-30T00:00:00Z")
+    stages.stage_j_models_view(con, "2026-04-30T00:00:00Z")
+    return con
+
+
+def test_developer_is_left_missing_and_raw_prefix_kept(fixture_corpus_build):
+    """Developer identity is the registry's: an unresolved model keeps its raw
+    slash prefix, and a model with no developer stays NULL (the frontend
+    renders "Unknown"), never a literal 'unknown' string."""
+    con0 = duckdb.connect()
+    keys = [r[0] for r in con0.execute(
+        f"SELECT DISTINCT model_aggregation_key FROM read_parquet('{fixture_corpus_build.cache_dir}/fact_results.parquet') ORDER BY 1 LIMIT 2"
+    ).fetchall()]
+    con = _stage_g_and_models_view_over_cache(
+        fixture_corpus_build.cache_dir,
+        {keys[0]: "dinov2-vit-g/dinov2-vit-g-14", keys[1]: "orgless-model"},
+    )
+    dev = dict(con.execute(
+        "SELECT model_key, developer FROM models_view "
+        "WHERE model_key IN ('dinov2-vit-g/dinov2-vit-g-14', 'orgless-model')"
+    ).fetchall())
+    assert dev == {"dinov2-vit-g/dinov2-vit-g-14": "dinov2-vit-g", "orgless-model": None}
 
 
 def test_model_url_and_hf_repo_id_sql_helpers():
@@ -439,13 +458,13 @@ def test_fixture_snapshot_passes_frontend_contract_gate(tmp_path, monkeypatch):
     assert violations == [], f"frontend contract violations: {violations}"
 
 
-def test_frontend_contract_gate_refuses_null_developer_and_missing_rollups(tmp_path):
+def test_frontend_contract_gate_refuses_missing_columns_and_rollups(tmp_path):
     """Negative gate test: corrupt snapshots must be refused with clear errors."""
     con = duckdb.connect()
     con.execute(
         f"""
         COPY (
-            SELECT NULL::VARCHAR AS developer, NULL::VARCHAR AS model_url, NULL::VARCHAR AS hf_repo_id
+            SELECT NULL::VARCHAR AS developer, NULL::VARCHAR AS model_url
         ) TO '{tmp_path}/models_view.parquet' (FORMAT PARQUET)
         """
     )
@@ -464,7 +483,7 @@ def test_frontend_contract_gate_refuses_null_developer_and_missing_rollups(tmp_p
     )
 
     violations = validate_snapshot_frontend_contract(tmp_path)
-    assert any("NULL/blank developer" in v for v in violations)
+    assert any("models_view missing column: hf_repo_id" in v for v in violations)
     assert any("NULL precomputed metric flags" in v for v in violations)
     assert any("missing required saturation keys" in v for v in violations)
     assert any("missing reporting_orgs list" in v for v in violations)
