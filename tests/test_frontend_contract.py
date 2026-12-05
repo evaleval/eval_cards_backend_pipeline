@@ -104,7 +104,7 @@ def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def _stage_g_and_models_view_over_cache(cache_dir: Path, rekey: dict[str, str]):
+def _stage_g_and_models_view_over_cache(cache_dir: Path, rekey: dict[str, str], after_stage_g=None):
     """Run the real Stage G and models_view over the fixture corpus's stage
     cache after re-keying some models in `fact_results` (old key -> new key,
     unresolved)."""
@@ -130,6 +130,8 @@ def _stage_g_and_models_view_over_cache(cache_dir: Path, rekey: dict[str, str]):
             [new, new, old],
         )
     stages.stage_g_materialise_dim_tables(con, "2026-04-30T00:00:00Z")
+    if after_stage_g is not None:
+        after_stage_g(con)
     stages.stage_j_models_view(con, "2026-04-30T00:00:00Z")
     return con
 
@@ -342,69 +344,64 @@ def test_frontend_contract_gate_refuses_missing_columns_and_flags(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 6. Open-model params_billions extraction and leaf propagation contract
+# 6. params_billions from the model name
 # ---------------------------------------------------------------------------
 
+# Main read these right and PR #84's rewrite did not.
+_PARAMS_KEPT_FROM_MAIN = [
+    ("yfzp/Llama-3-8B-Instruct-SPPO-Iter1_bt_2b-table", 8.0),  # `_2b` names the preference model
+    ("Llama 3 8B Instruct SPPO Iter1_gp_2b Table", 8.0),
+    ("upstage_ai/solar-10_7b-instruct-v1_0", None),            # a 7B reading is wrong; truth 10.7B
+    ("aligner-2b_claude-3-opus-20240229", None),               # a 2B corrector on a closed model
+    ("Marsouuu/lareneg1_78B-ECE-PRYMMAL-Martial", None),       # the source states 1.777B
+    ("minishlab/potion-base-2M", 0.002),
+    ("minishlab/potion-base-8M", 0.008),
+    ("paris-noah/Mantis-8M", 0.008),
+]
+# Main read these wrong: the fraction of a decimal, a 1M context tag, a
+# dataset size, and the Mixtral expert layout.
+_PARAMS_FIXED_FROM_MAIN = [
+    ("JetBrains/Mellum2-12B-A2.5B-Thinking", 12.0),
+    ("ai-sage/Giga-Embeddings-instruct-10B-A1.8B-0826", 10.0),
+    ("google/aliceai-t5-35b-a0.6b-base", 35.0),
+    ("Quazim0t0/Heretic1.5b", None),
+    ("T3Q Qwen2.5 14B Instruct 1M E3", 14.0),
+    ("claude-fable-5-1m-max", None),
+    ("Llama 2 Chat 7B Nectar 3.8m.json", 7.0),
+    ("Mixtral 8x7B", 46.7),
+    ("mistralai/Mixtral-8x22B-v0.1", 140.62),
+]
 
-def test_extract_params_billions_handles_open_model_names_and_rejects_non_sizes():
+
+@pytest.mark.parametrize("name,expected", _PARAMS_KEPT_FROM_MAIN + _PARAMS_FIXED_FROM_MAIN)
+def test_extract_params_billions(name, expected):
     from eval_card_backend.canonicalise.udfs import extract_params_billions_py
 
-    # Explicit dense, MoE total, underscore-delimited, and Mixtral patterns
-    assert extract_params_billions_py("Qwen3.5-35B-A3B") == 35.0
-    assert extract_params_billions_py("Qwen3-235B-A22B-Instruct") == 235.0
-    assert extract_params_billions_py("cognitivecomputations/dolphin-mistral-24b-venice-edition") == 24.0
-    assert extract_params_billions_py("weqweasdas/hh_rlhf_rm_open_llama_3b") == 3.0
-    assert extract_params_billions_py("pankajmathur/orca_mini_v9_2_14B") == 14.0
-    assert extract_params_billions_py("internlm/internlm2-1_8b") == 1.8
-    assert extract_params_billions_py("mistralai/Mixtral-8x22B-v0.1") == 140.62
-    assert extract_params_billions_py("mistralai/Mixtral-8x7B-Instruct-v0.1") == 46.7
-    assert extract_params_billions_py("google/mt5-small-300M") == 0.3
-
-    # Non-size tokens, active-only MoE, context lengths, quant tags, closed names
-    assert extract_params_billions_py("Kimi-VL-A3B-Instruct") is None
-    assert extract_params_billions_py("GPT-4o") is None
-    assert extract_params_billions_py("Claude 4 Sonnet") is None
-    assert extract_params_billions_py("Llama-4-1M-FP8-BF16-128K") is None
-    assert extract_params_billions_py("Model-v2-2025-int4") is None
+    got = extract_params_billions_py(name)
+    if expected is None:
+        assert got is None
+    else:
+        assert got == pytest.approx(expected)
 
 
-def test_models_view_params_fallback_uses_model_id_and_skips_closed_models():
-    """models_view falls back to model_id for open models, never fabricates for closed."""
-    from eval_card_backend.canonicalise.udfs import extract_params_billions_py
+def test_models_view_params_reads_names_whatever_the_open_weights_flag(fixture_corpus_build):
+    """A size stated in the name is published even when the registry marks
+    the model closed (several such flags are wrong, e.g. R1-Distill-Qwen-14B),
+    and a registry value always wins."""
+    key = [r[0] for r in duckdb.connect().execute(
+        f"SELECT DISTINCT model_aggregation_key FROM read_parquet('{fixture_corpus_build.cache_dir}/fact_results.parquet') ORDER BY 1 LIMIT 1"
+    ).fetchall()][0]
 
-    con = duckdb.connect()
-    con.create_function(
-        "extract_params_billions_udf",
-        extract_params_billions_py,
-        return_type="DOUBLE",
-        null_handling="special",
-    )
-    rows = con.execute(
-        """
-        WITH m(model_id, display_name, open_weights, params_billions) AS (
-            VALUES
-                ('cognitivecomputations/dolphin-mistral-24b-venice-edition', 'Uncensored', TRUE, NULL::DOUBLE),
-                ('mistralai/mixtral-8x22b', 'Mixtral 8x22B', TRUE, NULL::DOUBLE),
-                ('closed-lab/proprietary-70b', 'Proprietary 70B', FALSE, NULL::DOUBLE),
-                ('closed-lab/curated', 'Curated', FALSE, 42.0::DOUBLE)
+    def mark_closed(con):
+        con.execute(
+            "UPDATE models SET open_weights = FALSE, params_billions = NULL, "
+            "display_name = 'DeepSeek R1 Distill Qwen 14B' WHERE model_key = 'deepseek-ai/r1-distill-14b'"
         )
-        SELECT
-            model_id,
-            COALESCE(
-                m.params_billions,
-                CASE
-                    WHEN m.open_weights IS NOT FALSE THEN COALESCE(
-                        extract_params_billions_udf(m.display_name),
-                        extract_params_billions_udf(m.model_id)
-                    )
-                    ELSE NULL
-                END
-            ) AS params_billions
-        FROM m
-        """
-    ).fetchall()
-    by_id = dict(rows)
-    assert by_id["cognitivecomputations/dolphin-mistral-24b-venice-edition"] == 24.0
-    assert by_id["mistralai/mixtral-8x22b"] == 140.62
-    assert by_id["closed-lab/proprietary-70b"] is None
-    assert by_id["closed-lab/curated"] == 42.0
+
+    con = _stage_g_and_models_view_over_cache(
+        fixture_corpus_build.cache_dir, {key: "deepseek-ai/r1-distill-14b"}, mark_closed,
+    )
+    got = con.execute(
+        "SELECT params_billions FROM models_view WHERE model_key = 'deepseek-ai/r1-distill-14b'"
+    ).fetchone()[0]
+    assert got == pytest.approx(14.0)

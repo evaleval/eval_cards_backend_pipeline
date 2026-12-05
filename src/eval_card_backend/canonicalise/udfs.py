@@ -766,53 +766,44 @@ def derive_metric_meta_udf_body(
     )
 
 
+# Total parameters of the Mixtral expert layouts: `8x7B` is not 8 * 7 = 56B
+# because the experts share attention and embeddings.
 _KNOWN_MOE_TOTAL_B: tuple[tuple[re.Pattern[str], float], ...] = (
     (re.compile(r"(?<![a-z0-9])(?:8x22b|22bx8)(?![a-z0-9])", re.IGNORECASE), 140.62),
     (re.compile(r"(?<![a-z0-9])(?:8x7b|7bx8)(?![a-z0-9])", re.IGNORECASE), 46.7),
 )
-# Underscore-decimal shorthand (`internlm2-1_8b` -> 1.8B) requires a non-underscore
-# left delimiter so versioned names (`v9_2_14B`) match `14B` instead.
-_UNDERSCORE_DECIMAL_B_RE = re.compile(
-    r"(?:^|[\s\-/:(])(\d)_(\d)b(?=$|[\s\-_/:),.])", re.IGNORECASE
-)
-_PARAM_RE = re.compile(
-    r"(?<![a-z0-9.])(\d+(?:\.\d+)?)\s*([tmb])(?![a-z0-9])", re.IGNORECASE
-)
-_PARAM_MULTIPLIERS = {"t": 1000.0, "b": 1.0, "m": 0.001}
+# A size token starts at a word boundary and not right after a `.`, so the
+# fraction of a decimal (`A2.5B` -> `5B`, `Qwen1.5B` -> `5B`) is never read as
+# a size on its own.
+_PARAM_RE = re.compile(r"\b(?<!\.)(\d+(?:\.\d+)?)\s*([tmb])\b", re.IGNORECASE)
+_PARAM_MULTIPLIERS = {"t": 1000, "b": 1, "m": 0.001}
 
 
 def extract_params_billions_py(model_name: str | None) -> float | None:
-    """Conservative parameter count extraction (in billions) from a model name or ID.
+    """Best-effort parameter count extraction from a model name string.
 
-    Ignores active-only MoE tokens (`A3B`), quantization/context tags (`FP8`, `BF16`,
-    `128K`, `1M`), and version numbers (`v2`, `2025`).
+    A `B`/`T` token wins over an `M` token (`7B ... 1M` is a 7B model with a
+    1M-token context; `7B Nectar 3.8m` names a dataset size), and a bare `1M`
+    is the context-length tag, never a size.
     """
     if not model_name:
         return None
     for pattern, total_b in _KNOWN_MOE_TOTAL_B:
         if pattern.search(model_name):
             return total_b
-
-    u_match = _UNDERSCORE_DECIMAL_B_RE.search(model_name)
-    if u_match:
-        return float(f"{u_match.group(1)}.{u_match.group(2)}")
-
-    bt_values: list[float] = []
-    m_values: list[float] = []
+    sizes: list[float] = []
+    millions: list[float] = []
     for match in _PARAM_RE.finditer(model_name):
         value = float(match.group(1))
         unit = match.group(2).lower()
-        if unit == "t" and 0.1 <= value <= 10.0:
-            bt_values.append(value * _PARAM_MULTIPLIERS[unit])
-        elif unit == "b" and 0.05 <= value <= 5000.0:
-            bt_values.append(value * _PARAM_MULTIPLIERS[unit])
-        elif unit == "m" and 10.0 <= value < 1000.0:
-            m_values.append(round(value * _PARAM_MULTIPLIERS[unit], 4))
-
-    if bt_values:
-        return bt_values[-1]
-    if m_values:
-        return m_values[-1]
+        if unit != "m":
+            sizes.append(value * _PARAM_MULTIPLIERS[unit])
+        elif value != 1:
+            millions.append(value * _PARAM_MULTIPLIERS[unit])
+    if sizes:
+        return sizes[-1]
+    if millions:
+        return millions[-1]
     return None
 
 

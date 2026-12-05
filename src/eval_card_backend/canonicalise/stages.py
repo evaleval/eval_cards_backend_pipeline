@@ -8296,13 +8296,8 @@ def stage_j_models_view(con, snapshot_id: str) -> None:
             CAST(NULL AS VARCHAR)                       AS params,
             COALESCE(
                 m.params_billions,
-                CASE
-                    WHEN m.open_weights IS NOT FALSE THEN COALESCE(
-                        extract_params_billions_udf(m.display_name),
-                        extract_params_billions_udf(m.model_id)
-                    )
-                    ELSE NULL
-                END
+                extract_params_billions_udf(m.display_name),
+                extract_params_billions_udf(m.model_id)
             )                                           AS params_billions,
             m.open_weights                              AS open_weights,
             -- Modalities pulled through from canonical_models. NULL when
