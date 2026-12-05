@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections import Counter
 
 from eval_card_backend.datafix import (
-    aa_unmeasured_endpoint,
+    aa_zero_placeholders,
     arc_agi,
     hfopenllm_v2,
     inspect_plan_config,
@@ -25,6 +25,7 @@ from eval_card_backend.datafix.core import fingerprint, load_table
 VALS_TABLE_SHA = "9a7db160a1d790342b152368b28d59cbf38f463fffdee7af8594ed01f8adb889"
 HARNESS_TABLE_SHA = "078fea2ac53b27c29a0929e0ada70c34c9b27f53d399b8cebc3d870757d8cfd0"
 ARC_TABLE_SHA = "3a8361696b78989930897c47c293fd8ff11532317711ff2d6802cd544b23a29f"
+AA_ZERO_TABLE_SHA = "4012924f7b69f95a5b011b42cbac6b41df6d719c5c26e7d809e4e8b97b550543"
 PLAN_RULE_SHA = "5cdb3e44e3dd84b027b2b3814c3386898f39e7bfc71777c53c3cd2e3e4c613aa"
 
 
@@ -170,6 +171,26 @@ def test_the_arc_caps_are_the_values_the_requests_carried():
     assert all(len(values) == 1 for values in by_directory.values())
 
 
+# --- aa_zero_placeholders ---------------------------------------------------
+
+
+def test_the_aa_zero_price_table_is_the_reviewed_one():
+    table = load_table(aa_zero_placeholders.TABLE_NAME)
+
+    assert table["_table_sha256"] == AA_ZERO_TABLE_SHA
+    assert table["fix_id"] == aa_zero_placeholders.FIX_ID
+    assert table["key"] == "model_info.id"
+    # 15,420 zero prices in 5,140 records of 114 models that state a
+    # positive price for the same component in another record.
+    assert len(table["patches"]) == 5140
+    assert sum(len(v) for v in table["patches"].values()) == 15420
+    assert len(table["priced"]) == 114
+    listed = {m for ids in table["patches"].values() for m in ids}
+    assert listed <= set(aa_zero_placeholders.PRICE_METRICS)
+    for model, by_metric in table["priced"].items():
+        assert set(by_metric) <= set(aa_zero_placeholders.PRICE_METRICS), model
+
+
 # --- inspect_plan_config ----------------------------------------------------
 
 
@@ -191,7 +212,7 @@ def test_the_in_record_rule_is_the_reviewed_one():
 
 def test_the_overlay_fingerprint_follows_the_tables():
     assert fingerprint() == (
-        "686eab51aff680a326613679ae54e4e82c985dc86de2558f2e7a231e5f753773"
+        "bbf9768bd3207abd4c62992291b23ec4dba65cb92e62a7e7ad21f10dbd1f7047"
     )
 
 
@@ -201,7 +222,7 @@ def test_the_overlay_fingerprint_follows_the_tables():
 def test_the_registry_states_each_table_s_own_checksum():
     """A run that fills nothing reports from the registry alone, so what it
     reports has to be what the vendored bytes say."""
-    for module in (vals_ai, hfopenllm_v2, arc_agi):
+    for module in (vals_ai, hfopenllm_v2, arc_agi, aa_zero_placeholders):
         assert module.evidence_sha256() == load_table(module.TABLE_NAME)[
             "_table_sha256"
         ], module.FIX_ID
@@ -218,6 +239,9 @@ def test_the_registry_states_each_evidence_revision_the_tables_record():
     assert arc_agi.SOURCE_REVISION == load_table(arc_agi.TABLE_NAME)["source"][
         "revision"
     ]
+    assert aa_zero_placeholders.SOURCE_REVISION == load_table(
+        aa_zero_placeholders.TABLE_NAME
+    )["source"]["revision"]
     assert inspect_plan_config.SOURCE_REVISION == (
         inspect_plan_config.CHECKED_AT_REVISION
     )
@@ -228,5 +252,5 @@ def test_the_registry_states_each_evidence_revision_the_tables_record():
         arc_agi.FIX_ID: arc_agi.SOURCE_REVISION,
         "published_source_metadata": "source-record-rules-v1",
         invented_max_attempts.FIX_ID: invented_max_attempts.SOURCE_REVISION,
-        aa_unmeasured_endpoint.FIX_ID: aa_unmeasured_endpoint.SOURCE_REVISION,
+        aa_zero_placeholders.FIX_ID: aa_zero_placeholders.SOURCE_REVISION,
     }

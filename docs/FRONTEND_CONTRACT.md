@@ -45,7 +45,7 @@ automated contract tests in `tests/test_frontend_contract.py`.
 | --- | --- |
 | `model_info.developer` | Same sources as `models_view.developer`; `NULL` when none exists. |
 | `model_info.model_url` | Same rule as `models_view.model_url`. |
-| Artificial Analysis unmeasured models | With `EEE_DATAFIX=1` (the sync workflow sets it), the `aa_unmeasured_endpoint` datafix removes, from an Artificial Analysis record whose median output speed, time to first token and time to first answer token are all `0.0`, those three results and its `0.0` prices: the source did not measure that model. A `0.0` price in a record with measured performance, or in a record with no performance fields, is kept as the source reports it; the record does not say whether it is a free tier. With the overlay off every value is kept. |
+| Artificial Analysis 0.0 placeholders | With `EEE_DATAFIX=1` (the sync workflow sets it), the `aa_zero_placeholders` datafix removes from Artificial Analysis records every median output speed, time to first token and time to first answer token of exactly `0.0`, and a `0.0` price when the record's three performance fields are all `0.0` or the same `model_info.id` states a positive price for that component in another record. A price of `0.0` in every record of a model, in a record that measured it or came from the current endpoint, is the source's own value and is kept. With the overlay off every value is kept. |
 | Throughput orientation & kind | Throughput metrics (`median-output-tokens-per-second`, `tokens-per-second`, `tok/s`, `rtfx`) resolve to `metric_kind = "throughput"` and `lower_is_better = FALSE` (higher is better). |
 
 ---

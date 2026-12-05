@@ -204,7 +204,7 @@ works from corrected data and nothing downstream needs to know.
 
 These are temporary data hotfixes. Their source rules and appliers live in
 `canonicalise/resolution_hotfixes.py`, or for `invented_max_attempts` and
-`aa_unmeasured_endpoint` in their own modules under `datafix/`, with an upstream pointer
+`aa_zero_placeholders` in their own modules under `datafix/`, with an upstream pointer
 and a removal condition on each builder. Generic accounting, evidence files,
 and table-building tools remain in `datafix/`. Remove the fills once the
 pinned datastore has been re-ingested with the upstream fixes and no covered
@@ -234,13 +234,14 @@ config, so a config no fix reaches still opens nothing.
 | `inspect_plan_config` | Temperature and output-token cap on results converted from inspect_ai logs, in any config. | The log's own plan, whose config is the task's generate config. Taken only under a closed rule: a checked inspect_ai version with no other package, a plan whose solvers are all ones the rule was read against, a last step that generates with the run's own model, and no step setting a temperature or a cap of its own. |
 | `arc_agi_logged_request_args` | The output-token cap, and a temperature where one was sent, on ARC-AGI public-set scores. | ARC Prize's published run outputs, where every attempt records the arguments the request carried. A run is used only when its logs reconstruct the published score and cost, state one cap throughout, name the pair index of every attempt, finished before the record was read, and no path its directory ever held was touched by a second commit. |
 | `invented_max_attempts` | Nothing. It clears `max_attempts: 1` from results in any config, so a record matches its later re-emission in the Stage E observation key and no signal reads a single-attempt protocol no source stated. | Until every_eval_ever commit `09496fc02` the shared schema defaulted the field to 1. A 1 is cleared only on a record written before 2026-09-10 (its `cron_run_date`, else its `retrieved_timestamp`) whose `eval_library.name` is not `inspect_ai`, the one converter that set the field itself. A record with no readable write date keeps its value and is counted. |
-| `aa_unmeasured_endpoint` | Nothing. It removes, from `artificial-analysis-llms` records of a model the source never measured, the three median performance results and the 0.0 prices. | The record itself: median output speed, time to first token and time to first answer token all 0.0. At the checked datastore revision no record has only some of the three at 0.0. A 0.0 price next to measured performance, or in a record with no performance fields, is kept as reported. |
+| `aa_zero_placeholders` | Nothing. It removes from `artificial-analysis-llms` records the 0.0 values the old endpoint wrote for missing ones: every median output speed, time to first token and time to first answer token of exactly 0.0, and a 0.0 price when the record measured nothing or the same `model_info.id` states a positive price for that component in another record. | The records: a 0.0 performance field is never a measurement; a record with all three at 0.0 was not measured that day; a positive price elsewhere contradicts the 0.0. The cross-record half is the vendored table `aa_zero_placeholders.json.gz`, keyed by `evaluation_id`. A price of 0 in every record of a model, in a record that measured it or came from the current endpoint, is the source's own statement and is kept. |
 
 Doctrine, the same for every fix: fill a value that is missing, change one
 that is present only when a source rule identifies it as an obsolete adapter
 or schema default and the event records the old value, remove a result only
-when the record itself shows it was never measured (the schema has no missing
-score), never replace a container that is not a dict, and leave anything
+when the source's own records show the value was a placeholder for a missing
+one (the schema has no missing score) and the event records the old value,
+never replace a container that is not a dict, and leave anything
 ambiguous as it arrived and counted. The overlay writes only `generation_config.generation_args`;
 provenance lives in the patch tables, the export manifest and
 `snapshot_meta.datafix`, never as a marker inside the record. A record is validated against the upstream
@@ -279,6 +280,8 @@ uv run eval-card-backend datafix build-hfopenllm-table \
 uv run eval-card-backend datafix build-arc-agi-table \
     --eee-root .cache/eee_datastore --eee-revision <sha> \
     --runs-root .cache/arc_public_eval --history-root .cache/arc_history
+uv run eval-card-backend datafix build-aa-zero-price-table \
+    --eee-root .cache/eee_datastore --eee-revision <sha>
 
 # Write patched copies of the affected records, in datastore layout,
 # plus patch_manifest.jsonl listing every field written. --out has to be

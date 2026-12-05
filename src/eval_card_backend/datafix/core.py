@@ -17,8 +17,9 @@ Doctrine, enforced by every applier:
   adapter defaults may be corrected, with the old value in the event ledger;
   provenance lives in the evidence tables and `snapshot_meta.datafix`;
 - ambiguity leaves the value missing and is counted;
-- a result the record itself shows was never measured is removed, with
-  its old value in the event ledger, since the schema has no missing score.
+- a result the source's own records show to be a placeholder for a missing
+  value is removed, with its old value in the event ledger, since the
+  schema has no missing score.
 
 Every fix reads the record as it arrived, so what one fills can never
 read to another as a value that was already there. Two fixes proposing

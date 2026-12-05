@@ -29,7 +29,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
-from eval_card_backend.datafix import arc_agi, hfopenllm_v2, vals_ai
+from eval_card_backend.datafix import aa_zero_placeholders, arc_agi, hfopenllm_v2, vals_ai
 from eval_card_backend.datafix.core import (
     DATA_DIR,
     apply_fixes,
@@ -892,6 +892,98 @@ def _arc_record_rejection(
     if run["latest_end"] > retrieved:
         return "run_ended_after_retrieval"
     return None
+
+
+# ---------------------------------------------------------------------------
+# aa_zero_placeholders: 0.0 prices of models priced in another record
+# ---------------------------------------------------------------------------
+
+
+def build_aa_zero_price_table(
+    eee_root: Path, eee_revision: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Table + diagnostics for the cross-record half of the AA zero rule.
+
+    Lists, per evaluation_id, every price result that is exactly 0.0 while
+    a record of the same `model_info.id` states a positive price for the
+    same component. `priced` names, per such model and component, the
+    latest record that states the positive price.
+    """
+    fix = aa_zero_placeholders
+    zeros: dict[tuple[str, str], list[str]] = defaultdict(list)
+    priced: dict[tuple[str, str], tuple[float, str]] = {}
+    zero_records: dict[tuple[str, str], Counter] = defaultdict(Counter)
+    for _, record in iter_config_records(Path(eee_root), fix.SOURCE_CONFIG):
+        evaluation_id = record.get("evaluation_id")
+        model_id = (record.get("model_info") or {}).get("id")
+        if not isinstance(evaluation_id, str) or not isinstance(model_id, str):
+            continue
+        scores = fix.metric_scores(record)
+        performance = {m: s for _, m, s in scores if m in fix.PERFORMANCE_METRICS}
+        state = (
+            "unmeasured" if fix.is_unmeasured(scores)
+            else "no_performance" if not performance else "measured"
+        )
+        try:
+            retrieved = float(record.get("retrieved_timestamp"))
+        except (TypeError, ValueError):
+            retrieved = 0.0
+        for _, metric_id, score in scores:
+            if metric_id not in fix.PRICE_METRICS:
+                continue
+            key = (model_id, metric_id)
+            if fix.is_placeholder(score):
+                zeros[key].append(evaluation_id)
+                zero_records[key][state] += 1
+            elif isinstance(score, (int, float)) and score > 0:
+                stamp = (retrieved, evaluation_id)
+                if key not in priced or stamp > priced[key]:
+                    priced[key] = stamp
+
+    patches: dict[str, list[str]] = defaultdict(list)
+    evidence: dict[str, dict[str, str]] = defaultdict(dict)
+    stated: dict[str, dict[str, dict[str, int]]] = defaultdict(dict)
+    for (model_id, metric_id), evaluation_ids in sorted(zeros.items()):
+        if (model_id, metric_id) in priced:
+            evidence[model_id][metric_id] = priced[(model_id, metric_id)][1]
+            for evaluation_id in evaluation_ids:
+                patches[evaluation_id].append(metric_id)
+        else:
+            stated[model_id][metric_id] = dict(sorted(zero_records[(model_id, metric_id)].items()))
+    table = {
+        "fix_id": fix.FIX_ID,
+        "source": {"dataset": EEE_DATASET, "revision": eee_revision},
+        "key": "model_info.id",
+        "priced": {m: dict(sorted(v.items())) for m, v in sorted(evidence.items())},
+        "patches": {e: sorted(set(v)) for e, v in sorted(patches.items())},
+    }
+    diagnostics = {
+        "fix_id": fix.FIX_ID,
+        "source": {"dataset": EEE_DATASET, "revision": eee_revision},
+        "zero_everywhere": {m: v for m, v in sorted(stated.items())},
+        "priced_elsewhere_zero_records": {
+            f"{m} {metric}": dict(sorted(zero_records[(m, metric)].items()))
+            for m, by_metric in sorted(evidence.items()) for metric in sorted(by_metric)
+        },
+    }
+    return table, diagnostics
+
+
+def aa_zero_price_table_changes(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+    """What a rebuild of the AA zero-price table would change."""
+    lines = _source_revision_line(old, new)
+    before, after = old.get("patches") or {}, new.get("patches") or {}
+    lines.append(f"  records listed: {len(before)} -> {len(after)}")
+    lines += _capped([f"  + {e}" for e in sorted(set(after) - set(before))])
+    lines += _capped([f"  - {e}" for e in sorted(set(before) - set(after))])
+    lines += _capped([
+        f"  ~ {e}: {before[e]} -> {after[e]}"
+        for e in sorted(set(before) & set(after)) if before[e] != after[e]
+    ])
+    old_priced, new_priced = old.get("priced") or {}, new.get("priced") or {}
+    lines += _capped([f"  + priced model {m}" for m in sorted(set(new_priced) - set(old_priced))])
+    lines += _capped([f"  - priced model {m}" for m in sorted(set(old_priced) - set(new_priced))])
+    return lines
 
 
 # ---------------------------------------------------------------------------

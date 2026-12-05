@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from eval_card_backend.datafix import (
-    aa_unmeasured_endpoint,
+    aa_zero_placeholders,
     arc_agi,
     hfopenllm_v2,
     inspect_plan_config,
@@ -86,9 +86,9 @@ _REGISTRY: tuple[Entry, ...] = (
         invented_max_attempts.SOURCE_REVISION,
     ),
     Entry(
-        aa_unmeasured_endpoint.FIX_ID, aa_unmeasured_endpoint.SOURCE_CONFIG,
-        aa_unmeasured_endpoint.build, aa_unmeasured_endpoint.evidence_sha256,
-        aa_unmeasured_endpoint.SOURCE_REVISION,
+        aa_zero_placeholders.FIX_ID, aa_zero_placeholders.SOURCE_CONFIG,
+        aa_zero_placeholders.build, aa_zero_placeholders.evidence_sha256,
+        aa_zero_placeholders.SOURCE_REVISION,
     ),
 )
 

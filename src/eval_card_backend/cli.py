@@ -260,6 +260,33 @@ def _cmd_datafix_build_arc_agi(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_datafix_build_aa_zero_price(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from eval_card_backend.datafix import aa_zero_placeholders, builders
+    from eval_card_backend.datafix.core import atomic_write_text, canonical_json
+
+    table, diagnostics = builders.build_aa_zero_price_table(
+        Path(args.eee_root), args.eee_revision
+    )
+    diag_path = _datafix_diagnostics_path(args, aa_zero_placeholders.FIX_ID)
+    atomic_write_text(diag_path, canonical_json(diagnostics))
+
+    status = _publish_table(
+        aa_zero_placeholders.TABLE_NAME, table, builders.aa_zero_price_table_changes,
+        args.accept_changes,
+    )
+    if status != 0:
+        return status
+
+    print(f"  records listed: {len(table['patches'])}, "
+          f"price results listed: {sum(len(v) for v in table['patches'].values())}")
+    print(f"  models priced elsewhere: {len(table['priced'])}, "
+          f"models priced 0 in every record: {len(diagnostics['zero_everywhere'])}")
+    print(f"diagnostics: {diag_path}")
+    return 0
+
+
 def _cmd_datafix_export(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -367,6 +394,28 @@ def _add_datafix_parser(subs) -> None:
              "exits non-zero, leaving the shipped table alone.",
     )
     arc.set_defaults(func=_cmd_datafix_build_arc_agi)
+
+    aa = ops.add_parser(
+        "build-aa-zero-price-table",
+        help="Rebuild the Artificial Analysis zero-price table from an EEE snapshot.",
+    )
+    aa.add_argument("--eee-root", required=True, help="Local EEE snapshot directory.")
+    aa.add_argument(
+        "--eee-revision", required=True,
+        help="Dataset commit sha the snapshot was taken at; recorded in the table.",
+    )
+    aa.add_argument(
+        "--diagnostics",
+        help="Where to write the builder's triage output (default: "
+             ".cache/datafix/<fix_id>_diagnostics.json). Not vendored.",
+    )
+    aa.add_argument(
+        "--accept-changes", action="store_true",
+        help="Write the rebuilt table even though it differs from the "
+             "vendored one. Without it the build prints the differences and "
+             "exits non-zero, leaving the shipped table alone.",
+    )
+    aa.set_defaults(func=_cmd_datafix_build_aa_zero_price)
 
     export = ops.add_parser(
         "export",

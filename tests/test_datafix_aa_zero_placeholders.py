@@ -1,4 +1,4 @@
-"""Artificial Analysis records of a model the source never measured.
+"""The 0.0 placeholders the Artificial Analysis adapter wrote for missing values.
 
 The fixtures follow the shape the `artificial_analysis` cron adapter
 writes: benchmark scores first, then prices, then the three median
@@ -10,12 +10,13 @@ import copy
 import json
 
 from eval_card_backend import datafix
+from eval_card_backend.datafix import aa_zero_placeholders, builders
 from eval_card_backend.datafix.core import apply_fixes
 from eval_card_backend.sources import eee as eee_src
 from tests.eee_layout import write_eee_datastore
 
 CONFIG = "artificial-analysis-llms"
-FIX_ID = "aa_unmeasured_endpoint"
+FIX_ID = "aa_zero_placeholders"
 
 SPEED = "artificial_analysis.median_output_tokens_per_second"
 TTFT = "artificial_analysis.median_time_to_first_token_seconds"
@@ -39,7 +40,9 @@ def _result(metric_id: str, score: float) -> dict:
     }
 
 
-def _record(scores: list[tuple[str, float]], evaluation_id: str = "aa/m/1") -> dict:
+def _record(
+    scores: list[tuple[str, float]], evaluation_id: str = "aa/m/1", model_id: str = "acme/model",
+) -> dict:
     return {
         "schema_version": "0.2.2",
         "evaluation_id": evaluation_id,
@@ -51,7 +54,7 @@ def _record(scores: list[tuple[str, float]], evaluation_id: str = "aa/m/1") -> d
             "evaluator_relationship": "third_party",
             "additional_details": {"cron_adapter": "artificial_analysis"},
         },
-        "model_info": {"name": "Model", "id": "acme/model"},
+        "model_info": {"name": "Model", "id": model_id},
         "eval_library": {"name": "Artificial Analysis", "version": "unknown"},
         "evaluation_results": [_result(m, s) for m, s in scores],
     }
@@ -68,7 +71,13 @@ def _own(counters) -> dict:
     return {k: v for k, v in counters.items() if k.startswith(FIX_ID) and v}
 
 
-def test_an_all_zero_record_loses_its_performance_and_zero_prices():
+def _fix(patches: dict[str, list[str]]) -> aa_zero_placeholders.AaZeroPlaceholders:
+    return aa_zero_placeholders.AaZeroPlaceholders({
+        "source": {"revision": "deadbeef"}, "patches": patches, "_table_sha256": "x",
+    })
+
+
+def test_an_unmeasured_record_loses_its_performance_and_zero_prices():
     record = _record([
         (GPQA, 0.41), (BLENDED, 0.0), (INPUT, 0.0), (OUTPUT, 0.0),
         (SPEED, 0.0), (TTFT, 0.0), (TTFA, 0.0),
@@ -83,7 +92,8 @@ def test_an_all_zero_record_loses_its_performance_and_zero_prices():
         (FIX_ID, f"/evaluation_results/{i}", 0.0, None) for i in range(1, 7)
     ]
     assert _own(counters) == {
-        f"{FIX_ID}:unmeasured_records": 1, f"{FIX_ID}:removed_results": 6,
+        f"{FIX_ID}:removed:performance_zero": 3,
+        f"{FIX_ID}:removed:price_zero_unmeasured_record": 3,
     }
 
 
@@ -98,37 +108,78 @@ def test_an_unmeasured_record_keeps_a_positive_price():
     assert _metrics(patched) == [(OUTPUT, 0.3)]
 
 
-def test_a_zero_price_next_to_measured_performance_is_kept():
+def test_a_zero_price_of_a_model_priced_elsewhere_goes_even_next_to_measured_speed():
     record = _record([
         (BLENDED, 0.0), (INPUT, 0.0), (OUTPUT, 0.0),
-        (SPEED, 268.5), (TTFT, 0.21), (TTFA, 0.21),
+        (SPEED, 39.5), (TTFT, 0.4), (TTFA, 0.4),
     ])
+    fix = _fix({"aa/m/1": [BLENDED, INPUT, OUTPUT]})
 
-    patched, events, counters = apply_fixes(record, CONFIG)
+    patched, events, counters = fix.apply(record)
+
+    assert _metrics(patched) == [(SPEED, 39.5), (TTFT, 0.4), (TTFA, 0.4)]
+    assert {e.evidence for e in events} == {"price_zero_priced_elsewhere"}
+    assert counters == {f"{FIX_ID}:removed:price_zero_priced_elsewhere": 3}
+
+
+def test_a_zero_price_the_model_states_in_every_record_is_kept():
+    """Measured, or from the current endpoint with no performance fields."""
+    fix = _fix({})
+    measured = _record([(INPUT, 0.0), (OUTPUT, 0.0), (SPEED, 268.5), (TTFT, 0.2), (TTFA, 0.2)])
+    priced_only = _record([(INPUT, 0.0), (OUTPUT, 0.0)])
+
+    for record in (measured, priced_only):
+        patched, events, counters = fix.apply(record)
+        assert patched is None and events == []
+        assert counters == {f"{FIX_ID}:kept_zero_price": 2}
+
+
+def test_a_listed_price_that_is_no_longer_zero_is_kept_and_counted_stale():
+    record = _record([(INPUT, 0.15), (SPEED, 40.0), (TTFT, 0.3), (TTFA, 0.3)])
+
+    patched, events, counters = _fix({"aa/m/1": [INPUT]}).apply(record)
 
     assert patched is None and events == []
-    assert _own(counters) == {f"{FIX_ID}:kept_zero_price_measured": 3}
+    assert counters == {f"{FIX_ID}:stale": 1}
 
 
-def test_a_zero_price_in_a_record_without_performance_is_kept():
-    record = _record([(INPUT, 0.0), (OUTPUT, 0.0)])
-
-    patched, events, counters = apply_fixes(record, CONFIG)
-
-    assert patched is None and events == []
-    assert _own(counters) == {f"{FIX_ID}:kept_zero_price_no_performance": 2}
-
-
-def test_a_partly_zero_performance_triplet_is_kept_and_counted():
+def test_a_lone_zero_performance_field_is_removed_and_its_prices_are_not():
     record = _record([(INPUT, 0.0), (SPEED, 0.0), (TTFT, 0.4), (TTFA, 0.4)])
 
-    patched, events, counters = apply_fixes(record, CONFIG)
+    patched, _, counters = _fix({}).apply(record)
 
-    assert patched is None and events == []
-    assert _own(counters) == {
-        f"{FIX_ID}:kept_partial_zero_performance": 1,
-        f"{FIX_ID}:kept_zero_price_measured": 1,
+    assert _metrics(patched) == [(INPUT, 0.0), (TTFT, 0.4), (TTFA, 0.4)]
+    assert counters == {
+        f"{FIX_ID}:removed:performance_zero": 1, f"{FIX_ID}:kept_zero_price": 1,
     }
+
+
+def test_the_table_lists_zero_prices_of_models_priced_in_another_record(tmp_path):
+    records = [
+        # priced, then a measured record at 0.0: the 0.0 is listed
+        _record([(INPUT, 0.16), (SPEED, 40.0), (TTFT, 0.3), (TTFA, 0.3)], "aa/g/1", "ibm/g"),
+        _record([(INPUT, 0.0), (SPEED, 39.5), (TTFT, 0.3), (TTFA, 0.3)], "aa/g/2", "ibm/g"),
+        # 0.0 in every record: nothing listed, reported as stated
+        _record([(INPUT, 0.0), (SPEED, 268.5), (TTFT, 0.2), (TTFA, 0.2)], "aa/c/1", "cohere/c"),
+        _record([(INPUT, 0.0)], "aa/c/2", "cohere/c"),
+        # another model id with the same price component is not evidence
+        _record([(INPUT, 0.0)], "aa/x/1", "spacexai/x"),
+        _record([(INPUT, 0.3)], "aa/x/0", "xai/x"),
+    ]
+    write_eee_datastore(tmp_path, [
+        (CONFIG, f"{i}.json", json.dumps(r)) for i, r in enumerate(records)
+    ])
+
+    table, diagnostics = builders.build_aa_zero_price_table(tmp_path, "deadbeef")
+
+    assert table["patches"] == {"aa/g/2": [INPUT]}
+    assert table["priced"] == {"ibm/g": {INPUT: "aa/g/1"}}
+    assert table["key"] == "model_info.id"
+    assert diagnostics["zero_everywhere"] == {
+        "cohere/c": {INPUT: {"measured": 1, "no_performance": 1}},
+        "spacexai/x": {INPUT: {"no_performance": 1}},
+    }
+    assert builders.build_aa_zero_price_table(tmp_path, "deadbeef")[0] == table
 
 
 def test_the_rule_runs_only_for_artificial_analysis():

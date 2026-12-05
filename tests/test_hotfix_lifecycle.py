@@ -50,7 +50,7 @@ HOTFIX_MODULES = {
     "eval_card_backend.canonicalise.hierarchy_hotfixes": PACKAGE / "canonicalise" / "hierarchy_hotfixes.py",
     "eval_card_backend.metric_meta_hotfix": PACKAGE / "metric_meta_hotfix.py",
     "eval_card_backend.datafix.invented_max_attempts": PACKAGE / "datafix" / "invented_max_attempts.py",
-    "eval_card_backend.datafix.aa_unmeasured_endpoint": PACKAGE / "datafix" / "aa_unmeasured_endpoint.py",
+    "eval_card_backend.datafix.aa_zero_placeholders": PACKAGE / "datafix" / "aa_zero_placeholders.py",
 }
 
 UPSTREAM_MARK = "TODO(upstream):"
@@ -65,7 +65,11 @@ NOT_HOTFIXES = frozenset({
     "eval_card_backend.metric_meta_hotfix:log_metric_meta_summary",
     # The checksum of the rule's constants that the datafix registry reports.
     "eval_card_backend.datafix.invented_max_attempts:evidence_sha256",
-    "eval_card_backend.datafix.aa_unmeasured_endpoint:evidence_sha256",
+    "eval_card_backend.datafix.aa_zero_placeholders:evidence_sha256",
+    # Record readers the table builder shares with the applier.
+    "eval_card_backend.datafix.aa_zero_placeholders:metric_scores",
+    "eval_card_backend.datafix.aa_zero_placeholders:is_placeholder",
+    "eval_card_backend.datafix.aa_zero_placeholders:is_unmeasured",
 })
 
 # `module:symbol` -> hash of the assignment's AST, for every override table
