@@ -3464,11 +3464,7 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
     slices into their parent if they want to.
     """
     has_metrics_count = _column_exists(con, "evals_view", "metrics_count")
-    has_cost_col = _column_exists(con, "evals_view", "has_cost_metric")
-    has_latency_col = _column_exists(con, "evals_view", "has_latency_metric")
     metrics_count_expr = "COALESCE(ev.metrics_count, 0)" if has_metrics_count else "0"
-    has_cost_expr = "COALESCE(ev.has_cost_metric, FALSE)" if has_cost_col else "FALSE"
-    has_latency_expr = "COALESCE(ev.has_latency_metric, FALSE)" if has_latency_col else "FALSE"
 
     rows = con.execute(
         f"""
@@ -3490,9 +3486,7 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
             ev.models_count,
             ev.avg_score,
             ev.top_score,
-            {metrics_count_expr}                    AS metrics_count,
-            {has_cost_expr}                         AS has_cost_metric,
-            {has_latency_expr}                      AS has_latency_metric
+            {metrics_count_expr}                    AS metrics_count
         FROM evals_view ev
         WHERE ev.benchmark_id IS NOT NULL
         ORDER BY ev.benchmark_id, ev.composite_slug
@@ -3543,21 +3537,13 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
                 "parent_benchmark_id": rec["parent_benchmark_id"],
                 "preferred_metric_id": preferred.get(bid),
                 "metrics_count":       0,
-                "has_cost_metric":     False,
-                "has_latency_metric":  False,
                 "top_score":           None,
                 "appearances":         [],
             }
             benchmarks[bid] = entry
         app_metrics_count = int(rec["metrics_count"] or 0)
-        app_has_cost = bool(rec["has_cost_metric"])
-        app_has_latency = bool(rec["has_latency_metric"])
         if app_metrics_count > entry["metrics_count"]:
             entry["metrics_count"] = app_metrics_count
-        if app_has_cost:
-            entry["has_cost_metric"] = True
-        if app_has_latency:
-            entry["has_latency_metric"] = True
         raw_top = rec["top_score"]
         min_s, max_s = rec["metric_min_score"], rec["metric_max_score"]
         if (
@@ -3586,8 +3572,6 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
             "top_score":                   rec["top_score"],
             "models_count":                int(rec["models_count"] or 0),
             "metrics_count":               app_metrics_count,
-            "has_cost_metric":             app_has_cost,
-            "has_latency_metric":          app_has_latency,
             # Modal scale_conversion of this source's rows on the merged
             # default metric; None when the source doesn't report it.
             "preferred_metric_conversion": dominant_conversion.get(

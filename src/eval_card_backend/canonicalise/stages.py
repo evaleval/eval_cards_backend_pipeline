@@ -8750,31 +8750,11 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
             WHERE fr.comparability_group_id IS NOT NULL
             GROUP BY fr.composite_slug, fr.benchmark_key
         ),
-        metric_kinds AS (
-            -- At the page grain: two composites can share a benchmark and
-            -- metric key while reporting different kinds of value.
-            SELECT
-                composite_slug,
-                benchmark_key,
-                metric_key,
-                MAX(metric_kind) FILTER (WHERE metric_kind IS NOT NULL) AS metric_kind
-            FROM fact_results
-            WHERE benchmark_key IS NOT NULL AND metric_key IS NOT NULL
-            GROUP BY composite_slug, benchmark_key, metric_key
-        ),
         leaderboard_metrics_agg AS (
             SELECT
                 pm.composite_slug,
                 pm.benchmark_id,
                 CAST(COUNT(*) AS INTEGER) AS metrics_count,
-                -- The comparison tab-strip group of each metric, from the
-                -- same classifier and inputs `build_comparison_index` uses.
-                COALESCE(BOOL_OR(classify_metric_group_udf(
-                    mk.metric_kind, pm.metric_display_name) = 'cost'), FALSE)
-                    AS has_cost_metric,
-                COALESCE(BOOL_OR(classify_metric_group_udf(
-                    mk.metric_kind, pm.metric_display_name) IN ('latency', 'speed')), FALSE)
-                    AS has_latency_metric,
                 ARRAY_AGG(pm.metric_display_name ORDER BY pm.metric_id)
                     AS metric_names,
                 ARRAY_AGG(struct_pack(
@@ -8804,10 +8784,6 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
                     unit                   := pm.metric_unit
                 ) ORDER BY pm.metric_id) AS root_metrics
             FROM per_metric pm
-            LEFT JOIN metric_kinds mk
-              ON mk.composite_slug = pm.composite_slug
-             AND mk.benchmark_key  = pm.benchmark_id
-             AND mk.metric_key     = pm.metric_id
             GROUP BY pm.composite_slug, pm.benchmark_id
         ),
         leaderboard_one_per_metric AS (
@@ -9178,8 +9154,6 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
             )) AS instance_data,
 
             COALESCE(lma.metrics_count, 0)               AS metrics_count,
-            COALESCE(lma.has_cost_metric, FALSE)         AS has_cost_metric,
-            COALESCE(lma.has_latency_metric, FALSE)      AS has_latency_metric,
             lma.metric_names,
             CAST(COALESCE(
                 lma.leaderboard_metrics,

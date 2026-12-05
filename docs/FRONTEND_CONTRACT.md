@@ -34,8 +34,6 @@ automated contract tests in `tests/test_frontend_contract.py`.
 | Column | Type | Contract Invariant |
 | --- | --- | --- |
 | `metrics_count` | `INTEGER` | Non-null count of distinct headline metrics reported on `(composite_slug, benchmark_id)`. |
-| `has_cost_metric` | `BOOLEAN` | Non-null. `TRUE` when any headline metric on the page is in the `cost` comparison group (`metric_meta_hotfix.classify_metric_group`, the classifier `comparison_metrics` uses). |
-| `has_latency_metric` | `BOOLEAN` | Non-null. `TRUE` when any headline metric on the page is in the `latency` or `speed` comparison group (same classifier). |
 | `top_score` | `DOUBLE` | Direction-aware best `score_canonical` on the page's primary metric (excluding answer-feedback protocol arms). |
 | `is_slice` / `parent_benchmark_id` | `BOOLEAN` / `VARCHAR` | `parent_benchmark_id` is `NULL` for root benchmarks (`is_slice = FALSE`) and non-null for slice children (`is_slice = TRUE`). |
 
@@ -56,8 +54,6 @@ automated contract tests in `tests/test_frontend_contract.py`.
 
 Each `benchmarks[benchmark_id]` entry and each item in `appearances[]` exposes:
 - `metrics_count` (`int`)
-- `has_cost_metric` (`bool`)
-- `has_latency_metric` (`bool`)
 - `top_score` (`float | null`, benchmark-level normalized `[0, 1]` top score when higher-is-better bounds are `[0, 1]`, plus raw primary-metric `top_score` on each appearance)
 
 ### `comparison_evals.parquet` / `comparison_metrics.parquet` / `comparison_scores.parquet`

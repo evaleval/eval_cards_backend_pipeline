@@ -10,7 +10,7 @@ import inspect
 
 from eval_entity_resolver.eee import extract_metric
 
-from eval_card_backend import metric_meta_hotfix, slugs
+from eval_card_backend import slugs
 from eval_card_backend.canonicalise import evalcard_tags, udfs
 
 
@@ -366,11 +366,6 @@ def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) 
     con.create_function(
         "extract_params_billions_udf", udfs.extract_params_billions_py,
         ["VARCHAR"], "DOUBLE",
-        null_handling="special",
-    )
-    con.create_function(
-        "classify_metric_group_udf", metric_meta_hotfix.classify_metric_group,
-        ["VARCHAR", "VARCHAR"], "VARCHAR",
         null_handling="special",
     )
 

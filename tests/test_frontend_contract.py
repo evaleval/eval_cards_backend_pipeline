@@ -4,7 +4,7 @@ Validates every invariant documented in `docs/FRONTEND_CONTRACT.md`, including:
 - `developer` left NULL when the registry names no developer;
 - `model_url` / `hf_repo_id` from the registry's attested Hugging Face repo;
 - `median-output-tokens-per-second` classification under `speed` (`metric_kind = "throughput"`);
-- pre-computed `metrics_count`, `has_cost_metric`, `has_latency_metric`, `top_score`;
+- pre-computed `metrics_count`, `top_score`;
 - negative refusal tests verifying the contract gate rejects broken snapshots.
 """
 from __future__ import annotations
@@ -55,24 +55,20 @@ def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
             }
             for req in (
                 "metrics_count",
-                "has_cost_metric",
-                "has_latency_metric",
                 "top_score",
                 "is_slice",
                 "parent_benchmark_id",
             ):
                 if req not in cols:
                     violations.append(f"evals_view missing column: {req}")
-            if {"has_cost_metric", "has_latency_metric", "metrics_count"} <= cols:
-                null_flags = con.execute(
+            if "metrics_count" in cols:
+                null_counts = con.execute(
                     f"SELECT COUNT(*) FROM read_parquet('{evals_pq}') "
-                    f"WHERE metrics_count IS NULL "
-                    f"OR has_cost_metric IS NULL "
-                    f"OR has_latency_metric IS NULL"
+                    f"WHERE metrics_count IS NULL"
                 ).fetchone()[0]
-                if null_flags:
+                if null_counts:
                     violations.append(
-                        f"evals_view has {null_flags} row(s) with NULL precomputed metric flags"
+                        f"evals_view has {null_counts} row(s) with NULL metrics_count"
                     )
         else:
             violations.append("missing evals_view.parquet")
@@ -82,8 +78,6 @@ def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
             for bid, entry in (bidx.get("benchmarks") or {}).items():
                 for key in (
                     "metrics_count",
-                    "has_cost_metric",
-                    "has_latency_metric",
                     "top_score",
                 ):
                     if key not in entry:
@@ -284,53 +278,15 @@ def test_median_output_tokens_per_second_is_speed_and_takes_the_record_direction
     assert sidecars._classify_metric_group("latency", "median-time-to-first-token") == "latency"
 
 
-def test_evals_view_metric_flags_follow_the_comparison_classifier(fixture_corpus_build):
-    """`has_cost_metric` / `has_latency_metric` come from the classifier that
-    groups comparison metrics: RTFx (speed) counts as a timing metric, and a
-    profit `Score` in USD is not a cost metric."""
-    from eval_entity_resolver import Resolver
-
-    from eval_card_backend.canonicalise.resolver_setup import register_udfs
-    from eval_card_backend.sources import registry as registry_src
-
-    con = duckdb.connect()
-    con.execute("SET TimeZone = 'UTC'")
-    for p in sorted(fixture_corpus_build.cache_dir.glob("*.parquet")):
-        if p.stem not in {"evals_view", "merged_evals_view"}:
-            con.execute(f"CREATE TABLE {p.stem} AS SELECT * FROM read_parquet('{p}')")
-    register_udfs(con, Resolver(registry_src.load_alias_store(FIXTURES / "entity_registry")))
-    a, b = [r[0] for r in con.execute(
-        "SELECT DISTINCT benchmark_id FROM eval_results_view WHERE is_headline "
-        "ORDER BY 1 LIMIT 2"
-    ).fetchall()]
-    con.execute(
-        "UPDATE eval_results_view SET metric_display_name = 'RTFx', metric_unit = NULL "
-        "WHERE benchmark_id = ?", [a],
-    )
-    con.execute(
-        "UPDATE eval_results_view SET metric_display_name = 'Score', metric_unit = 'usd' "
-        "WHERE benchmark_id = ?", [b],
-    )
-    con.execute("UPDATE fact_results SET metric_kind = NULL WHERE benchmark_key = ?", [a])
-    con.execute("UPDATE fact_results SET metric_kind = 'profit' WHERE benchmark_key = ?", [b])
-    stages.stage_j_evals_view(con, "2026-04-30T00:00:00Z")
-    flags = {
-        bid: (cost, lat)
-        for bid, cost, lat in con.execute(
-            "SELECT benchmark_id, BOOL_OR(has_cost_metric), BOOL_OR(has_latency_metric) "
-            "FROM evals_view WHERE benchmark_id IN (?, ?) GROUP BY 1", [a, b],
-        ).fetchall()
-    }
+def test_comparison_classifier_groups_rtfx_as_speed_and_profit_apart_from_cost():
     assert sidecars._classify_metric_group(None, "RTFx") == "speed"
     assert sidecars._classify_metric_group("profit", "Score") != "cost"
-    assert flags[a] == (False, True)
-    assert flags[b] == (False, False)
 
 
 def test_metric_kind_of_another_composite_never_decides_a_page(fixture_corpus_build):
     """Two composites share a benchmark and metric key. A throughput fact
-    under one must not make the other's score metric a timing metric, on
-    the page flags or in the comparison index."""
+    under one must not make the other's score metric a timing metric in
+    the comparison index."""
     from eval_entity_resolver import Resolver
 
     from eval_card_backend.canonicalise.resolver_setup import register_udfs
@@ -363,10 +319,6 @@ def test_metric_kind_of_another_composite_never_decides_a_page(fixture_corpus_bu
     )
     stages.stage_j_evals_view(con, "2026-04-30T00:00:00Z")
 
-    assert con.execute(
-        "SELECT has_cost_metric, has_latency_metric FROM evals_view "
-        "WHERE composite_slug = ? AND benchmark_id = ?", [composite, benchmark],
-    ).fetchone() == (False, False)
     index = sidecars.build_comparison_index(con, {"snapshot_id": "2026-04-30T00:00:00Z"})
     group = next(
         m["group"] for m in index["evals"][evaluation_id]["metrics"]
@@ -402,7 +354,7 @@ def test_fixture_snapshot_passes_frontend_contract_gate(tmp_path, monkeypatch):
     assert violations == [], f"frontend contract violations: {violations}"
 
 
-def test_frontend_contract_gate_refuses_missing_columns_and_flags(tmp_path):
+def test_frontend_contract_gate_refuses_missing_columns_and_counts(tmp_path):
     """Negative gate test: corrupt snapshots must be refused with clear errors."""
     con = duckdb.connect()
     con.execute(
@@ -415,8 +367,7 @@ def test_frontend_contract_gate_refuses_missing_columns_and_flags(tmp_path):
     con.execute(
         f"""
         COPY (
-            SELECT NULL::INTEGER AS metrics_count, NULL::BOOLEAN AS has_cost_metric,
-                   NULL::BOOLEAN AS has_latency_metric, 0.5::DOUBLE AS top_score,
+            SELECT NULL::INTEGER AS metrics_count, 0.5::DOUBLE AS top_score,
                    FALSE AS is_slice, NULL::VARCHAR AS parent_benchmark_id
         ) TO '{tmp_path}/evals_view.parquet' (FORMAT PARQUET)
         """
@@ -427,7 +378,7 @@ def test_frontend_contract_gate_refuses_missing_columns_and_flags(tmp_path):
 
     violations = validate_snapshot_frontend_contract(tmp_path)
     assert any("models_view missing column: hf_repo_id" in v for v in violations)
-    assert any("NULL precomputed metric flags" in v for v in violations)
+    assert any("NULL metrics_count" in v for v in violations)
     assert any("benchmark_index.json[mmlu]" in v for v in violations)
 
 
