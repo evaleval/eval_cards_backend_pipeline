@@ -684,29 +684,6 @@ def _model_url_sql(meta_expr: str, res_src_expr: str, model_id_expr: str) -> str
     return f"'https://huggingface.co/' || ({hf_repo})"
 
 
-_AA_ZERO_SENTINEL_METRICS = (
-    "median-output-tokens-per-second",
-    "median-time-to-first-token",
-    "median-time-to-first-answer-token",
-)
-
-
-def _aa_zero_sentinel_score_sql() -> str:
-    """Emit NULL instead of exact 0.0 for Artificial Analysis speed / TTFT /
-    TTFA, where 0.0 encodes an unmeasured endpoint (a measured endpoint cannot
-    have 0 tokens/s or a 0 s first token). Prices are left as reported: a
-    0.0 price can be a real free tier."""
-    metric_list = ", ".join(f"'{m}'" for m in _AA_ZERO_SENTINEL_METRICS)
-    return (
-        f"CASE WHEN (j.source_config LIKE 'artificial-analysis%' "
-        f"OR j._composite_slug LIKE 'artificial-analysis%') "
-        f"AND lower(COALESCE(j.metric_id_effective, j.metric_raw, '')) IN ({metric_list}) "
-        f"AND j.score_details.score = 0.0 "
-        f"THEN CAST(NULL AS DOUBLE) "
-        f"ELSE j.score_details.score END"
-    )
-
-
 def _model_developer_pattern_case_sql(slug_expr: str) -> str:
     """Compile MODEL_DEVELOPER_NAME_PATTERNS into a SQL CASE expression
     that maps `slug_expr` (e.g. `um.model_key`) to a canonical org_id, or
@@ -2681,10 +2658,8 @@ def stage_d_join_dims_and_flatten(
             j.harness_resolution_strategy,
 
             -- score (typed STRUCT access; uncertainty paths are NULL-safe in
-            -- DuckDB when the parent struct is NULL). Artificial Analysis
-            -- encodes an unmeasured speed/TTFT/TTFA as exact 0.0; emit NULL
-            -- so Stage E drops them as unscored rather than poisoning axes.
-            {_aa_zero_sentinel_score_sql()}                                             AS score,
+            -- DuckDB when the parent struct is NULL).
+            j.score_details.score                                                       AS score,
             j.score_details.uncertainty.standard_error.value                            AS score_se,
             j.score_details.uncertainty.standard_deviation                              AS score_sd,
             j.score_details.uncertainty.confidence_interval.lower                       AS score_ci_lower,

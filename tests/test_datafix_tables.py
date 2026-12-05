@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections import Counter
 
 from eval_card_backend.datafix import (
+    aa_unmeasured_endpoint,
     arc_agi,
     hfopenllm_v2,
     inspect_plan_config,
@@ -190,7 +191,7 @@ def test_the_in_record_rule_is_the_reviewed_one():
 
 def test_the_overlay_fingerprint_follows_the_tables():
     assert fingerprint() == (
-        "3006b8aa836e40d841a80c85663d2f680ac102916aecd181ea8e004659931cc9"
+        "686eab51aff680a326613679ae54e4e82c985dc86de2558f2e7a231e5f753773"
     )
 
 
@@ -227,4 +228,5 @@ def test_the_registry_states_each_evidence_revision_the_tables_record():
         arc_agi.FIX_ID: arc_agi.SOURCE_REVISION,
         "published_source_metadata": "source-record-rules-v1",
         invented_max_attempts.FIX_ID: invented_max_attempts.SOURCE_REVISION,
+        aa_unmeasured_endpoint.FIX_ID: aa_unmeasured_endpoint.SOURCE_REVISION,
     }

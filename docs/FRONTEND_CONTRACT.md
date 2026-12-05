@@ -45,7 +45,7 @@ automated contract tests in `tests/test_frontend_contract.py`.
 | --- | --- |
 | `model_info.developer` | Same sources as `models_view.developer`; `NULL` when none exists. |
 | `model_info.model_url` | Same rule as `models_view.model_url`. |
-| Artificial Analysis zero-sentinels | Exact `0.0` scores on the Artificial Analysis speed and first-token metrics (`median-output-tokens-per-second`, `median-time-to-first-token`, `median-time-to-first-answer-token`) mean the endpoint was not measured; Stage D converts them to `NULL` and Stage E drops them as unscored. Prices are kept as reported, `0.0` included. Non-zero values and non-AA `0.0` scores are untouched. |
+| Artificial Analysis unmeasured models | With `EEE_DATAFIX=1` (the sync workflow sets it), the `aa_unmeasured_endpoint` datafix removes, from an Artificial Analysis record whose median output speed, time to first token and time to first answer token are all `0.0`, those three results and its `0.0` prices: the source did not measure that model. A `0.0` price in a record with measured performance, or in a record with no performance fields, is kept as the source reports it; the record does not say whether it is a free tier. With the overlay off every value is kept. |
 | Throughput orientation & kind | Throughput metrics (`median-output-tokens-per-second`, `tokens-per-second`, `tok/s`, `rtfx`) resolve to `metric_kind = "throughput"` and `lower_is_better = FALSE` (higher is better). |
 
 ---
