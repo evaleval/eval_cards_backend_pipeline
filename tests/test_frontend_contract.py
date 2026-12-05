@@ -105,12 +105,13 @@ def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
 
 def _stage_g_and_models_view_over_cache(
     cache_dir: Path, rekey: dict[str, str], after_stage_g=None, before_stage_g=None,
+    registry_dir: Path = FIXTURES / "entity_registry",
 ):
     """Run the real Stage G and models_view over the fixture corpus's stage
     cache after re-keying some models in `fact_results` (old key -> new key,
-    unresolved)."""
-    from eval_card_backend import slugs
-    from eval_card_backend.canonicalise import udfs
+    unresolved), with the resolver over `registry_dir`."""
+    from eval_card_backend.canonicalise.resolver_setup import register_udfs
+    from eval_card_backend.sources.registry import load_resolver
 
     con = duckdb.connect()
     con.execute("SET TimeZone = 'UTC'")
@@ -121,9 +122,7 @@ def _stage_g_and_models_view_over_cache(
     for p in sorted(cache_dir.glob("*.parquet")):
         if p.stem not in stage_g_outputs:
             con.execute(f"CREATE TABLE {p.stem} AS SELECT * FROM read_parquet('{p}')")
-    con.create_function("url_encode_udf", slugs.url_encode, ["VARCHAR"], "VARCHAR", null_handling="special")
-    con.create_function("extract_params_billions_udf", udfs.extract_params_billions_py, ["VARCHAR"], "DOUBLE", null_handling="special")
-    con.create_function("benchmark_priority_udf", udfs.benchmark_priority_py, ["VARCHAR"], "INTEGER", null_handling="special")
+    register_udfs(con, load_resolver(registry_dir))
     for old, new in rekey.items():
         con.execute(
             "UPDATE fact_results SET model_aggregation_key = ?, model_id = NULL, "
@@ -204,6 +203,45 @@ def test_developer_rejects_name_fragments_and_keeps_attested_prefixes(fixture_co
         plain: "jaspionjader",
         "orgless-model": None,
     }
+
+
+def test_developer_reads_the_namespace_through_the_registry_org_aliases(
+    fixture_corpus_build, tmp_path,
+):
+    """An unresolved model under a namespace the registry lists as an alias
+    of an org reads that org, as a resolved model of the org does."""
+    import shutil
+
+    registry = tmp_path / "entity_registry"
+    shutil.copytree(fixture_corpus_build.registry_dir, registry)
+    con0 = duckdb.connect()
+    aliases = registry / "aliases.parquet"
+    con0.execute(
+        f"COPY (SELECT * FROM read_parquet('{aliases}') UNION ALL BY NAME "
+        f"SELECT 'org-meta-llama' AS id, 'meta-llama' AS raw_value, 'org' AS entity_type, "
+        f"'meta' AS canonical_id, 'confirmed' AS status, 'seed' AS strategy) "
+        f"TO '{tmp_path}/aliases.parquet'"
+    )
+    aliases.unlink()
+    shutil.move(tmp_path / "aliases.parquet", aliases)
+
+    aliased = "meta-llama/community-finetune"
+    plain = "jaspionjader/llama-merged"
+    keys = [r[0] for r in con0.execute(
+        f"SELECT DISTINCT model_aggregation_key FROM read_parquet('{fixture_corpus_build.cache_dir}/fact_results.parquet') ORDER BY 1 LIMIT 2"
+    ).fetchall()]
+    con = _stage_g_and_models_view_over_cache(
+        fixture_corpus_build.cache_dir, dict(zip(keys, [aliased, plain])),
+        registry_dir=registry,
+        before_stage_g=lambda con: con.execute(
+            "INSERT INTO canonical_orgs BY NAME SELECT 'meta' AS id, 'Meta' AS display_name"
+        ),
+    )
+    dev = dict(con.execute(
+        "SELECT model_key, developer FROM models_view WHERE model_key IN (?, ?)",
+        [aliased, plain],
+    ).fetchall())
+    assert dev == {aliased: "Meta", plain: "jaspionjader"}
 
 
 def test_model_url_and_hf_repo_id_sql_helpers():

@@ -129,7 +129,10 @@ miss_examples: dict[str, Counter[str]] = defaultdict(Counter)
 # one, but it is not a model anyone is evaluating: counting its misses as
 # evaluated-model misses made a run with three unregistered judges look like a
 # run with three unidentified subjects, and hid real model misses behind them.
-_COUNTED_SEPARATELY: dict[str, str] = {"judge_model": "model"}
+# A model id's namespace is resolved as an org for the model's developer; most
+# are community uploaders the registry has no row for, so their misses are not
+# evaluator-org misses either.
+_COUNTED_SEPARATELY: dict[str, str] = {"judge_model": "model", "developer_org": "org"}
 exception_seen: set[tuple[str, str]] = set()
 exception_counter: Counter[tuple[str, str]] = Counter()
 

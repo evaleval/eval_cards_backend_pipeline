@@ -5216,7 +5216,9 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
             --   3. split_part(model_key, '/', 1) → co_slug.*
             --      (registry miss, slug carries an org we know — e.g.
             --       `openai/gpt-5-...` matches canonical orgs.id='openai',
-            --       so we render polished "OpenAI" rather than the slug)
+            --       so we render polished "OpenAI" rather than the slug).
+            --      The slug resolves through the registry's org aliases,
+            --      so `meta-llama/...` reads Meta as a resolved Meta model does.
             --   4. name-pattern → co_pattern.*
             --      Orgless display names like `chatgpt-4o-latest`,
             --      `claude-3-5-opus`, `Qwen2-72B-Instruct` map to a
@@ -5257,7 +5259,10 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
         LEFT JOIN leaf_release lr     ON lr.model_key = um.model_key
         LEFT JOIN canonical_orgs co         ON co.id         = cm.org_id
         LEFT JOIN canonical_orgs co_lineage ON co_lineage.id = cm.lineage_origin_model_org_id
-        LEFT JOIN canonical_orgs co_slug    ON co_slug.id    = split_part(um.model_key, '/', 1)
+        LEFT JOIN canonical_orgs co_slug    ON co_slug.id    = COALESCE(
+            CASE WHEN um.model_key LIKE '%/%' THEN resolve_canonical_id(
+                split_part(um.model_key, '/', 1), 'developer_org', NULL) END,
+            split_part(um.model_key, '/', 1))
         LEFT JOIN canonical_orgs co_pattern ON co_pattern.id = ({dev_pattern_case})
         LEFT JOIN canonical_orgs co_tail_pattern ON co_tail_pattern.id = (
             CASE WHEN {bogus_hyphen_org_sql} THEN ({dev_tail_pattern_case}) END
