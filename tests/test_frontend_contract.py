@@ -255,6 +255,54 @@ def test_evals_view_metric_flags_follow_the_comparison_classifier(fixture_corpus
     assert flags[b] == (False, False)
 
 
+def test_metric_kind_of_another_composite_never_decides_a_page(fixture_corpus_build):
+    """Two composites share a benchmark and metric key. A throughput fact
+    under one must not make the other's score metric a timing metric, on
+    the page flags or in the comparison index."""
+    from eval_entity_resolver import Resolver
+
+    from eval_card_backend.canonicalise.resolver_setup import register_udfs
+    from eval_card_backend.sources import registry as registry_src
+
+    con = duckdb.connect()
+    con.execute("SET TimeZone = 'UTC'")
+    for p in sorted(fixture_corpus_build.cache_dir.glob("*.parquet")):
+        if p.stem not in {"evals_view", "merged_evals_view"}:
+            con.execute(f"CREATE TABLE {p.stem} AS SELECT * FROM read_parquet('{p}')")
+    register_udfs(con, Resolver(registry_src.load_alias_store(FIXTURES / "entity_registry")))
+    composite, benchmark, metric, evaluation_id, summary_id = con.execute(
+        "SELECT composite_slug, benchmark_id, metric_id, evaluation_id, metric_summary_id "
+        "FROM eval_results_view WHERE is_headline AND score_canonical IS NOT NULL "
+        "AND model_route_id IS NOT NULL ORDER BY ALL LIMIT 1"
+    ).fetchone()
+    con.execute(
+        "UPDATE eval_results_view SET metric_display_name = 'Score', metric_unit = NULL "
+        "WHERE composite_slug = ? AND benchmark_id = ?", [composite, benchmark],
+    )
+    con.execute(
+        "UPDATE fact_results SET metric_kind = 'benchmark_score' "
+        "WHERE composite_slug = ? AND benchmark_key = ?", [composite, benchmark],
+    )
+    con.execute(
+        "INSERT INTO fact_results SELECT * REPLACE ("
+        "'another-composite' AS composite_slug, 'throughput' AS metric_kind) "
+        "FROM fact_results WHERE composite_slug = ? AND benchmark_key = ? "
+        "AND metric_key = ? LIMIT 1", [composite, benchmark, metric],
+    )
+    stages.stage_j_evals_view(con, "2026-04-30T00:00:00Z")
+
+    assert con.execute(
+        "SELECT has_cost_metric, has_latency_metric FROM evals_view "
+        "WHERE composite_slug = ? AND benchmark_id = ?", [composite, benchmark],
+    ).fetchone() == (False, False)
+    index = sidecars.build_comparison_index(con, {"snapshot_id": "2026-04-30T00:00:00Z"})
+    group = next(
+        m["group"] for m in index["evals"][evaluation_id]["metrics"]
+        if m["metric_summary_id"] == summary_id
+    )
+    assert group == "capability"
+
+
 # ---------------------------------------------------------------------------
 # 5. End-to-end fixture contract gate + negative refusal tests
 # ---------------------------------------------------------------------------

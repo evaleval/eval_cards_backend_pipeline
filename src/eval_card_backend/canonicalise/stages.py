@@ -8719,13 +8719,16 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
             GROUP BY fr.composite_slug, fr.benchmark_key
         ),
         metric_kinds AS (
+            -- At the page grain: two composites can share a benchmark and
+            -- metric key while reporting different kinds of value.
             SELECT
+                composite_slug,
                 benchmark_key,
                 metric_key,
                 MAX(metric_kind) FILTER (WHERE metric_kind IS NOT NULL) AS metric_kind
             FROM fact_results
             WHERE benchmark_key IS NOT NULL AND metric_key IS NOT NULL
-            GROUP BY benchmark_key, metric_key
+            GROUP BY composite_slug, benchmark_key, metric_key
         ),
         leaderboard_metrics_agg AS (
             SELECT
@@ -8770,8 +8773,9 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
                 ) ORDER BY pm.metric_id) AS root_metrics
             FROM per_metric pm
             LEFT JOIN metric_kinds mk
-              ON mk.benchmark_key = pm.benchmark_id
-             AND mk.metric_key    = pm.metric_id
+              ON mk.composite_slug = pm.composite_slug
+             AND mk.benchmark_key  = pm.benchmark_id
+             AND mk.metric_key     = pm.metric_id
             GROUP BY pm.composite_slug, pm.benchmark_id
         ),
         leaderboard_one_per_metric AS (

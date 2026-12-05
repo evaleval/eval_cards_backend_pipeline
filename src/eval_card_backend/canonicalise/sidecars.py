@@ -2958,7 +2958,7 @@ def build_comparison_index(con, snapshot_meta: dict) -> dict:
     Returns the index in its JSON form: non-finite floats are already
     spelled "Infinity" / "-Infinity".
     """
-    # `metric_kind` is per-metric within a benchmark; pre-aggregate from
+    # `metric_kind` is per-metric within a composite's benchmark; pre-aggregate from
     # fact_results once rather than carry it on every cell row. Mirrors the
     # MAX-FILTER pattern stage I uses when packing it into metric_config.
     rows = con.execute(
@@ -2981,12 +2981,13 @@ def build_comparison_index(con, snapshot_meta: dict) -> dict:
         ),
         metric_kinds AS (
             SELECT
+                composite_slug,
                 benchmark_key,
                 metric_key,
                 MAX(metric_kind) FILTER (WHERE metric_kind IS NOT NULL) AS metric_kind
             FROM fact_results
             WHERE benchmark_key IS NOT NULL AND metric_key IS NOT NULL
-            GROUP BY benchmark_key, metric_key
+            GROUP BY composite_slug, benchmark_key, metric_key
         )
         SELECT
             erv.evaluation_id,
@@ -3034,8 +3035,9 @@ def build_comparison_index(con, snapshot_meta: dict) -> dict:
         LEFT JOIN models_view mv
           ON mv.model_key = erv.model_key
         LEFT JOIN metric_kinds mk
-          ON mk.benchmark_key = erv.benchmark_id
-         AND mk.metric_key    = erv.metric_id
+          ON mk.composite_slug = erv.composite_slug
+         AND mk.benchmark_key  = erv.benchmark_id
+         AND mk.metric_key     = erv.metric_id
         LEFT JOIN canonical_metrics cme
           ON cme.id = erv.metric_base_id
         LEFT JOIN protocol_points pp
