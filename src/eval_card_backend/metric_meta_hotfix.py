@@ -284,39 +284,15 @@ def derive_metric_meta(
         else:
             _record(field, "default_null_under_unbounded_registry" if unbounded else "default_null")
 
-    # metric_kind — registry, then EEE, then name-regex, then 'score' default.
-    # Resolved before direction so throughput metrics (e.g.
-    # median-output-tokens-per-second) never inherit a bogus lower_is_better=True.
-    if registry_metric_kind is not None:
-        metric_kind = registry_metric_kind
-        metric_kind_provenance = "registry"
-    elif eee_kind is not None:
-        metric_kind = eee_kind
-        metric_kind_provenance = "eee_record"
-    else:
-        regex_kind = _infer_metric_kind_from_name(metric_name)
-        if regex_kind is not None:
-            metric_kind = regex_kind
-            metric_kind_provenance = "heuristic_regex"
-        else:
-            metric_kind = _DEFAULT_METRIC_KIND
-            metric_kind_provenance = "heuristic_default"
-    _record("metric_kind", metric_kind_provenance)
-
     # Direction: the benchmark's own override for this metric, then the
     # registry metric's direction, then the record's declaration, then
-    # higher-is-better. Throughput metrics (tokens/sec) are strictly
-    # higher-is-better when no explicit benchmark or registry direction says
-    # otherwise. `lower_is_better_source` names the layer that decided.
+    # higher-is-better. `lower_is_better_source` names the layer that decided.
     if benchmark_lower_is_better is not None:
         lower_is_better = bool(benchmark_lower_is_better)
         lower_is_better_source = "benchmark"
     elif registry_lower_is_better is not None:
         lower_is_better = bool(registry_lower_is_better)
         lower_is_better_source = "registry"
-    elif metric_kind == "throughput":
-        lower_is_better = False
-        lower_is_better_source = "default"
     elif eee_lower is not None:
         lower_is_better = bool(eee_lower)
         lower_is_better_source = "record"
@@ -346,6 +322,23 @@ def derive_metric_meta(
         metric_unit = None
         metric_unit_provenance = "default_null"
     _record("metric_unit", metric_unit_provenance)
+
+    # metric_kind — registry, then EEE, then name-regex, then 'score' default.
+    if registry_metric_kind is not None:
+        metric_kind = registry_metric_kind
+        metric_kind_provenance = "registry"
+    elif eee_kind is not None:
+        metric_kind = eee_kind
+        metric_kind_provenance = "eee_record"
+    else:
+        regex_kind = _infer_metric_kind_from_name(metric_name)
+        if regex_kind is not None:
+            metric_kind = regex_kind
+            metric_kind_provenance = "heuristic_regex"
+        else:
+            metric_kind = _DEFAULT_METRIC_KIND
+            metric_kind_provenance = "heuristic_default"
+    _record("metric_kind", metric_kind_provenance)
 
     return {
         "metric_kind": metric_kind,

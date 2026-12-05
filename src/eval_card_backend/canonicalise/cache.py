@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 # cache. Bump whenever a stage's cached output gains, loses, or re-types a
 # column, or changes table semantics in a way that makes pre-bump caches unsafe
 # to resume into downstream stages.
-CACHE_SCHEMA_VERSION = 32
+CACHE_SCHEMA_VERSION = 33
 
 _SCHEMA_MARKER = "_cache_schema.json"
 # Which EEE sources the cached tables were built from (private-source toggle

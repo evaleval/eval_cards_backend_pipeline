@@ -46,7 +46,7 @@ automated contract tests in `tests/test_frontend_contract.py`.
 | `model_info.developer` | `models_view.developer`; for a model whose id has no namespace, the namespace of its raw id. `NULL` when none exists. |
 | `model_info.model_url` | Same rule as `models_view.model_url`. |
 | Artificial Analysis 0.0 placeholders | With `EEE_DATAFIX=1` (the sync workflow sets it), the `aa_zero_placeholders` datafix removes from Artificial Analysis records every median output speed, time to first token and time to first answer token of exactly `0.0`, and a `0.0` price its vendored table lists: one the source's own site showed as empty or positive around the record's date, or one the provider's retail price list shows it charging for. A `0.0` price the site states as 0, one in a record from before 2026-07-24, and one from the current endpoint are kept. With the overlay off every value is kept. |
-| Throughput orientation & kind | Throughput metrics (`median-output-tokens-per-second`, `tokens-per-second`, `tok/s`, `rtfx`) resolve to `metric_kind = "throughput"` and `lower_is_better = FALSE` (higher is better). |
+| Throughput orientation & kind | Throughput metrics (`median-output-tokens-per-second`, `tokens-per-second`, `tok/s`, `rtfx`) resolve to `metric_kind = "throughput"`. Their direction comes from the benchmark, the registry metric or the record, as for every metric. |
 
 ---
 
@@ -63,7 +63,7 @@ Each `benchmarks[benchmark_id]` entry and each item in `appearances[]` exposes:
 ### `comparison_evals.parquet` / `comparison_metrics.parquet` / `comparison_scores.parquet`
 
 - `metric_group_order`: `["capability", "robustness", "efficiency", "cost", "speed", "latency", "rank", "other"]`.
-- Throughput metrics (`metric_kind = "throughput"`, e.g. `median-output-tokens-per-second`) classify under `"speed"` with `lower_is_better = FALSE`, separate from `"latency"` (`ttft`, `ttfa`, response time) where `lower_is_better = TRUE`.
+- Throughput metrics (`metric_kind = "throughput"`, e.g. `median-output-tokens-per-second`) classify under `"speed"`, separate from `"latency"` (`ttft`, `ttfa`, response time).
 - Frontend note: Ensure `MetricGroup` in `lib/backend-artifacts.ts` includes `"speed"` when syncing TS types against snapshots built with this contract.
 
 ---

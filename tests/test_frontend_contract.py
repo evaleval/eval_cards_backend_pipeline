@@ -3,7 +3,7 @@
 Validates every invariant documented in `docs/FRONTEND_CONTRACT.md`, including:
 - `developer` left NULL when the registry names no developer;
 - `model_url` / `hf_repo_id` from the registry's attested Hugging Face repo;
-- `median-output-tokens-per-second` classification under `speed` (`metric_kind = "throughput"`, `lower_is_better = False`);
+- `median-output-tokens-per-second` classification under `speed` (`metric_kind = "throughput"`);
 - pre-computed `metrics_count`, `has_cost_metric`, `has_latency_metric`, `top_score`;
 - negative refusal tests verifying the contract gate rejects broken snapshots.
 """
@@ -261,9 +261,9 @@ def test_model_url_and_hf_repo_id_sql_helpers():
 # ---------------------------------------------------------------------------
 
 
-def test_median_output_tokens_per_second_is_speed_and_higher_is_better():
+def test_median_output_tokens_per_second_is_speed_and_takes_the_record_direction():
     meta = metric_meta_hotfix.derive_metric_meta(
-        eee_metric_config={"lower_is_better": True},
+        eee_metric_config={"lower_is_better": False},
         registry_metric_kind=None,
         registry_metric_unit=None,
         registry_min_score=0.0,
@@ -273,6 +273,7 @@ def test_median_output_tokens_per_second_is_speed_and_higher_is_better():
     )
     assert meta["metric_kind"] == "throughput"
     assert meta["lower_is_better"] is False
+    assert meta["lower_is_better_source"] == "record"
 
     group = sidecars._classify_metric_group(
         meta["metric_kind"], "median-output-tokens-per-second"
