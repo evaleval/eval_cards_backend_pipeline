@@ -479,9 +479,11 @@ _PARAMS_READ = [
     # A billions size outranks a millions tag (context length, dataset size).
     ("T3Q Qwen2.5 14B Instruct 1M E3", 14.0),
     ("Llama 2 Chat 7B Nectar 3.8m.json", 7.0),
+    # A count of training tokens is a data size.
+    ("gdn-1.3b-single-fa-layer-12-24-50b-tokens", 1.3),
 ]
 # No size: active-only tags, context lengths, version digits, an org
-# prefix, a zero, and a size the name does not spell out.
+# prefix, a zero, a data size, and a size the name does not spell out.
 _PARAMS_NONE = [
     "Kimi-VL-A3B-Instruct",
     "GPT-4o",
@@ -495,6 +497,9 @@ _PARAMS_NONE = [
     "EleutherAI/pythia12-0b",
     "Mixtral 8x7B",
     "mistralai/Mixtral-8x22B-v0.1",
+    "metaclip-vit-l-14-2.5b-data",
+    "cappa-l-14-lit-12b-pairs",
+    "claude-opus-5-10m-token-budget",
 ]
 
 

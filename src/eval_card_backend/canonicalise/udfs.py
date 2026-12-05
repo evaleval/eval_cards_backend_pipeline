@@ -779,6 +779,9 @@ _PARAM_RE = re.compile(
     re.IGNORECASE,
 )
 _PARAM_MULTIPLIERS = {"t": 1000, "b": 1, "m": 0.001}
+# A count followed by what it counts is a data size (`50b-tokens`,
+# `2.5b-data`), never the model's size.
+_DATA_COUNT_RE = re.compile(r"[\s_-]*(?:tokens?|toks|data|pairs|samples|images|words)\b", re.IGNORECASE)
 
 
 def extract_params_billions_py(model_name: str | None) -> float | None:
@@ -789,7 +792,8 @@ def extract_params_billions_py(model_name: str | None) -> float | None:
     1M` is a 7B model with a 1M-token context), and a token set off by
     spaces or hyphens wins over one touching a `_` (`8B-...-Iter1_bt_2b` is
     8B). An `M` token is a size only as a whole number other than 1: `1M`
-    is the context tag and `1.3130m` is not a count of parameters.
+    is the context tag and `1.3130m` is not a count of parameters. A
+    count followed by `tokens`, `data`, `pairs` and the like is a data size.
     """
     if not model_name:
         return None
@@ -806,6 +810,8 @@ def extract_params_billions_py(model_name: str | None) -> float | None:
             touches_underscore = match.group(1) is not None or follows_underscore
         touches_underscore = touches_underscore or name[match.end():match.end() + 1] == "_"
         if value == 0 or (unit == "m" and (value == 1 or value != int(value))):
+            continue
+        if _DATA_COUNT_RE.match(name, match.end()):
             continue
         ranked.setdefault((unit != "m", not touches_underscore), []).append(
             value * _PARAM_MULTIPLIERS[unit]
