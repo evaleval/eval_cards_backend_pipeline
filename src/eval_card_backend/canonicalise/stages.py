@@ -1566,7 +1566,10 @@ def stage_b_explode_evaluation_results(con) -> int:
 
     materialise_in_batches(
         con, "results_exploded",
-        lambda pred: explode_select_sql(f"(SELECT * FROM eee_raw WHERE {pred})"),
+        lambda pred: explode_select_sql(
+            f"(SELECT * FROM eee_raw WHERE {pred})",
+            source_index_col="_result_source_index",
+        ),
         source_table="eee_raw", key_col="_record_path",
     )
 
@@ -1594,14 +1597,23 @@ def stage_b_explode_evaluation_results(con) -> int:
     return con.execute("SELECT count(*) FROM results_exploded").fetchone()[0]
 
 
-def explode_select_sql(src: str) -> str:
+def explode_select_sql(src: str, source_index_col: str | None = None) -> str:
     """The Stage B explode SELECT, parameterised on the source table.
+
+    `result_idx` is the result's index in the source record. When the
+    datafix overlay removed results, `source_index_col` lists the source
+    index of each kept one, so `fact_id` and `evaluation_result_id` still
+    name the same result they name without the overlay.
 
     Shared with the collection extractors
     (`scripts/collections/*.py`), which run the same explode over their
     synthetic EEE-shaped records so the vendored `results.parquet` matches
     `results_exploded` column-for-column (collections spec).
     """
+    result_idx_sql = (
+        f"COALESCE(e.{source_index_col}[idx_1based], idx_1based - 1)"
+        if source_index_col else "(idx_1based - 1)"
+    )
     return f"""
         SELECT
             e.evaluation_id,
@@ -1624,7 +1636,7 @@ def explode_select_sql(src: str) -> str:
             -- can build a deep-link back to the upstream record
             -- (eval_results_view.eee_record_url).
             e._record_path AS source_record_path,
-            (idx_1based - 1) AS result_idx,
+            {result_idx_sql} AS result_idx,
             e.evaluation_results[idx_1based].evaluation_result_id AS evaluation_result_id_raw,
             e.evaluation_results[idx_1based].evaluation_name      AS evaluation_name,
             e.evaluation_results[idx_1based].source_data          AS source_data,

@@ -185,7 +185,8 @@ def pointer_value(record: dict[str, Any], pointer: str) -> tuple[str, Any]:
 
 def set_pointer(record: dict[str, Any], pointer: str, value: Any) -> None:
     """Set an already checked leaf. None clears a dictionary key, or removes
-    a list element, which shifts the elements after it."""
+    a list element, which shifts the elements after it; Stage A keeps each
+    kept result's source index (`surviving_result_indices`)."""
     parts = pointer.strip("/").split("/")
     node: Any = record
     for part in parts[:-1]:
@@ -208,6 +209,27 @@ def set_pointer(record: dict[str, Any], pointer: str, value: Any) -> None:
 
 def _removes_list_element(event: "PatchEvent") -> bool:
     return event.new is None and event.pointer.rsplit("/", 1)[-1].isdigit()
+
+
+def surviving_result_indices(
+    record: dict[str, Any], events: Iterable["PatchEvent"]
+) -> list[int] | None:
+    """The source index of each result left after the events' removals, in
+    order, or None when nothing was removed. `record` is the record as it
+    arrived. A fact is named by its result's source index, so removing one
+    result renames no other."""
+    removed = {
+        int(event.pointer.rsplit("/", 1)[-1])
+        for event in events
+        if _removes_list_element(event)
+        and event.pointer.startswith("/evaluation_results/")
+    }
+    if not removed:
+        return None
+    return [
+        idx for idx in range(len(record.get("evaluation_results") or []))
+        if idx not in removed
+    ]
 
 
 def _application_order(event: "PatchEvent") -> tuple[int, int]:

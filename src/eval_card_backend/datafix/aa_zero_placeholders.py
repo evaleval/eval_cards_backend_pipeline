@@ -25,9 +25,8 @@ The key is `model_info.id`, the id the records publish: a model the source
 re-slugged under a new creator id gets a new id, and the record under the
 new id states its own price.
 
-A removed result leaves the list, so the results after it move up one
-index. The adapter writes performance and prices last, so in practice no
-kept result moves.
+A removed result leaves the list. Stage A records the source index of each
+kept result, so its `fact_id` is the one it has without the overlay.
 """
 from __future__ import annotations
 

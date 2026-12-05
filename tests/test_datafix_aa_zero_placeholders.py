@@ -251,3 +251,55 @@ def test_stage_a_applies_the_rule_only_with_the_overlay_on(tmp_path):
         ("aa/a/1", GPQA),
         ("aa/b/1", INPUT), ("aa/b/1", SPEED), ("aa/b/1", TTFT), ("aa/b/1", TTFA),
     ])
+
+
+def _fact_ids(tmp_path, records, *, enabled: bool) -> dict[str, tuple[str, str]]:
+    import duckdb
+
+    from eval_card_backend.canonicalise import stages, udfs
+
+    root = tmp_path / ("ids_on" if enabled else "ids_off")
+    write_eee_datastore(root, [
+        (CONFIG, f"{i}.json", json.dumps(r)) for i, r in enumerate(records)
+    ])
+    table = eee_src.load_arrow_table(
+        root, [CONFIG], hf_token=None, datafix_enabled=enabled,
+        datafix_summary=datafix.DatafixSummary(),
+    )
+    con = duckdb.connect()
+    con.create_function(
+        "fact_id_udf", udfs.fact_id_py, ["VARCHAR", "INTEGER"], "VARCHAR",
+        null_handling="special",
+    )
+    con.register("eee_raw_arrow", table)
+    con.execute("CREATE TABLE eee_raw AS SELECT * FROM eee_raw_arrow")
+    stages.stage_b_explode_evaluation_results(con)
+    return {
+        fact_id: (evaluation_id, metric_id)
+        for fact_id, evaluation_id, metric_id in con.execute(
+            "SELECT fact_id, evaluation_id, metric_config.metric_id FROM results_exploded"
+        ).fetchall()
+    }
+
+
+def test_removing_a_result_renames_no_other_fact(tmp_path):
+    # The kept benchmark score sits after the removed results, so without
+    # its source index it would move from index 4 to 0 and take the id of
+    # the removed price.
+    records = [
+        _record([(BLENDED, 0.0), (SPEED, 0.0), (TTFT, 0.0), (TTFA, 0.0), (GPQA, 0.41)], "aa/a/1"),
+        _record([(INPUT, 0.0), (SPEED, 120.0), (TTFT, 0.3), (TTFA, 0.3)], "aa/b/1"),
+    ]
+    for record in records:
+        for result in record["evaluation_results"]:
+            del result["evaluation_result_id"]
+
+    off = _fact_ids(tmp_path, records, enabled=False)
+    on = _fact_ids(tmp_path, records, enabled=True)
+
+    assert set(on) < set(off)
+    assert all(off[fact_id] == named for fact_id, named in on.items())
+    assert sorted(on.values()) == sorted([
+        ("aa/a/1", GPQA),
+        ("aa/b/1", INPUT), ("aa/b/1", SPEED), ("aa/b/1", TTFT), ("aa/b/1", TTFA),
+    ])
