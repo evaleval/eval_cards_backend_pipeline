@@ -203,8 +203,9 @@ a reproducibility gap. The opt-in overlay corrects those records at the Stage A 
 works from corrected data and nothing downstream needs to know.
 
 These are temporary data hotfixes. Their source rules and appliers live in
-`canonicalise/resolution_hotfixes.py`, or for `invented_max_attempts` and
-`aa_zero_placeholders` in their own modules under `datafix/`, with an upstream pointer
+`canonicalise/resolution_hotfixes.py`, or for `invented_max_attempts`,
+`aa_zero_placeholders` and `paperswithcode_name_cut_developer` in their own modules
+under `datafix/`, with an upstream pointer
 and a removal condition on each builder. Generic accounting, evidence files,
 and table-building tools remain in `datafix/`. Remove the fills once the
 pinned datastore has been re-ingested with the upstream fixes and no covered
@@ -235,6 +236,7 @@ config, so a config no fix reaches still opens nothing.
 | `arc_agi_logged_request_args` | The output-token cap, and a temperature where one was sent, on ARC-AGI public-set scores. | ARC Prize's published run outputs, where every attempt records the arguments the request carried. A run is used only when its logs reconstruct the published score and cost, state one cap throughout, name the pair index of every attempt, finished before the record was read, and no path its directory ever held was touched by a second commit. |
 | `invented_max_attempts` | Nothing. It clears `max_attempts: 1` from results in any config, so a record matches its later re-emission in the Stage E observation key and no signal reads a single-attempt protocol no source stated. | Until every_eval_ever commit `09496fc02` the shared schema defaulted the field to 1. A 1 is cleared only on a record written before 2026-09-10 (its `cron_run_date`, else its `retrieved_timestamp`) whose `eval_library.name` is not `inspect_ai`, the one converter that set the field itself. A record with no readable write date keeps its value and is counted. |
 | `aa_zero_placeholders` | Nothing. It removes from `artificial-analysis-llms` records the 0.0 values the old endpoint wrote for missing ones: every median output speed, time to first token and time to first answer token of exactly 0.0, and a 0.0 price when the record measured nothing or the same `model_info.id` states a positive price for that component in another record. | The records: a 0.0 performance field is never a measurement; a record with all three at 0.0 was not measured that day; a positive price elsewhere contradicts the 0.0. The cross-record half is the vendored table `aa_zero_placeholders.json.gz`, keyed by `evaluation_id`. A price of 0 in every record of a model, in a record that measured it or came from the current endpoint, is the source's own statement and is kept. |
+| `paperswithcode_name_cut_developer` | Nothing. It clears `model_info.developer` from `paperswithcode` records whose developer the adapter cut from the model's own name, so the model is published with no developer. | The record: its name holds a `/`, its id is the slug of the text before the `/` followed by the slug of the whole name ("I-JEPA ViT-H/14" gives `i-jepa-vit-h/i-jepa-vit-h-14`), and its developer is that first part. |
 
 Doctrine, the same for every fix: fill a value that is missing, change one
 that is present only when a source rule identifies it as an obsolete adapter

@@ -1,5 +1,5 @@
 {
-  "cache_schema_version": 31,
+  "cache_schema_version": 32,
   "tables": {
     "aliases": [
       ["raw_value", "VARCHAR"],
@@ -496,7 +496,7 @@
       ["generation_additional_details", "VARCHAR"],
       ["metric_additional_details", "VARCHAR"],
       ["agent_scaffold_raw", "VARCHAR"],
-      ["model_hf_url", "VARCHAR"],
+      ["model_developer_raw", "VARCHAR"],
       ["source_record_path", "VARCHAR"],
       ["instance_file_path", "VARCHAR"],
       ["instance_file_format", "VARCHAR"],
@@ -637,7 +637,7 @@
       ["generation_additional_details", "VARCHAR"],
       ["metric_additional_details", "VARCHAR"],
       ["agent_scaffold_raw", "VARCHAR"],
-      ["model_hf_url", "VARCHAR"],
+      ["model_developer_raw", "VARCHAR"],
       ["source_record_path", "VARCHAR"],
       ["instance_file_path", "VARCHAR"],
       ["instance_file_format", "VARCHAR"],
@@ -765,7 +765,7 @@
       ["generation_additional_details", "VARCHAR"],
       ["metric_additional_details", "VARCHAR"],
       ["agent_scaffold_raw", "VARCHAR"],
-      ["model_hf_url", "VARCHAR"],
+      ["model_developer_raw", "VARCHAR"],
       ["source_record_path", "VARCHAR"],
       ["instance_file_path", "VARCHAR"],
       ["instance_file_format", "VARCHAR"],

@@ -51,6 +51,7 @@ HOTFIX_MODULES = {
     "eval_card_backend.metric_meta_hotfix": PACKAGE / "metric_meta_hotfix.py",
     "eval_card_backend.datafix.invented_max_attempts": PACKAGE / "datafix" / "invented_max_attempts.py",
     "eval_card_backend.datafix.aa_zero_placeholders": PACKAGE / "datafix" / "aa_zero_placeholders.py",
+    "eval_card_backend.datafix.paperswithcode_name_cut_developer": PACKAGE / "datafix" / "paperswithcode_name_cut_developer.py",
 }
 
 UPSTREAM_MARK = "TODO(upstream):"
@@ -66,6 +67,7 @@ NOT_HOTFIXES = frozenset({
     # The checksum of the rule's constants that the datafix registry reports.
     "eval_card_backend.datafix.invented_max_attempts:evidence_sha256",
     "eval_card_backend.datafix.aa_zero_placeholders:evidence_sha256",
+    "eval_card_backend.datafix.paperswithcode_name_cut_developer:evidence_sha256",
     # Record readers the table builder shares with the applier.
     "eval_card_backend.datafix.aa_zero_placeholders:metric_scores",
     "eval_card_backend.datafix.aa_zero_placeholders:is_placeholder",

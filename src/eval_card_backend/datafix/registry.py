@@ -30,6 +30,7 @@ from eval_card_backend.datafix import (
     hfopenllm_v2,
     inspect_plan_config,
     invented_max_attempts,
+    paperswithcode_name_cut_developer,
     vals_ai,
 )
 from eval_card_backend.datafix.core import Fix
@@ -89,6 +90,13 @@ _REGISTRY: tuple[Entry, ...] = (
         aa_zero_placeholders.FIX_ID, aa_zero_placeholders.SOURCE_CONFIG,
         aa_zero_placeholders.build, aa_zero_placeholders.evidence_sha256,
         aa_zero_placeholders.SOURCE_REVISION,
+    ),
+    Entry(
+        paperswithcode_name_cut_developer.FIX_ID,
+        paperswithcode_name_cut_developer.SOURCE_CONFIG,
+        paperswithcode_name_cut_developer.build,
+        paperswithcode_name_cut_developer.evidence_sha256,
+        paperswithcode_name_cut_developer.SOURCE_REVISION,
     ),
 )
 

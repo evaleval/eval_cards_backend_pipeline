@@ -25,7 +25,7 @@ automated contract tests in `tests/test_frontend_contract.py`.
 
 | Column | Type | Contract Invariant |
 | --- | --- | --- |
-| `developer` | `VARCHAR` | Registry org display name, then the registry developer, then the raw slash prefix of an unresolved model id. A prefix cut from inside the model name (`<prefix>/<prefix>-<tail>` with at least two hyphens in the prefix, as Papers with Code ids for names like `DINOv2 (ViT-g/14)` are built) is not used unless one of the model's records links its Hugging Face page under that prefix; the name after the slash can still match a known org (`nvidia-nemotron-…` gives NVIDIA). `NULL` when none of these exists, never the string `unknown`. |
+| `developer` | `VARCHAR` | Registry org display name, then the registry developer, then the org the registry's aliases give the model id's namespace (`meta-llama/...` gives Meta), then the raw namespace of an unresolved model id when a record states a developer for the model. With `EEE_DATAFIX=1` the `paperswithcode_name_cut_developer` datafix withdraws a developer cut from the model's own name (`DINOv2 (ViT-g/14)`), so that namespace is not used. `NULL` when none of these exists, never the string `unknown`. |
 | `model_url` | `VARCHAR` | `https://huggingface.co/<hf_repo_id>` when `hf_repo_id` is set; `NULL` otherwise. |
 | `hf_repo_id` | `VARCHAR` | `model_id` when the registry attests it as a Hugging Face repo (`resolution_source = 'hf'`, or `registry_metadata.hf_id` equals `model_id`), the resolver's `_hf_repo_id_of` rule; `NULL` means not attested. |
 
@@ -43,7 +43,7 @@ automated contract tests in `tests/test_frontend_contract.py`.
 
 | Field | Contract Invariant |
 | --- | --- |
-| `model_info.developer` | Same sources as `models_view.developer`; `NULL` when none exists. |
+| `model_info.developer` | `models_view.developer`; for a model whose id has no namespace, the namespace of its raw id. `NULL` when none exists. |
 | `model_info.model_url` | Same rule as `models_view.model_url`. |
 | Artificial Analysis 0.0 placeholders | With `EEE_DATAFIX=1` (the sync workflow sets it), the `aa_zero_placeholders` datafix removes from Artificial Analysis records every median output speed, time to first token and time to first answer token of exactly `0.0`, and a `0.0` price when the record's three performance fields are all `0.0` or the same `model_info.id` states a positive price for that component in another record. A price of `0.0` in every record of a model, in a record that measured it or came from the current endpoint, is the source's own value and is kept. With the overlay off every value is kept. |
 | Throughput orientation & kind | Throughput metrics (`median-output-tokens-per-second`, `tokens-per-second`, `tok/s`, `rtfx`) resolve to `metric_kind = "throughput"` and `lower_is_better = FALSE` (higher is better). |

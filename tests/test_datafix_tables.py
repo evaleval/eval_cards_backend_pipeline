@@ -17,6 +17,7 @@ from eval_card_backend.datafix import (
     hfopenllm_v2,
     inspect_plan_config,
     invented_max_attempts,
+    paperswithcode_name_cut_developer,
     registry,
     vals_ai,
 )
@@ -212,7 +213,7 @@ def test_the_in_record_rule_is_the_reviewed_one():
 
 def test_the_overlay_fingerprint_follows_the_tables():
     assert fingerprint() == (
-        "bbf9768bd3207abd4c62992291b23ec4dba65cb92e62a7e7ad21f10dbd1f7047"
+        "ee3d679d92f32849ae850b31353297e5905f9955519099581ec8e32952acf53c"
     )
 
 
@@ -253,4 +254,7 @@ def test_the_registry_states_each_evidence_revision_the_tables_record():
         "published_source_metadata": "source-record-rules-v1",
         invented_max_attempts.FIX_ID: invented_max_attempts.SOURCE_REVISION,
         aa_zero_placeholders.FIX_ID: aa_zero_placeholders.SOURCE_REVISION,
+        paperswithcode_name_cut_developer.FIX_ID: (
+            paperswithcode_name_cut_developer.SOURCE_REVISION
+        ),
     }

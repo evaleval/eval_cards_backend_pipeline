@@ -99,7 +99,7 @@ def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# 1. Developer hygiene & bogus hyphen-split guard + model_url / hf_repo_id
+# 1. Developer hygiene + model_url / hf_repo_id
 # ---------------------------------------------------------------------------
 
 
@@ -138,50 +138,31 @@ def _stage_g_and_models_view_over_cache(
     return con
 
 
-def test_bogus_hyphen_split_org_guard():
-    con = duckdb.connect()
-    sql = stages._is_bogus_hyphen_split_org_sql("slug")
-    result = dict(con.execute(
-        f"""
-        SELECT slug, {sql} AS is_bogus
-        FROM (VALUES
-            ('nvidia-nemotron-3-nano-30b-a3b-bf16-w/nvidia-nemotron-3-nano-30b-a3b-bf16-w-tools'),
-            ('dinov2-vit-g/dinov2-vit-g-14'),
-            ('meta-llama/meta-llama-3-8b'),
-            ('openai/gpt-4o'),
-            ('orgless-model')
-        ) t(slug)
-        """
-    ).fetchall())
-    assert result == {
-        "nvidia-nemotron-3-nano-30b-a3b-bf16-w/nvidia-nemotron-3-nano-30b-a3b-bf16-w-tools": True,
-        "dinov2-vit-g/dinov2-vit-g-14": True,
-        "meta-llama/meta-llama-3-8b": False,
-        "openai/gpt-4o": False,
-        "orgless-model": False,
-    }
-
-
-def test_developer_rejects_name_fragments_and_keeps_attested_prefixes(fixture_corpus_build):
-    """A prefix cut from inside the model name (Papers with Code `DINOv2
-    (ViT-g/14)`) is not a developer; the same shape under a namespace the
-    record's own Hugging Face link names is. A model with no developer
+def test_developer_needs_a_record_that_states_one(fixture_corpus_build):
+    """A namespace no record stands behind is not a developer: the datafix
+    overlay withdraws a developer cut from the model's own name (Papers
+    with Code `DINOv2 (ViT-g/14)`), and that model stays NULL. A namespace
+    a record states keeps, whatever its shape. A model with no developer
     stays NULL, never the string 'unknown'."""
-    fabricated = "dinov2-vit-g/dinov2-vit-g-14"
-    attested = "ICT-TIME-and-Querit/ICT-TIME-and-Querit-embedding-v1"
+    withdrawn = "dinov2-vit-g/dinov2-vit-g-14"
+    stated = "ICT-TIME-and-Querit/ICT-TIME-and-Querit-embedding-v1"
     nvidia = "nvidia-nemotron-3-nano-30b-a3b-bf16-w/nvidia-nemotron-3-nano-30b-a3b-bf16-w-tools"
     plain = "jaspionjader/llama-merged"
     con0 = duckdb.connect()
     keys = [r[0] for r in con0.execute(
         f"SELECT DISTINCT model_aggregation_key FROM read_parquet('{fixture_corpus_build.cache_dir}/fact_results.parquet') ORDER BY 1 LIMIT 5"
     ).fetchall()]
-    new_keys = [fabricated, attested, nvidia, plain, "orgless-model"]
+    new_keys = [withdrawn, stated, nvidia, plain, "orgless-model"]
 
-    def link_and_add_nvidia(con):
+    def state_developers(con):
         con.execute(
-            "UPDATE fact_results SET model_hf_url = "
-            "'https://huggingface.co/ICT-TIME-and-Querit/ICT-TIME-and-Querit-embedding-v1' "
-            "WHERE model_aggregation_key = ?", [attested],
+            "UPDATE fact_results SET model_developer_raw = "
+            "split_part(model_aggregation_key, '/', 1) WHERE model_aggregation_key IN (?, ?, ?)",
+            [stated, plain, nvidia],
+        )
+        con.execute(
+            "UPDATE fact_results SET model_developer_raw = NULL WHERE model_aggregation_key = ?",
+            [withdrawn],
         )
         con.execute(
             "INSERT INTO canonical_orgs BY NAME "
@@ -190,15 +171,15 @@ def test_developer_rejects_name_fragments_and_keeps_attested_prefixes(fixture_co
 
     con = _stage_g_and_models_view_over_cache(
         fixture_corpus_build.cache_dir, dict(zip(keys, new_keys)),
-        before_stage_g=link_and_add_nvidia,
+        before_stage_g=state_developers,
     )
     dev = dict(con.execute(
         "SELECT model_key, developer FROM models_view WHERE model_key IN (?, ?, ?, ?, ?)",
         new_keys,
     ).fetchall())
     assert dev == {
-        fabricated: None,
-        attested: "ICT-TIME-and-Querit",
+        withdrawn: None,
+        stated: "ICT-TIME-and-Querit",
         nvidia: "NVIDIA",
         plain: "jaspionjader",
         "orgless-model": None,
