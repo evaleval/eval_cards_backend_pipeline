@@ -6,7 +6,6 @@ Validates every invariant documented in `docs/FRONTEND_CONTRACT.md`, including:
 - Artificial Analysis 0.000 zero-sentinel nulling and `median-output-tokens-per-second`
   classification under `speed` (`metric_kind = "throughput"`, `lower_is_better = False`);
 - pre-computed `metrics_count`, `has_cost_metric`, `has_latency_metric`, `top_score`;
-- `parent_benchmark_id` / `is_slice` multi-subtask suite grouping;
 - negative refusal tests verifying the contract gate rejects broken snapshots.
 """
 from __future__ import annotations
@@ -18,7 +17,7 @@ import duckdb
 import pytest
 
 from eval_card_backend import metric_meta_hotfix
-from eval_card_backend.canonicalise import sidecars, slice_grouping, stages
+from eval_card_backend.canonicalise import sidecars, stages
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -284,51 +283,6 @@ def test_evals_view_metric_flags_follow_the_comparison_classifier(fixture_corpus
     assert sidecars._classify_metric_group("profit", "Score") != "cost"
     assert flags[a] == (False, True)
     assert flags[b] == (False, False)
-
-
-# ---------------------------------------------------------------------------
-# 4. Multi-subtask suite grouping
-# ---------------------------------------------------------------------------
-
-
-def test_slice_grouping_covers_vals_and_aixamine_suites():
-    con = duckdb.connect()
-    con.execute(
-        """
-        CREATE TABLE canonical_benchmarks (id VARCHAR, parent_benchmark_id VARCHAR);
-        INSERT INTO canonical_benchmarks VALUES
-            ('fabv2-1-dcf', NULL),
-            ('fabv2-1-lbo', NULL),
-            ('hlab-v1-contracts', NULL),
-            ('hlab-v1-litigation', NULL),
-            ('emb-v1-1-tax', NULL),
-            ('emb-v1-1-audit', NULL),
-            ('robo-bench-nav', NULL),
-            ('robo-bench-grasp', NULL),
-            ('aixamine-jailbreak', NULL),
-            ('aixamine-hallucination', NULL),
-            ('gpqa-diamond', 'custom-registry-parent'),
-            ('singleton-bench', NULL);
-        """
-    )
-    changed = slice_grouping.apply_slice_grouping(con)
-    assert changed == 10
-    parents = dict(
-        con.execute("SELECT id, parent_benchmark_id FROM canonical_benchmarks").fetchall()
-    )
-    assert parents["fabv2-1-dcf"] == "finance-agent-v2"
-    assert parents["fabv2-1-lbo"] == "finance-agent-v2"
-    assert parents["hlab-v1-contracts"] == "hlab"
-    assert parents["hlab-v1-litigation"] == "hlab"
-    assert parents["emb-v1-1-tax"] == "emb-vals"
-    assert parents["emb-v1-1-audit"] == "emb-vals"
-    assert parents["robo-bench-nav"] == "robo-bench"
-    assert parents["robo-bench-grasp"] == "robo-bench"
-    assert parents["aixamine-jailbreak"] == "aixamine"
-    assert parents["aixamine-hallucination"] == "aixamine"
-    # Registry-authored parents and singletons must never be overridden.
-    assert parents["gpqa-diamond"] == "custom-registry-parent"
-    assert parents["singleton-bench"] is None
 
 
 # ---------------------------------------------------------------------------

@@ -37,7 +37,7 @@ automated contract tests in `tests/test_frontend_contract.py`.
 | `has_cost_metric` | `BOOLEAN` | Non-null. `TRUE` when any headline metric on the page is in the `cost` comparison group (`metric_meta_hotfix.classify_metric_group`, the classifier `comparison_metrics` uses). |
 | `has_latency_metric` | `BOOLEAN` | Non-null. `TRUE` when any headline metric on the page is in the `latency` or `speed` comparison group (same classifier). |
 | `top_score` | `DOUBLE` | Direction-aware best `score_canonical` on the page's primary metric (excluding answer-feedback protocol arms). |
-| `is_slice` / `parent_benchmark_id` | `BOOLEAN` / `VARCHAR` | `parent_benchmark_id` is `NULL` for root benchmarks (`is_slice = FALSE`) and non-null for slice children (`is_slice = TRUE`). Multi-subtask suites (`fabv2-1`, `hlab-v1`, `emb-v1-1`, `robo-bench`, `aixamine-*`) group under their suite parent when `>= 2` siblings exist without overriding registry-authored edges. |
+| `is_slice` / `parent_benchmark_id` | `BOOLEAN` / `VARCHAR` | `parent_benchmark_id` is `NULL` for root benchmarks (`is_slice = FALSE`) and non-null for slice children (`is_slice = TRUE`). |
 
 ### `eval_results_view.parquet`
 
