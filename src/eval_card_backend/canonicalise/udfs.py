@@ -782,6 +782,10 @@ _PARAM_MULTIPLIERS = {"t": 1000, "b": 1, "m": 0.001}
 # A count followed by what it counts is a data size (`50b-tokens`,
 # `2.5b-data`), never the model's size.
 _DATA_COUNT_RE = re.compile(r"[\s_-]*(?:tokens?|toks|data|pairs|samples|images|words)\b", re.IGNORECASE)
+# A number glued to a word other than a `v` version, just before the `_`
+# that precedes a size token: `lareneg1_78B` is 1.78B and `llama31_8B` is 8B,
+# so the name does not say which.
+_GLUED_NUMBER_BEFORE_RE = re.compile(r"(?<![vV\d.])(?<=[A-Za-z])[\d.]+_$")
 
 
 def extract_params_billions_py(model_name: str | None) -> float | None:
@@ -794,6 +798,8 @@ def extract_params_billions_py(model_name: str | None) -> float | None:
     8B). An `M` token is a size only as a whole number other than 1: `1M`
     is the context tag and `1.3130m` is not a count of parameters. A
     count followed by `tokens`, `data`, `pairs` and the like is a data size.
+    A token after `<word><number>_` is not read: the number may be its
+    integer part (`lareneg1_78B`) or a version (`llama31_8B`).
     """
     if not model_name:
         return None
@@ -812,6 +818,8 @@ def extract_params_billions_py(model_name: str | None) -> float | None:
         if value == 0 or (unit == "m" and (value == 1 or value != int(value))):
             continue
         if _DATA_COUNT_RE.match(name, match.end()):
+            continue
+        if follows_underscore and _GLUED_NUMBER_BEFORE_RE.search(name, 0, match.start()):
             continue
         ranked.setdefault((unit != "m", not touches_underscore), []).append(
             value * _PARAM_MULTIPLIERS[unit]
