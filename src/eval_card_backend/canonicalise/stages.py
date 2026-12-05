@@ -705,24 +705,17 @@ def _model_url_sql(meta_expr: str, res_src_expr: str, model_id_expr: str) -> str
 
 
 _AA_ZERO_SENTINEL_METRICS = (
-    "blended-price-per-1m-tokens",
-    "price-per-1m-input-tokens",
-    "price-per-1m-output-tokens",
-    "price_1m_blended_3_to_1",
-    "price_1m_input_tokens",
-    "price_1m_output_tokens",
     "median-output-tokens-per-second",
     "median-time-to-first-token",
     "median-time-to-first-answer-token",
-    "median_time_to_first_token_seconds",
-    "ttft",
-    "ttfa",
 )
 
 
 def _aa_zero_sentinel_score_sql() -> str:
-    """Emit NULL instead of exact 0.0 for Artificial Analysis operational
-    price/speed/TTFT metrics where 0.000 encodes an unreported/missing value."""
+    """Emit NULL instead of exact 0.0 for Artificial Analysis speed / TTFT /
+    TTFA, where 0.0 encodes an unmeasured endpoint (a measured endpoint cannot
+    have 0 tokens/s or a 0 s first token). Prices are left as reported: a
+    0.0 price can be a real free tier."""
     metric_list = ", ".join(f"'{m}'" for m in _AA_ZERO_SENTINEL_METRICS)
     return (
         f"CASE WHEN (j.source_config LIKE 'artificial-analysis%' "
@@ -2709,7 +2702,7 @@ def stage_d_join_dims_and_flatten(
 
             -- score (typed STRUCT access; uncertainty paths are NULL-safe in
             -- DuckDB when the parent struct is NULL). Artificial Analysis
-            -- encodes missing price/speed/TTFT values as exact 0.0; emit NULL
+            -- encodes an unmeasured speed/TTFT/TTFA as exact 0.0; emit NULL
             -- so Stage E drops them as unscored rather than poisoning axes.
             {_aa_zero_sentinel_score_sql()}                                             AS score,
             j.score_details.uncertainty.standard_error.value                            AS score_se,

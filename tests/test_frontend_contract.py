@@ -192,29 +192,35 @@ def test_model_url_and_hf_repo_id_sql_helpers():
 # ---------------------------------------------------------------------------
 
 
-def test_aa_zero_sentinel_score_sql_nulls_only_aa_operational_zeros():
+def test_aa_zero_sentinel_score_sql_nulls_only_aa_speed_and_first_token_zeros():
     con = duckdb.connect()
     expr = stages._aa_zero_sentinel_score_sql()
     rows = con.execute(
         f"""
         SELECT label, {expr} AS cleaned
         FROM (VALUES
-            ('aa_zero_price', 'artificial-analysis', 'artificial-analysis', 'blended-price-per-1m-tokens', 'blended-price-per-1m-tokens', {{'score': 0.0}}),
-            ('aa_zero_tps', 'artificial-analysis', 'artificial-analysis', 'median-output-tokens-per-second', 'median-output-tokens-per-second', {{'score': 0.0}}),
-            ('aa_zero_ttft', 'artificial-analysis-llms', 'artificial-analysis-llms', 'ttft', 'ttft', {{'score': 0.0}}),
-            ('aa_positive_price', 'artificial-analysis', 'artificial-analysis', 'blended-price-per-1m-tokens', 'blended-price-per-1m-tokens', {{'score': 1.25}}),
-            ('aa_zero_accuracy', 'artificial-analysis', 'artificial-analysis', 'accuracy', 'accuracy', {{'score': 0.0}}),
-            ('other_source_zero_price', 'vals-ai', 'vals-ai', 'blended-price-per-1m-tokens', 'blended-price-per-1m-tokens', {{'score': 0.0}})
+            ('aa_zero_tps', 'artificial-analysis-llms', 'artificial-analysis-llms', 'median-output-tokens-per-second', 'artificial_analysis.median_output_tokens_per_second', {{'score': 0.0}}),
+            ('aa_zero_ttft', 'artificial-analysis-llms', 'artificial-analysis-llms', 'median-time-to-first-token', 'artificial_analysis.median_time_to_first_token_seconds', {{'score': 0.0}}),
+            ('aa_zero_ttfa', 'artificial-analysis-llms', 'artificial-analysis-llms', 'median-time-to-first-answer-token', 'artificial_analysis.median_time_to_first_answer_token', {{'score': 0.0}}),
+            ('aa_positive_tps', 'artificial-analysis-llms', 'artificial-analysis-llms', 'median-output-tokens-per-second', 'artificial_analysis.median_output_tokens_per_second', {{'score': 268.5}}),
+            ('aa_zero_input_price', 'artificial-analysis-llms', 'artificial-analysis-llms', 'price-per-1m-input-tokens', 'artificial_analysis.price_1m_input_tokens', {{'score': 0.0}}),
+            ('aa_zero_blended_price', 'artificial-analysis-llms', 'artificial-analysis-llms', 'blended-price-per-1m-tokens', 'artificial_analysis.price_1m_blended_3_to_1', {{'score': 0.0}}),
+            ('aa_zero_accuracy', 'artificial-analysis-llms', 'artificial-analysis-llms', 'accuracy', 'accuracy', {{'score': 0.0}}),
+            ('other_source_zero_tps', 'vals-ai', 'vals-ai', 'median-output-tokens-per-second', 'median-output-tokens-per-second', {{'score': 0.0}})
         ) j(label, source_config, _composite_slug, metric_id_effective, metric_raw, score_details)
         """
     ).fetchall()
     cleaned = dict(rows)
-    assert cleaned["aa_zero_price"] is None
     assert cleaned["aa_zero_tps"] is None
     assert cleaned["aa_zero_ttft"] is None
-    assert cleaned["aa_positive_price"] == pytest.approx(1.25)
+    assert cleaned["aa_zero_ttfa"] is None
+    assert cleaned["aa_positive_tps"] == pytest.approx(268.5)
+    # A 0.0 price can be a real free tier (e.g. cohere/command-a-plus is
+    # served at up to 268 tokens/s and priced 0 in every record); kept.
+    assert cleaned["aa_zero_input_price"] == pytest.approx(0.0)
+    assert cleaned["aa_zero_blended_price"] == pytest.approx(0.0)
     assert cleaned["aa_zero_accuracy"] == pytest.approx(0.0)
-    assert cleaned["other_source_zero_price"] == pytest.approx(0.0)
+    assert cleaned["other_source_zero_tps"] == pytest.approx(0.0)
 
 
 def test_median_output_tokens_per_second_is_speed_and_higher_is_better():
