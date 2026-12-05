@@ -667,25 +667,21 @@ MODEL_DEVELOPER_NAME_PATTERNS: list[tuple[str, str]] = [
 
 
 def _model_hf_repo_id_sql(meta_expr: str, res_src_expr: str, model_id_expr: str) -> str:
-    """Derive a model's Hugging Face repo id when recorded in registry metadata
-    or when the canonical model id itself resolved directly from Hugging Face."""
+    """The model's Hugging Face repo id when the registry attests it: the
+    resolver's rule (`canonical_store._hf_repo_id_of`), HF oracle provenance
+    or hub-stats `metadata.hf_id` naming this exact id. NULL is "not
+    attested", not "not on HF"."""
     return (
-        f"COALESCE("
-        f"NULLIF(TRIM(json_extract_string({meta_expr}, '$.hf_repo_id')), ''), "
-        f"CASE WHEN {res_src_expr} = 'hf' AND {model_id_expr} LIKE '%/%' "
-        f"THEN {model_id_expr} END)"
+        f"CASE WHEN {model_id_expr} LIKE '%/%' AND ({res_src_expr} = 'hf' "
+        f"OR json_extract_string({meta_expr}, '$.hf_id') = {model_id_expr}) "
+        f"THEN {model_id_expr} END"
     )
 
 
 def _model_url_sql(meta_expr: str, res_src_expr: str, model_id_expr: str) -> str:
-    """Derive a canonical model URL from registry metadata or Hugging Face repo id."""
+    """The model's Hugging Face page when its repo id is attested."""
     hf_repo = _model_hf_repo_id_sql(meta_expr, res_src_expr, model_id_expr)
-    return (
-        f"COALESCE("
-        f"NULLIF(TRIM(json_extract_string({meta_expr}, '$.model_url')), ''), "
-        f"NULLIF(TRIM(json_extract_string({meta_expr}, '$.url')), ''), "
-        f"CASE WHEN {hf_repo} IS NOT NULL THEN 'https://huggingface.co/' || {hf_repo} END)"
-    )
+    return f"'https://huggingface.co/' || ({hf_repo})"
 
 
 _AA_ZERO_SENTINEL_METRICS = (

@@ -26,8 +26,8 @@ automated contract tests in `tests/test_frontend_contract.py`.
 | Column | Type | Contract Invariant |
 | --- | --- | --- |
 | `developer` | `VARCHAR` | Registry org display name, then the registry developer, then the raw slash prefix of an unresolved model id. `NULL` when none of these exists; the frontend renders it as unknown. |
-| `model_url` | `VARCHAR` | Populated from `registry_metadata.model_url`, `registry_metadata.url`, or `https://huggingface.co/<hf_repo_id>` when available; `NULL` otherwise. |
-| `hf_repo_id` | `VARCHAR` | Preserved from `registry_metadata.hf_repo_id` or from `model_id` when `resolution_source = 'hf'` and `model_id` has `<org>/<repo>` form; `NULL` otherwise. |
+| `model_url` | `VARCHAR` | `https://huggingface.co/<hf_repo_id>` when `hf_repo_id` is set; `NULL` otherwise. |
+| `hf_repo_id` | `VARCHAR` | `model_id` when the registry attests it as a Hugging Face repo (`resolution_source = 'hf'`, or `registry_metadata.hf_id` equals `model_id`), the resolver's `_hf_repo_id_of` rule; `NULL` means not attested. |
 
 ### `evals_view.parquet`
 
@@ -44,7 +44,7 @@ automated contract tests in `tests/test_frontend_contract.py`.
 | Field | Contract Invariant |
 | --- | --- |
 | `model_info.developer` | Same sources as `models_view.developer`; `NULL` when none exists. |
-| `model_info.model_url` | Populated using the same registry metadata / Hugging Face repo fallback as `models_view.model_url`. |
+| `model_info.model_url` | Same rule as `models_view.model_url`. |
 | Artificial Analysis zero-sentinels | Exact `0.0` scores on Artificial Analysis operational metrics (`blended-price-per-1m-tokens`, `price-per-1m-input-tokens`, `price-per-1m-output-tokens`, `median-output-tokens-per-second`, `median-time-to-first-token`, `median-time-to-first-answer-token`, `ttft`, `ttfa`) are converted to `NULL` in Stage D and dropped as unscored in Stage E. Legitimate non-zero values and non-AA `0.0` accuracy scores are untouched. |
 | Throughput orientation & kind | Throughput metrics (`median-output-tokens-per-second`, `tokens-per-second`, `tok/s`, `rtfx`) resolve to `metric_kind = "throughput"` and `lower_is_better = FALSE` (higher is better). |
 

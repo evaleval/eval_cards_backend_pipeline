@@ -2,7 +2,7 @@
 
 Validates every invariant documented in `docs/FRONTEND_CONTRACT.md`, including:
 - `developer` left NULL when the registry names no developer;
-- `model_url` / `hf_repo_id` preservation on `models_view` and `eval_results_view`;
+- `model_url` / `hf_repo_id` from the registry's attested Hugging Face repo;
 - Artificial Analysis 0.000 zero-sentinel nulling and `median-output-tokens-per-second`
   classification under `speed` (`metric_kind = "throughput"`, `lower_is_better = False`);
 - distinct-model deduplication in saturation `S_index` and corpus `saturation` rollup;
@@ -186,23 +186,26 @@ def test_model_url_and_hf_repo_id_sql_helpers():
         f"""
         SELECT mid, {hf_sql} AS hf_repo_id, {url_sql} AS model_url
         FROM (VALUES
-            ('swiss-ai/Apertus-70B-2509', '{{"hf_repo_id": "swiss-ai/Apertus-70B-2509"}}'::JSON, 'na'),
+            ('Aleph-Alpha/Kolibri-1', '{{"hf_id": "Aleph-Alpha/Kolibri-1"}}'::JSON, 'models_dev'),
             ('Qwen/Qwen3-32B', '{{}}'::JSON, 'hf'),
-            ('openai/gpt-5', '{{"model_url": "https://openai.com/gpt-5"}}'::JSON, 'modelsdev'),
+            ('acme/shadow-slug', '{{"hf_id": "acme/real-repo"}}'::JSON, 'models_dev'),
             ('mystery-model', NULL::JSON, NULL::VARCHAR)
         ) t(mid, meta, res_src)
         """
     ).fetchall()
     by_id = {mid: (hf, url) for mid, hf, url in rows}
-    assert by_id["swiss-ai/Apertus-70B-2509"] == (
-        "swiss-ai/Apertus-70B-2509",
-        "https://huggingface.co/swiss-ai/Apertus-70B-2509",
+    # hub-stats attestation (`metadata.hf_id` equal to the id), as the resolver's
+    # `_hf_repo_id_of` reads it
+    assert by_id["Aleph-Alpha/Kolibri-1"] == (
+        "Aleph-Alpha/Kolibri-1",
+        "https://huggingface.co/Aleph-Alpha/Kolibri-1",
     )
     assert by_id["Qwen/Qwen3-32B"] == (
         "Qwen/Qwen3-32B",
         "https://huggingface.co/Qwen/Qwen3-32B",
     )
-    assert by_id["openai/gpt-5"] == (None, "https://openai.com/gpt-5")
+    # a shadow slug whose hf_id names a different repo is not attested
+    assert by_id["acme/shadow-slug"] == (None, None)
     assert by_id["mystery-model"] == (None, None)
 
 
