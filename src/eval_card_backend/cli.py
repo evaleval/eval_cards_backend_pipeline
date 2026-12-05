@@ -267,7 +267,8 @@ def _cmd_datafix_build_aa_zero_price(args: argparse.Namespace) -> int:
     from eval_card_backend.datafix.core import atomic_write_text, canonical_json
 
     table, diagnostics = builders.build_aa_zero_price_table(
-        Path(args.eee_root), args.eee_revision
+        Path(args.eee_root), args.eee_revision,
+        builders.read_aa_site_captures(Path(args.site_pages)),
     )
     diag_path = _datafix_diagnostics_path(args, aa_zero_placeholders.FIX_ID)
     atomic_write_text(diag_path, canonical_json(diagnostics))
@@ -281,8 +282,10 @@ def _cmd_datafix_build_aa_zero_price(args: argparse.Namespace) -> int:
 
     print(f"  records listed: {len(table['patches'])}, "
           f"price results listed: {sum(len(v) for v in table['patches'].values())}")
-    print(f"  models priced elsewhere: {len(table['priced'])}, "
-          f"models priced 0 in every record: {len(diagnostics['zero_everywhere'])}")
+    for label, count in diagnostics["listed"].items():
+        print(f"  listed, {label}: {count}")
+    for reason, count in diagnostics["kept_zero_prices"].items():
+        print(f"  0.0 prices kept, {reason}: {count}")
     print(f"diagnostics: {diag_path}")
     return 0
 
@@ -403,6 +406,11 @@ def _add_datafix_parser(subs) -> None:
     aa.add_argument(
         "--eee-revision", required=True,
         help="Dataset commit sha the snapshot was taken at; recorded in the table.",
+    )
+    aa.add_argument(
+        "--site-pages", required=True,
+        help="Directory of saved artificialanalysis.ai pages (gzip) with a "
+             "captures.json listing each as {file, captured_at, url}.",
     )
     aa.add_argument(
         "--diagnostics",

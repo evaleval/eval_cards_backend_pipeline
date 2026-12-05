@@ -1,4 +1,4 @@
-"""The 0.0 placeholders the Artificial Analysis adapter wrote for missing values.
+"""The 0.0 placeholders Artificial Analysis served for missing values.
 
 The fixtures follow the shape the `artificial_analysis` cron adapter
 writes: benchmark scores first, then prices, then the three median
@@ -7,6 +7,7 @@ performance fields.
 from __future__ import annotations
 
 import copy
+import gzip
 import json
 
 from eval_card_backend import datafix
@@ -40,8 +41,13 @@ def _result(metric_id: str, score: float) -> dict:
     }
 
 
+OLD = "https://artificialanalysis.ai/api/v2/data/llms/models"
+NEW = "https://artificialanalysis.ai/api/v2/language/models/free"
+
+
 def _record(
     scores: list[tuple[str, float]], evaluation_id: str = "aa/m/1", model_id: str = "acme/model",
+    *, day: str = "2026-09-19", endpoint: str = OLD, uuid: str = "00000000-0000-0000-0000-000000000001",
 ) -> dict:
     return {
         "schema_version": "0.2.2",
@@ -52,9 +58,14 @@ def _record(
             "source_type": "documentation",
             "source_organization_name": "Artificial Analysis",
             "evaluator_relationship": "third_party",
-            "additional_details": {"cron_adapter": "artificial_analysis"},
+            "additional_details": {
+                "cron_adapter": "artificial_analysis", "cron_run_date": day, "api_endpoint": endpoint,
+            },
         },
-        "model_info": {"name": "Model", "id": model_id},
+        "model_info": {
+            "name": "Model", "id": model_id,
+            "additional_details": {"raw_model_id": uuid, "raw_model_slug": model_id.split("/")[-1]},
+        },
         "eval_library": {"name": "Artificial Analysis", "version": "unknown"},
         "evaluation_results": [_result(m, s) for m, s in scores],
     }
@@ -71,73 +82,54 @@ def _own(counters) -> dict:
     return {k: v for k, v in counters.items() if k.startswith(FIX_ID) and v}
 
 
-def _fix(patches: dict[str, list[str]]) -> aa_zero_placeholders.AaZeroPlaceholders:
+def _fix(patches: dict[str, dict[str, str]]) -> aa_zero_placeholders.AaZeroPlaceholders:
     return aa_zero_placeholders.AaZeroPlaceholders({
         "source": {"revision": "deadbeef"}, "patches": patches, "_table_sha256": "x",
     })
 
 
-def test_an_unmeasured_record_loses_its_performance_and_zero_prices():
+def test_zero_performance_goes_and_an_unlisted_zero_price_stays():
+    """A record that measured nothing still states its prices: whether a 0.0
+    price was the source's own is for the table to say."""
     record = _record([
-        (GPQA, 0.41), (BLENDED, 0.0), (INPUT, 0.0), (OUTPUT, 0.0),
+        (GPQA, 0.41), (BLENDED, 0.0), (INPUT, 0.0), (OUTPUT, 0.3),
         (SPEED, 0.0), (TTFT, 0.0), (TTFA, 0.0),
     ])
     before = copy.deepcopy(record)
 
-    patched, events, counters = apply_fixes(record, CONFIG)
+    patched, events, counters = _fix({}).apply(record)
 
     assert record == before
-    assert _metrics(patched) == [(GPQA, 0.41)]
-    assert sorted((e.fix_id, e.pointer, e.old, e.new) for e in events) == [
-        (FIX_ID, f"/evaluation_results/{i}", 0.0, None) for i in range(1, 7)
+    assert _metrics(patched) == [(GPQA, 0.41), (BLENDED, 0.0), (INPUT, 0.0), (OUTPUT, 0.3)]
+    assert sorted((e.pointer, e.old, e.new, e.evidence) for e in events) == [
+        (f"/evaluation_results/{i}", 0.0, None, "performance_zero") for i in range(4, 7)
     ]
-    assert _own(counters) == {
-        f"{FIX_ID}:removed:performance_zero": 3,
-        f"{FIX_ID}:removed:price_zero_unmeasured_record": 3,
+    assert counters == {
+        f"{FIX_ID}:removed:performance_zero": 3, f"{FIX_ID}:kept_zero_price": 2,
     }
 
 
-def test_an_unmeasured_record_keeps_a_positive_price():
-    record = _record([
-        (BLENDED, 0.0), (INPUT, 0.0), (OUTPUT, 0.3),
-        (SPEED, 0.0), (TTFT, 0.0), (TTFA, 0.0),
-    ])
-
-    patched, _, _ = apply_fixes(record, CONFIG)
-
-    assert _metrics(patched) == [(OUTPUT, 0.3)]
-
-
-def test_a_zero_price_of_a_model_priced_elsewhere_goes_even_next_to_measured_speed():
+def test_a_listed_zero_price_goes_even_next_to_measured_speed():
     record = _record([
         (BLENDED, 0.0), (INPUT, 0.0), (OUTPUT, 0.0),
         (SPEED, 39.5), (TTFT, 0.4), (TTFA, 0.4),
     ])
-    fix = _fix({"aa/m/1": [BLENDED, INPUT, OUTPUT]})
+    fix = _fix({"aa/m/1": {BLENDED: "provider_charges", INPUT: "provider_charges",
+                           OUTPUT: "site_shows_no_zero"}})
 
     patched, events, counters = fix.apply(record)
 
     assert _metrics(patched) == [(SPEED, 39.5), (TTFT, 0.4), (TTFA, 0.4)]
-    assert {e.evidence for e in events} == {"price_zero_priced_elsewhere"}
-    assert counters == {f"{FIX_ID}:removed:price_zero_priced_elsewhere": 3}
-
-
-def test_a_zero_price_the_model_states_in_every_record_is_kept():
-    """Measured, or from the current endpoint with no performance fields."""
-    fix = _fix({})
-    measured = _record([(INPUT, 0.0), (OUTPUT, 0.0), (SPEED, 268.5), (TTFT, 0.2), (TTFA, 0.2)])
-    priced_only = _record([(INPUT, 0.0), (OUTPUT, 0.0)])
-
-    for record in (measured, priced_only):
-        patched, events, counters = fix.apply(record)
-        assert patched is None and events == []
-        assert counters == {f"{FIX_ID}:kept_zero_price": 2}
+    assert counters == {
+        f"{FIX_ID}:removed:price_zero_provider_charges": 2,
+        f"{FIX_ID}:removed:price_zero_site_shows_no_zero": 1,
+    }
 
 
 def test_a_listed_price_that_is_no_longer_zero_is_kept_and_counted_stale():
     record = _record([(INPUT, 0.15), (SPEED, 40.0), (TTFT, 0.3), (TTFA, 0.3)])
 
-    patched, events, counters = _fix({"aa/m/1": [INPUT]}).apply(record)
+    patched, events, counters = _fix({"aa/m/1": {INPUT: "site_shows_no_zero"}}).apply(record)
 
     assert patched is None and events == []
     assert counters == {f"{FIX_ID}:stale": 1}
@@ -154,32 +146,102 @@ def test_a_lone_zero_performance_field_is_removed_and_its_prices_are_not():
     }
 
 
-def test_the_table_lists_zero_prices_of_models_priced_in_another_record(tmp_path):
+def _site(tmp_path, captures: dict[str, dict[str, tuple[str, float | None]]]):
+    """Saved site pages, one per day: uuid -> (slug, input price)."""
+    pages = tmp_path / "site"
+    pages.mkdir()
+    manifest = []
+    for day, models in captures.items():
+        body = "".join(
+            json.dumps({"id": uuid, "slug": slug, "deprecated": False, "price1mInputTokens": price},
+                       separators=(",", ":"))
+            for uuid, (slug, price) in models.items()
+        )
+        name = f"{day}.html.gz"
+        (pages / name).write_bytes(gzip.compress(f"<html>{body}</html>".encode()))
+        manifest.append({"file": name, "captured_at": f"{day}T12:00:00Z", "url": f"https://example.org/{day}"})
+    (pages / "captures.json").write_text(json.dumps(manifest))
+    return builders.read_aa_site_captures(pages)
+
+
+def _uuid(n: int) -> str:
+    return f"00000000-0000-0000-0000-{n:012d}"
+
+
+def test_the_table_lists_the_zero_prices_the_site_shows_were_not_zero(tmp_path):
+    empty, priced, free, renamed, late = (_uuid(n) for n in range(1, 6))
+    captures = _site(tmp_path, {
+        "2026-06-30": {empty: ("e", 0)},  # before the site shows a missing price
+        "2026-08-01": {empty: ("e", None), priced: ("p", 0.3), free: ("f", 0), renamed: ("r", None)},
+        "2026-08-20": {empty: ("e", None), priced: ("p", None), free: ("f", 0),
+                       _uuid(9): ("r", None), late: ("l", None)},
+    })
+
+    def zero(eid, mid, uuid, day="2026-08-10", endpoint=OLD):
+        return _record([(INPUT, 0.0), (SPEED, 0.0), (TTFT, 0.0), (TTFA, 0.0)], eid, mid,
+                       day=day, endpoint=endpoint, uuid=uuid)
+
     records = [
-        # priced, then a measured record at 0.0: the 0.0 is listed
-        _record([(INPUT, 0.16), (SPEED, 40.0), (TTFT, 0.3), (TTFA, 0.3)], "aa/g/1", "ibm/g"),
-        _record([(INPUT, 0.0), (SPEED, 39.5), (TTFT, 0.3), (TTFA, 0.3)], "aa/g/2", "ibm/g"),
-        # 0.0 in every record: nothing listed, reported as stated
-        _record([(INPUT, 0.0), (SPEED, 268.5), (TTFT, 0.2), (TTFA, 0.2)], "aa/c/1", "cohere/c"),
-        _record([(INPUT, 0.0)], "aa/c/2", "cohere/c"),
-        # another model id with the same price component is not evidence
-        _record([(INPUT, 0.0)], "aa/x/1", "spacexai/x"),
-        _record([(INPUT, 0.3)], "aa/x/0", "xai/x"),
+        zero("aa/e/1", "acme/e", empty),          # empty on both sides: listed
+        zero("aa/p/1", "acme/p", priced),         # priced, then empty: listed
+        zero("aa/f/1", "acme/f", free),           # the site states 0: kept
+        zero("aa/r/1", "acme/r", renamed),        # found by slug after a new uuid: listed
+        zero("aa/l/1", "acme/l", late),           # no capture before the record: kept
+        zero("aa/e/0", "acme/e", empty, day="2026-04-11"),  # before 07-24: kept
+        zero("aa/e/2", "acme/e", empty, endpoint=NEW),      # current endpoint: kept
     ]
-    write_eee_datastore(tmp_path, [
+    write_eee_datastore(tmp_path / "eee", [
         (CONFIG, f"{i}.json", json.dumps(r)) for i, r in enumerate(records)
     ])
 
-    table, diagnostics = builders.build_aa_zero_price_table(tmp_path, "deadbeef")
+    table, diagnostics = builders.build_aa_zero_price_table(tmp_path / "eee", "deadbeef", captures)
 
-    assert table["patches"] == {"aa/g/2": [INPUT]}
-    assert table["priced"] == {"ibm/g": {INPUT: "aa/g/1"}}
-    assert table["key"] == "model_info.id"
-    assert diagnostics["zero_everywhere"] == {
-        "cohere/c": {INPUT: {"measured": 1, "no_performance": 1}},
-        "spacexai/x": {INPUT: {"no_performance": 1}},
+    assert table["patches"] == {
+        "aa/e/1": {INPUT: "site_shows_no_zero"},
+        "aa/p/1": {INPUT: "site_shows_no_zero"},
+        "aa/r/1": {INPUT: "site_shows_no_zero"},
     }
-    assert builders.build_aa_zero_price_table(tmp_path, "deadbeef")[0] == table
+    assert [c["day"] for c in table["site_captures"]] == ["2026-08-01", "2026-08-20"]
+    assert diagnostics["kept_zero_prices"] == {
+        "current_endpoint": 1, "dated_before_the_site_shows_missing": 1,
+        "no_capture_on_both_sides": 1, "site_shows_zero": 1,
+    }
+    assert builders.build_aa_zero_price_table(tmp_path / "eee", "deadbeef", captures)[0] == table
+
+    # The next refresh adds current-endpoint records only: a positive price
+    # and a 0.0 for models listed above. The listed results do not change and
+    # the new 0.0 is kept.
+    refreshed = records + [
+        _record([(INPUT, 0.2)], "aa/e/3", "acme/e", day="2026-12-06", endpoint=NEW, uuid=empty),
+        _record([(INPUT, 0.0)], "aa/p/3", "acme/p", day="2026-12-06", endpoint=NEW, uuid=priced),
+    ]
+    write_eee_datastore(tmp_path / "eee_next", [
+        (CONFIG, f"{i}.json", json.dumps(r)) for i, r in enumerate(refreshed)
+    ])
+    next_table, next_diagnostics = builders.build_aa_zero_price_table(
+        tmp_path / "eee_next", "deadbeef", captures
+    )
+    assert next_table == table
+    assert next_diagnostics["kept_zero_prices"]["current_endpoint"] == 2
+
+
+def test_the_table_lists_a_zero_price_a_provider_charges_for(tmp_path):
+    phi = "9f873c2f-2c2d-4ccb-9e1b-71bf61b052be"
+    records = [
+        _record([(INPUT, 0.0), (SPEED, 45.0), (TTFT, 0.3), (TTFA, 0.3)], "aa/phi/1",
+                "azure/phi-4-mini", day="2026-04-11", uuid=phi),
+        _record([(INPUT, 0.0)], "aa/grok/1", "spacexai/grok-3-mini-reasoning",
+                day="2026-11-28", endpoint=NEW, uuid="ff9bc5e5-a02f-4270-983e-4b3f834f3363"),
+    ]
+    write_eee_datastore(tmp_path / "eee", [
+        (CONFIG, f"{i}.json", json.dumps(r)) for i, r in enumerate(records)
+    ])
+
+    table, _ = builders.build_aa_zero_price_table(tmp_path / "eee", "deadbeef", [])
+
+    assert table["patches"] == {
+        "aa/phi/1": {INPUT: "provider_charges"}, "aa/grok/1": {INPUT: "provider_charges"},
+    }
 
 
 def test_the_rule_runs_only_for_artificial_analysis():
@@ -218,7 +280,8 @@ def test_removal_happens_after_writes_and_from_the_highest_index(monkeypatch):
     patched, _, _ = apply_fixes(record, CONFIG)
 
     assert patched["evaluation_results"] == [
-        {**_result(GPQA, 0.41), "score_details": {"score": 0.41, "details": {"note": "kept"}}}
+        _result(INPUT, 0.0),
+        {**_result(GPQA, 0.41), "score_details": {"score": 0.41, "details": {"note": "kept"}}},
     ]
 
 
@@ -248,7 +311,7 @@ def test_stage_a_applies_the_rule_only_with_the_overlay_on(tmp_path):
 
     assert len(off) == 9
     assert on == sorted([
-        ("aa/a/1", GPQA),
+        ("aa/a/1", GPQA), ("aa/a/1", INPUT),
         ("aa/b/1", INPUT), ("aa/b/1", SPEED), ("aa/b/1", TTFT), ("aa/b/1", TTFA),
     ])
 
@@ -300,6 +363,6 @@ def test_removing_a_result_renames_no_other_fact(tmp_path):
     assert set(on) < set(off)
     assert all(off[fact_id] == named for fact_id, named in on.items())
     assert sorted(on.values()) == sorted([
-        ("aa/a/1", GPQA),
+        ("aa/a/1", BLENDED), ("aa/a/1", GPQA),
         ("aa/b/1", INPUT), ("aa/b/1", SPEED), ("aa/b/1", TTFT), ("aa/b/1", TTFA),
     ])

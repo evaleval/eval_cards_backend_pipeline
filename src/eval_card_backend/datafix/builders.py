@@ -18,6 +18,7 @@ corrections can be reviewed, handed upstream, or replayed elsewhere.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import hashlib
 import re
@@ -895,76 +896,170 @@ def _arc_record_rejection(
 
 
 # ---------------------------------------------------------------------------
-# aa_zero_placeholders: 0.0 prices of models priced in another record
+# aa_zero_placeholders: 0.0 prices the source's own site shows were not 0
 # ---------------------------------------------------------------------------
+
+# The model-level price keys a saved artificialanalysis.ai page carries, per
+# component, in the spellings the site has used.
+_AA_SITE_PRICE_KEYS = {
+    "artificial_analysis.price_1m_input_tokens": ("price1mInputTokens", "price_1m_input_tokens"),
+    "artificial_analysis.price_1m_output_tokens": ("price1mOutputTokens", "price_1m_output_tokens"),
+    "artificial_analysis.price_1m_blended_3_to_1": (
+        "price1mBlended0To3To1", "price_1m_blended_3_to_1", "price_1m_blended_0_3_1",
+    ),
+}
+_AA_MODEL_OBJECT = re.compile(r'\{"id":"([0-9a-f-]{36})","slug":"')
+
+
+def _aa_page_text(path: Path) -> str:
+    """A saved page (gzip; a Wayback capture can be gzip inside gzip) with
+    the JSON quotes of its embedded data unescaped."""
+    data = gzip.decompress(path.read_bytes())
+    while data[:2] == b"\x1f\x8b":
+        data = gzip.decompress(data)
+    text = data.decode("utf-8", "replace")
+    for _ in range(3):
+        text = text.replace('\\"', '"')
+    return text
+
+
+def _aa_price_state(value: Any) -> str:
+    if value is None:
+        return "empty"
+    return "zero" if float(value) == 0 else "positive"
+
+
+def read_aa_site_captures(pages_dir: Path) -> list[dict[str, Any]]:
+    """Model-level prices per capture day from saved artificialanalysis.ai pages.
+
+    `pages_dir/captures.json` lists each saved page as `{file, captured_at,
+    url}`. Every page embeds the site's model list; a model object is one
+    with a `deprecated` flag and an input price. Pages of the same UTC day
+    are one capture, the first object seen for a model wins, and days
+    before `SITE_STATES_MISSING_FROM` are left out.
+    """
+    fix = aa_zero_placeholders
+    decoder = json.JSONDecoder()
+    manifest = json.loads((Path(pages_dir) / "captures.json").read_text(encoding="utf-8"))
+    by_day: dict[str, dict[str, Any]] = {}
+    for page in sorted(manifest, key=lambda p: (p["captured_at"], p["file"])):
+        day = page["captured_at"][:10]
+        if day < fix.SITE_STATES_MISSING_FROM:
+            continue
+        capture = by_day.setdefault(day, {"day": day, "urls": [], "models": {}, "slugs": {}})
+        capture["urls"].append(page["url"])
+        text = _aa_page_text(Path(pages_dir) / page["file"])
+        for match in _AA_MODEL_OBJECT.finditer(text):
+            try:
+                obj, _ = decoder.raw_decode(text, match.start())
+            except ValueError:
+                continue
+            if "deprecated" not in obj or not any(
+                k in obj for k in _AA_SITE_PRICE_KEYS[fix.PRICE_METRICS[1]]
+            ):
+                continue
+            states = {}
+            for metric_id, keys in _AA_SITE_PRICE_KEYS.items():
+                key = next((k for k in keys if k in obj), None)
+                if key is not None:
+                    states[metric_id] = _aa_price_state(obj[key])
+            capture["models"].setdefault(obj["id"], states)
+            capture["slugs"].setdefault(obj.get("slug"), obj["id"])
+    return [by_day[day] for day in sorted(by_day)]
+
+
+def _aa_record_day(record: dict) -> str | None:
+    details = (record.get("source_metadata") or {}).get("additional_details") or {}
+    if isinstance(details.get("cron_run_date"), str):
+        return details["cron_run_date"]
+    try:
+        seconds = float(record.get("retrieved_timestamp"))
+    except (TypeError, ValueError):
+        return None
+    return datetime.fromtimestamp(seconds, tz=timezone.utc).strftime("%Y-%m-%d")
 
 
 def build_aa_zero_price_table(
-    eee_root: Path, eee_revision: str
+    eee_root: Path, eee_revision: str, captures: list[dict[str, Any]]
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Table + diagnostics for the cross-record half of the AA zero rule.
+    """Table + diagnostics for the 0.0 prices the AA zero rule removes.
 
-    Lists, per evaluation_id, every price result that is exactly 0.0 while
-    a record of the same `model_info.id` states a positive price for the
-    same component. `priced` names, per such model and component, the
-    latest record that states the positive price.
+    Lists, per evaluation_id and price, a 0.0 the source's site shows was
+    not 0 (`site_shows_no_zero`): an old-endpoint record dated on or after
+    `SITE_STATES_MISSING_FROM`, where the last capture listing the model on
+    or before that day and the first on or after it both show the price
+    empty or positive. A model is found in a capture by its uuid, or by its
+    slug when the source gave it a new uuid. Also lists a 0.0 price of a
+    model in `PROVIDER_PRICES` dated on or after the day the provider
+    started charging (`provider_charges`). Every other 0.0 price is kept,
+    and the diagnostics count it by why.
     """
     fix = aa_zero_placeholders
-    zeros: dict[tuple[str, str], list[str]] = defaultdict(list)
-    priced: dict[tuple[str, str], tuple[float, str]] = {}
-    zero_records: dict[tuple[str, str], Counter] = defaultdict(Counter)
+    patches: dict[str, dict[str, str]] = defaultdict(dict)
+    kept: Counter = Counter()
     for _, record in iter_config_records(Path(eee_root), fix.SOURCE_CONFIG):
         evaluation_id = record.get("evaluation_id")
-        model_id = (record.get("model_info") or {}).get("id")
-        if not isinstance(evaluation_id, str) or not isinstance(model_id, str):
+        if not isinstance(evaluation_id, str):
             continue
-        scores = fix.metric_scores(record)
-        performance = {m: s for _, m, s in scores if m in fix.PERFORMANCE_METRICS}
-        state = (
-            "unmeasured" if fix.is_unmeasured(scores)
-            else "no_performance" if not performance else "measured"
+        zeros = [m for _, m, s in fix.metric_scores(record)
+                 if m in fix.PRICE_METRICS and fix.is_placeholder(s)]
+        if not zeros:
+            continue
+        day = _aa_record_day(record)
+        details = (record.get("model_info") or {}).get("additional_details") or {}
+        uuid, slug = details.get("raw_model_id"), details.get("raw_model_slug")
+        provider = fix.PROVIDER_PRICES.get(uuid)
+        if provider is not None and day is not None and day >= provider["charged_from"]:
+            for metric_id in zeros:
+                patches[evaluation_id][metric_id] = "provider_charges"
+            continue
+        endpoint = ((record.get("source_metadata") or {}).get("additional_details") or {}).get(
+            "api_endpoint"
         )
-        try:
-            retrieved = float(record.get("retrieved_timestamp"))
-        except (TypeError, ValueError):
-            retrieved = 0.0
-        for _, metric_id, score in scores:
-            if metric_id not in fix.PRICE_METRICS:
-                continue
-            key = (model_id, metric_id)
-            if fix.is_placeholder(score):
-                zeros[key].append(evaluation_id)
-                zero_records[key][state] += 1
-            elif isinstance(score, (int, float)) and score > 0:
-                stamp = (retrieved, evaluation_id)
-                if key not in priced or stamp > priced[key]:
-                    priced[key] = stamp
+        if endpoint != fix.OLD_ENDPOINT:
+            kept["current_endpoint"] += len(zeros)
+            continue
+        if day is None or day < fix.SITE_STATES_MISSING_FROM:
+            kept["dated_before_the_site_shows_missing"] += len(zeros)
+            continue
 
-    patches: dict[str, list[str]] = defaultdict(list)
-    evidence: dict[str, dict[str, str]] = defaultdict(dict)
-    stated: dict[str, dict[str, dict[str, int]]] = defaultdict(dict)
-    for (model_id, metric_id), evaluation_ids in sorted(zeros.items()):
-        if (model_id, metric_id) in priced:
-            evidence[model_id][metric_id] = priced[(model_id, metric_id)][1]
-            for evaluation_id in evaluation_ids:
-                patches[evaluation_id].append(metric_id)
-        else:
-            stated[model_id][metric_id] = dict(sorted(zero_records[(model_id, metric_id)].items()))
+        def listing(capture: dict[str, Any]) -> dict[str, str] | None:
+            if uuid in capture["models"]:
+                return capture["models"][uuid]
+            if slug in capture["slugs"]:
+                return capture["models"][capture["slugs"][slug]]
+            return None
+
+        before = next((s for c in reversed(captures) if c["day"] <= day
+                       for s in [listing(c)] if s is not None), None)
+        after = next((s for c in captures if c["day"] >= day
+                      for s in [listing(c)] if s is not None), None)
+        if before is None or after is None:
+            kept["no_capture_on_both_sides"] += len(zeros)
+            continue
+        for metric_id in zeros:
+            states = {before.get(metric_id), after.get(metric_id)}
+            if states <= {"empty", "positive"}:
+                patches[evaluation_id][metric_id] = "site_shows_no_zero"
+            elif "zero" in states:
+                kept["site_shows_zero"] += 1
+            else:
+                kept["site_shows_no_price_field"] += 1
+
     table = {
         "fix_id": fix.FIX_ID,
         "source": {"dataset": EEE_DATASET, "revision": eee_revision},
-        "key": "model_info.id",
-        "priced": {m: dict(sorted(v.items())) for m, v in sorted(evidence.items())},
-        "patches": {e: sorted(set(v)) for e, v in sorted(patches.items())},
+        "site_captures": [{"day": c["day"], "urls": c["urls"]} for c in captures],
+        "provider_prices": fix.PROVIDER_PRICES,
+        "patches": {e: dict(sorted(v.items())) for e, v in sorted(patches.items())},
     }
     diagnostics = {
         "fix_id": fix.FIX_ID,
         "source": {"dataset": EEE_DATASET, "revision": eee_revision},
-        "zero_everywhere": {m: v for m, v in sorted(stated.items())},
-        "priced_elsewhere_zero_records": {
-            f"{m} {metric}": dict(sorted(zero_records[(m, metric)].items()))
-            for m, by_metric in sorted(evidence.items()) for metric in sorted(by_metric)
-        },
+        "listed": dict(sorted(Counter(
+            label for by_metric in patches.values() for label in by_metric.values()
+        ).items())),
+        "kept_zero_prices": dict(sorted(kept.items())),
     }
     return table, diagnostics
 
@@ -980,9 +1075,12 @@ def aa_zero_price_table_changes(old: dict[str, Any], new: dict[str, Any]) -> lis
         f"  ~ {e}: {before[e]} -> {after[e]}"
         for e in sorted(set(before) & set(after)) if before[e] != after[e]
     ])
-    old_priced, new_priced = old.get("priced") or {}, new.get("priced") or {}
-    lines += _capped([f"  + priced model {m}" for m in sorted(set(new_priced) - set(old_priced))])
-    lines += _capped([f"  - priced model {m}" for m in sorted(set(old_priced) - set(new_priced))])
+    old_days = [c["day"] for c in old.get("site_captures") or []]
+    new_days = [c["day"] for c in new.get("site_captures") or []]
+    if old_days != new_days:
+        lines.append(f"  site captures: {old_days} -> {new_days}")
+    if old.get("provider_prices") != new.get("provider_prices"):
+        lines.append("  provider prices changed")
     return lines
 
 

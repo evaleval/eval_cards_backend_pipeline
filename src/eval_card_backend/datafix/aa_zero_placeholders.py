@@ -1,29 +1,31 @@
-"""Remove the 0.0 placeholders the Artificial Analysis adapter wrote for missing values.
+"""Remove the 0.0 placeholders Artificial Analysis served for missing values.
 
-The old Artificial Analysis endpoint (`/api/v2/data/llms/models`) returned
-empty performance and price fields for a model it no longer measured or
-priced, and the `artificial_analysis` cron adapter wrote each of them as
-0.0. The current endpoint leaves a missing value out, so a 0.0 there is a
-value the source states. Three rules separate the placeholders from stated
-values:
+The old Artificial Analysis endpoint (`/api/v2/data/llms/models`) answered
+0 for a performance or price field it had no value for, and the
+`artificial_analysis` cron adapter wrote that 0.0 as served. The endpoint
+was retired on 2026-11-04 (it now answers HTTP 410); its last record in the
+datastore is from that day. The current endpoint leaves a missing value out,
+so a 0.0 there is a value the source states. Two rules separate the
+placeholders from stated values:
 
 - a median output speed, time to first token or time to first answer token
   of exactly 0.0 is removed. No served model has one, and at the revision
   named by `SOURCE_REVISION` the three are always 0.0 together;
-- a 0.0 price in a record whose three median performance fields are all
-  0.0 is removed. The source measured nothing for that model on that day,
-  and its site shows such a model's price as unknown;
-- a 0.0 price is removed when a record of the same `model_info.id` states
-  a positive price for the same component. This is the cross-record half,
-  so it reads the vendored table `TABLE_NAME` that
-  `builders.build_aa_zero_price_table` derives from the whole config.
+- a 0.0 price is removed when the vendored table `TABLE_NAME` lists it.
+  `builders.build_aa_zero_price_table` lists a 0.0 price of an old-endpoint
+  record when the source's own site shows the price was not 0: in the site
+  captures dated `SITE_STATES_MISSING_FROM` or later, the last capture
+  listing the model on or before the record's date and the first one on
+  or after it both show that price empty or positive. From that date the
+  site shows a missing price as empty, so a 0 there is a stated free price
+  and the record's 0.0 is kept. A record dated before it, or one no capture
+  brackets, is kept as the source states it. It also lists a 0.0 price
+  that `PROVIDER_PRICES` shows the provider charging for on that date.
 
-A 0.0 price that survives all three is the source's own statement: the
-model is priced 0 in every record, and the record either measured it or
-came from the current endpoint. It is kept and counted `kept_zero_price`.
-The key is `model_info.id`, the id the records publish: a model the source
-re-slugged under a new creator id gets a new id, and the record under the
-new id states its own price.
+The old endpoint produces no more records, so the old-endpoint part of the
+table covers a closed set. A rebuild at a later datastore revision lists
+the same old-endpoint results, and every new 0.0 price, from the current
+endpoint, is kept unless a provider price lists it.
 
 A removed result leaves the list. Stage A records the source index of each
 kept result, so its `fact_id` is the one it has without the overlay.
@@ -43,6 +45,12 @@ TABLE_NAME = "aa_zero_placeholders.json.gz"
 # The evaleval/EEE_datastore revision the table was built from.
 SOURCE_REVISION = "0337090c95406ef3eaaf376c689887d38de2b9b0"
 
+OLD_ENDPOINT = "https://artificialanalysis.ai/api/v2/data/llms/models"
+# The first site capture that shows a missing price as empty. Every
+# capture before it shows 0 for a missing price, so it cannot tell a
+# missing price from a free one.
+SITE_STATES_MISSING_FROM = "2026-07-24"
+
 PERFORMANCE_METRICS = (
     "artificial_analysis.median_output_tokens_per_second",
     "artificial_analysis.median_time_to_first_token_seconds",
@@ -54,6 +62,36 @@ PRICE_METRICS = (
     "artificial_analysis.price_1m_output_tokens",
 )
 PLACEHOLDER = 0.0
+
+# Models whose 0.0 price is Artificial Analysis's unfilled row for a
+# provider that charges for them, keyed by the source's model uuid
+# (`model_info.additional_details.raw_model_id`). A 0.0 price of such a
+# model dated on or after `charged_from` is listed. The prices are the
+# provider's retail meters, per 1M tokens.
+_AZURE_RETAIL = "https://prices.azure.com/api/retail/prices?$filter="
+PROVIDER_PRICES: dict[str, dict[str, Any]] = {
+    # Phi-4 mini: Azure meters Phi-4-Mini-Input/Output Tokens; the source
+    # shows this price itself from 2026-10-15.
+    "9f873c2f-2c2d-4ccb-9e1b-71bf61b052be": {
+        "provider": "Microsoft Azure", "input": 0.075, "output": 0.30,
+        "charged_from": "2025-02-01",
+        "url": _AZURE_RETAIL + "productName eq 'Azure Phi Models'",
+    },
+    # Phi-4 multimodal: Azure meters Phi-4-Mini MM-Input/Output Tokens; the
+    # source shows this price itself from 2026-10-15.
+    "2cd04201-2b6e-47ef-853e-7601f705f2a8": {
+        "provider": "Microsoft Azure", "input": 0.08, "output": 0.32,
+        "charged_from": "2025-02-01",
+        "url": _AZURE_RETAIL + "productName eq 'Azure Phi Models'",
+    },
+    # Grok 3 mini reasoning: the source's only host since November is Azure,
+    # whose meters Grok-3 Mini Inp/Outp glbl Tokens charge for it.
+    "ff9bc5e5-a02f-4270-983e-4b3f834f3363": {
+        "provider": "Microsoft Azure", "input": 0.25, "output": 1.27,
+        "charged_from": "2025-06-01",
+        "url": _AZURE_RETAIL + "contains(meterName, 'Grok')",
+    },
+}
 
 
 def evidence_sha256() -> str:
@@ -85,24 +123,13 @@ def is_placeholder(score: Any) -> bool:
     )
 
 
-def is_unmeasured(scores: list[tuple[int, str | None, Any]]) -> bool:
-    """All three median performance fields present and 0.0."""
-    performance = {m: s for _, m, s in scores if m in PERFORMANCE_METRICS}
-    return len(performance) == len(PERFORMANCE_METRICS) and all(
-        is_placeholder(s) for s in performance.values()
-    )
-
-
 class AaZeroPlaceholders:
     fix_id = FIX_ID
     source_config = SOURCE_CONFIG
 
     def __init__(self, table: dict[str, Any]) -> None:
         self._table = table
-        self._listed: dict[str, frozenset[str]] = {
-            evaluation_id: frozenset(metric_ids)
-            for evaluation_id, metric_ids in table["patches"].items()
-        }
+        self._listed: dict[str, dict[str, str]] = table["patches"]
 
     @property
     def source_config_revision(self) -> str:
@@ -117,11 +144,9 @@ class AaZeroPlaceholders:
     ) -> tuple[dict[str, Any] | None, list[PatchEvent], Counter]:
         counters: Counter = Counter()
         evaluation_id = record.get("evaluation_id")
-        scores = metric_scores(record)
-        unmeasured = is_unmeasured(scores)
-        listed = self._listed.get(evaluation_id, frozenset())
+        listed = self._listed.get(evaluation_id, {})
         removed: list[tuple[int, Any, str]] = []
-        for idx, metric_id, score in scores:
+        for idx, metric_id, score in metric_scores(record):
             if metric_id in PERFORMANCE_METRICS:
                 if is_placeholder(score):
                     removed.append((idx, score, "performance_zero"))
@@ -132,10 +157,8 @@ class AaZeroPlaceholders:
                 counters[f"{FIX_ID}:stale"] += 1
             if not is_placeholder(score):
                 continue
-            if unmeasured:
-                removed.append((idx, score, "price_zero_unmeasured_record"))
-            elif metric_id in listed:
-                removed.append((idx, score, "price_zero_priced_elsewhere"))
+            if metric_id in listed:
+                removed.append((idx, score, f"price_zero_{listed[metric_id]}"))
             else:
                 counters[f"{FIX_ID}:kept_zero_price"] += 1
 
@@ -175,16 +198,17 @@ class AaZeroPlaceholders:
 
 
 def build() -> AaZeroPlaceholders:
-    """Build the fix that removes the adapter's 0.0 placeholders.
+    """Build the fix that removes the 0.0 placeholders.
 
     TODO(upstream): every_eval_ever's `artificial_analysis` records from the
     old `/api/v2/data/llms/models` endpoint (cron runs 2026-08-13 to
-    2026-11-04) hold 0.0 for performance and price fields the API left
-    empty, so a model the source did not measure or price reads as served
-    at 0 tokens/s for free. The adapter now drops empty values; the old
-    records should be rewritten the same way.
+    2026-11-04, and the first ingest of 2026-04-11) hold the 0 the endpoint
+    served for performance and price fields it had no value for, so a model
+    the source did not measure or price reads as served at 0 tokens/s for
+    free. The old records should drop those values, as the current
+    endpoint's records do.
     Remove when: the pinned datastore holds no `artificial-analysis-llms`
-    record with a 0.0 median performance field and no 0.0 price that the
-    rules above remove, so a run reports nothing under `removed`.
+    record with a 0.0 median performance field and no 0.0 price the table
+    lists, so a run reports nothing under `removed`.
     """
     return AaZeroPlaceholders(load_table(TABLE_NAME))
