@@ -25,7 +25,7 @@ automated contract tests in `tests/test_frontend_contract.py`.
 
 | Column | Type | Contract Invariant |
 | --- | --- | --- |
-| `developer` | `VARCHAR` | Registry org display name, then the registry developer, then the raw slash prefix of an unresolved model id. `NULL` when none of these exists; the frontend renders it as unknown. |
+| `developer` | `VARCHAR` | Registry org display name, then the registry developer, then the raw slash prefix of an unresolved model id. A prefix cut from inside the model name (`<prefix>/<prefix>-<tail>` with at least two hyphens in the prefix, as Papers with Code ids for names like `DINOv2 (ViT-g/14)` are built) is not used unless one of the model's records links its Hugging Face page under that prefix; the name after the slash can still match a known org (`nvidia-nemotron-…` gives NVIDIA). `NULL` when none of these exists, never the string `unknown`. |
 | `model_url` | `VARCHAR` | `https://huggingface.co/<hf_repo_id>` when `hf_repo_id` is set; `NULL` otherwise. |
 | `hf_repo_id` | `VARCHAR` | `model_id` when the registry attests it as a Hugging Face repo (`resolution_source = 'hf'`, or `registry_metadata.hf_id` equals `model_id`), the resolver's `_hf_repo_id_of` rule; `NULL` means not attested. |
 

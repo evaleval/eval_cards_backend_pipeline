@@ -103,7 +103,9 @@ def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def _stage_g_and_models_view_over_cache(cache_dir: Path, rekey: dict[str, str], after_stage_g=None):
+def _stage_g_and_models_view_over_cache(
+    cache_dir: Path, rekey: dict[str, str], after_stage_g=None, before_stage_g=None,
+):
     """Run the real Stage G and models_view over the fixture corpus's stage
     cache after re-keying some models in `fact_results` (old key -> new key,
     unresolved)."""
@@ -128,6 +130,8 @@ def _stage_g_and_models_view_over_cache(cache_dir: Path, rekey: dict[str, str], 
             "model_leaf_id = NULL, model_raw = ? WHERE model_aggregation_key = ?",
             [new, new, old],
         )
+    if before_stage_g is not None:
+        before_stage_g(con)
     stages.stage_g_materialise_dim_tables(con, "2026-04-30T00:00:00Z")
     if after_stage_g is not None:
         after_stage_g(con)
@@ -135,23 +139,71 @@ def _stage_g_and_models_view_over_cache(cache_dir: Path, rekey: dict[str, str], 
     return con
 
 
-def test_developer_is_left_missing_and_raw_prefix_kept(fixture_corpus_build):
-    """Developer identity is the registry's: an unresolved model keeps its raw
-    slash prefix, and a model with no developer stays NULL (the frontend
-    renders "Unknown"), never a literal 'unknown' string."""
+def test_bogus_hyphen_split_org_guard():
+    con = duckdb.connect()
+    sql = stages._is_bogus_hyphen_split_org_sql("slug")
+    result = dict(con.execute(
+        f"""
+        SELECT slug, {sql} AS is_bogus
+        FROM (VALUES
+            ('nvidia-nemotron-3-nano-30b-a3b-bf16-w/nvidia-nemotron-3-nano-30b-a3b-bf16-w-tools'),
+            ('dinov2-vit-g/dinov2-vit-g-14'),
+            ('meta-llama/meta-llama-3-8b'),
+            ('openai/gpt-4o'),
+            ('orgless-model')
+        ) t(slug)
+        """
+    ).fetchall())
+    assert result == {
+        "nvidia-nemotron-3-nano-30b-a3b-bf16-w/nvidia-nemotron-3-nano-30b-a3b-bf16-w-tools": True,
+        "dinov2-vit-g/dinov2-vit-g-14": True,
+        "meta-llama/meta-llama-3-8b": False,
+        "openai/gpt-4o": False,
+        "orgless-model": False,
+    }
+
+
+def test_developer_rejects_name_fragments_and_keeps_attested_prefixes(fixture_corpus_build):
+    """A prefix cut from inside the model name (Papers with Code `DINOv2
+    (ViT-g/14)`) is not a developer; the same shape under a namespace the
+    record's own Hugging Face link names is. A model with no developer
+    stays NULL, never the string 'unknown'."""
+    fabricated = "dinov2-vit-g/dinov2-vit-g-14"
+    attested = "ICT-TIME-and-Querit/ICT-TIME-and-Querit-embedding-v1"
+    nvidia = "nvidia-nemotron-3-nano-30b-a3b-bf16-w/nvidia-nemotron-3-nano-30b-a3b-bf16-w-tools"
+    plain = "jaspionjader/llama-merged"
     con0 = duckdb.connect()
     keys = [r[0] for r in con0.execute(
-        f"SELECT DISTINCT model_aggregation_key FROM read_parquet('{fixture_corpus_build.cache_dir}/fact_results.parquet') ORDER BY 1 LIMIT 2"
+        f"SELECT DISTINCT model_aggregation_key FROM read_parquet('{fixture_corpus_build.cache_dir}/fact_results.parquet') ORDER BY 1 LIMIT 5"
     ).fetchall()]
+    new_keys = [fabricated, attested, nvidia, plain, "orgless-model"]
+
+    def link_and_add_nvidia(con):
+        con.execute(
+            "UPDATE fact_results SET model_hf_url = "
+            "'https://huggingface.co/ICT-TIME-and-Querit/ICT-TIME-and-Querit-embedding-v1' "
+            "WHERE model_aggregation_key = ?", [attested],
+        )
+        con.execute(
+            "INSERT INTO canonical_orgs BY NAME "
+            "SELECT 'nvidia' AS id, 'NVIDIA' AS display_name"
+        )
+
     con = _stage_g_and_models_view_over_cache(
-        fixture_corpus_build.cache_dir,
-        {keys[0]: "dinov2-vit-g/dinov2-vit-g-14", keys[1]: "orgless-model"},
+        fixture_corpus_build.cache_dir, dict(zip(keys, new_keys)),
+        before_stage_g=link_and_add_nvidia,
     )
     dev = dict(con.execute(
-        "SELECT model_key, developer FROM models_view "
-        "WHERE model_key IN ('dinov2-vit-g/dinov2-vit-g-14', 'orgless-model')"
+        "SELECT model_key, developer FROM models_view WHERE model_key IN (?, ?, ?, ?, ?)",
+        new_keys,
     ).fetchall())
-    assert dev == {"dinov2-vit-g/dinov2-vit-g-14": "dinov2-vit-g", "orgless-model": None}
+    assert dev == {
+        fabricated: None,
+        attested: "ICT-TIME-and-Querit",
+        nvidia: "NVIDIA",
+        plain: "jaspionjader",
+        "orgless-model": None,
+    }
 
 
 def test_model_url_and_hf_repo_id_sql_helpers():

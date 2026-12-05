@@ -631,6 +631,7 @@ MODEL_DEVELOPER_NAME_PATTERNS: list[tuple[str, str]] = [
     (r'^olmo', 'allenai'),
     (r'^tulu', 'allenai'),
     # NVIDIA
+    (r'^nvidia[-_]', 'nvidia'),
     (r'^nemotron', 'nvidia'),
     # ZAI / Zhipu
     (r'^chatglm', 'zai'),
@@ -664,6 +665,21 @@ MODEL_DEVELOPER_NAME_PATTERNS: list[tuple[str, str]] = [
     # Stability AI
     (r'^stablelm', 'stabilityai'),
 ]
+
+
+def _is_bogus_hyphen_split_org_sql(slug_expr: str) -> str:
+    """SQL boolean expression detecting upstream hyphen-split bogus org prefixes
+    of shape `<prefix>/<prefix>-<tail>` where `<prefix>` has >= 2 hyphens (e.g.
+    `nvidia-nemotron-3-nano-30b-a3b-bf16-w/nvidia-nemotron-3-nano-30b-a3b-bf16-w-tools`).
+    Legitimate single-hyphen orgs like `meta-llama/meta-llama-3-8b` return FALSE.
+    """
+    return (
+        f"({slug_expr} LIKE '%/%' "
+        f"AND (length(split_part({slug_expr}, '/', 1)) "
+        f"- length(replace(split_part({slug_expr}, '/', 1), '-', ''))) >= 2 "
+        f"AND starts_with(lower(split_part({slug_expr}, '/', 2)), "
+        f"lower(split_part({slug_expr}, '/', 1)) || '-'))"
+    )
 
 
 def _model_hf_repo_id_sql(meta_expr: str, res_src_expr: str, model_id_expr: str) -> str:
@@ -2768,6 +2784,8 @@ def stage_d_join_dims_and_flatten(
                 NULLIF(TRIM(j.model_info.additional_details['agent_name']), ''),
                 NULLIF(TRIM(j.model_info.additional_details['agent_scaffold']), '')
             )                                                                            AS agent_scaffold_raw,
+            -- The model's Hugging Face page when the record links one.
+            NULLIF(TRIM(j.model_info.additional_details['hf_model_url']), '')           AS model_hf_url,
 
             -- upstream EEE record pointer (repo-relative path of the source
             -- JSON this row was exploded from; Stage J builds the HF URL).
@@ -5007,6 +5025,10 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
     # Stage G models-dim: precompute the MODEL DEVELOPER name-pattern CASE
     # so the SQL stays readable. See module-scope MODEL_DEVELOPER_NAME_PATTERNS.
     dev_pattern_case = _model_developer_pattern_case_sql("um.model_key")
+    dev_tail_pattern_case = _model_developer_pattern_case_sql(
+        "split_part(um.model_key, '/', 2)"
+    )
+    bogus_hyphen_org_sql = _is_bogus_hyphen_split_org_sql("um.model_key")
 
     # models.parquet — root grain. One row per `model_aggregation_key`
     # (= transitive variant root for resolved rows, raw string for
@@ -5031,7 +5053,13 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
                 ARRAY_AGG(DISTINCT model_id ORDER BY model_id)
                     FILTER (WHERE model_id IS NOT NULL)           AS leaf_model_ids,
                 ARRAY_AGG(DISTINCT model_leaf_id ORDER BY model_leaf_id)
-                    FILTER (WHERE model_leaf_id IS NOT NULL)      AS resolved_leaf_ids
+                    FILTER (WHERE model_leaf_id IS NOT NULL)      AS resolved_leaf_ids,
+                -- Hugging Face namespaces the records' own model pages sit
+                -- under; one attests an id prefix the hyphen-split guard
+                -- would reject.
+                ARRAY_AGG(DISTINCT lower(split_part(regexp_replace(
+                    model_hf_url, '^https?://(www\\.)?huggingface\\.co/', ''), '/', 1)))
+                    FILTER (WHERE model_hf_url IS NOT NULL)       AS hf_namespaces
             FROM fact_results
             WHERE model_aggregation_key IS NOT NULL
             GROUP BY model_aggregation_key
@@ -5174,27 +5202,36 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
             --      Orgless display names like `chatgpt-4o-latest`,
             --      `claude-3-5-opus`, `Qwen2-72B-Instruct` map to a
             --      canonical org via MODEL_DEVELOPER_NAME_PATTERNS.
-            --   5. raw slug prefix as-is — `jaspionjader/Llama-…-merged` etc.
+            --   5. name-pattern on the part after the slash → co_tail_pattern.*
+            --      when the prefix is a hyphen-split fragment of the name
+            --      (`nvidia-nemotron-…-w/nvidia-nemotron-…-w-tools`).
+            --   6. raw slug prefix as-is — `jaspionjader/Llama-…-merged` etc.
             --      Filters the literal `unknown` placeholder so it isn't
-            --      treated as a developer. Casing reflects what the source
-            --      uploaded (slug-style for community, polished for known
-            --      orgs via step 3).
+            --      treated as a developer, and a hyphen-split fragment of the
+            --      model name unless one of the model's records links its
+            --      Hugging Face page under that prefix. Casing reflects what
+            --      the source uploaded (slug-style for community, polished
+            --      for known orgs via step 3).
             COALESCE(
                 co.display_name,
                 co_lineage.display_name,
                 co_slug.display_name,
                 co_pattern.display_name,
+                co_tail_pattern.display_name,
                 CASE
                     WHEN um.model_key LIKE '%/%'
                          AND length(split_part(um.model_key, '/', 1)) > 0
                          AND split_part(um.model_key, '/', 1) != 'unknown'
+                         AND (NOT ({bogus_hyphen_org_sql})
+                              OR list_contains(um.hf_namespaces,
+                                               lower(split_part(um.model_key, '/', 1))))
                     THEN split_part(um.model_key, '/', 1)
                 END
             )                                                                            AS org_display_name,
-            COALESCE(co.website,       co_lineage.website,       co_slug.website,       co_pattern.website)       AS org_website,
-            COALESCE(co.hf_org,        co_lineage.hf_org,        co_slug.hf_org,        co_pattern.hf_org)        AS org_hf_org,
-            COALESCE(co.kind,          co_lineage.kind,          co_slug.kind,          co_pattern.kind)          AS org_kind,
-            COALESCE(co.parent_org_id, co_lineage.parent_org_id, co_slug.parent_org_id, co_pattern.parent_org_id) AS org_parent_id
+            COALESCE(co.website,       co_lineage.website,       co_slug.website,       co_pattern.website,       co_tail_pattern.website)       AS org_website,
+            COALESCE(co.hf_org,        co_lineage.hf_org,        co_slug.hf_org,        co_pattern.hf_org,        co_tail_pattern.hf_org)        AS org_hf_org,
+            COALESCE(co.kind,          co_lineage.kind,          co_slug.kind,          co_pattern.kind,          co_tail_pattern.kind)          AS org_kind,
+            COALESCE(co.parent_org_id, co_lineage.parent_org_id, co_slug.parent_org_id, co_pattern.parent_org_id, co_tail_pattern.parent_org_id) AS org_parent_id
 
         FROM used_models um
         LEFT JOIN canonical_models cm ON cm.id = um.model_key
@@ -5203,6 +5240,9 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
         LEFT JOIN canonical_orgs co_lineage ON co_lineage.id = cm.lineage_origin_model_org_id
         LEFT JOIN canonical_orgs co_slug    ON co_slug.id    = split_part(um.model_key, '/', 1)
         LEFT JOIN canonical_orgs co_pattern ON co_pattern.id = ({dev_pattern_case})
+        LEFT JOIN canonical_orgs co_tail_pattern ON co_tail_pattern.id = (
+            CASE WHEN {bogus_hyphen_org_sql} THEN ({dev_tail_pattern_case}) END
+        )
         """
     )
 
@@ -6329,6 +6369,7 @@ def stage_j_eval_results_view(
                     CASE
                         WHEN rep_model_raw LIKE '%/%'
                              AND length(split_part(rep_model_raw, '/', 1)) > 0
+                             AND NOT ({_is_bogus_hyphen_split_org_sql("rep_model_raw")})
                         THEN split_part(rep_model_raw, '/', 1)
                         ELSE NULL
                     END
