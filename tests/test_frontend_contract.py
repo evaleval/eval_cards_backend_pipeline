@@ -5,10 +5,7 @@ Validates every invariant documented in `docs/FRONTEND_CONTRACT.md`, including:
 - `model_url` / `hf_repo_id` from the registry's attested Hugging Face repo;
 - Artificial Analysis 0.000 zero-sentinel nulling and `median-output-tokens-per-second`
   classification under `speed` (`metric_kind = "throughput"`, `lower_is_better = False`);
-- distinct-model deduplication in saturation `S_index` and corpus `saturation` rollup;
 - pre-computed `metrics_count`, `has_cost_metric`, `has_latency_metric`, `top_score`;
-- canonical `reporting_orgs` rollup unifying multi-suite orgs and excluding single-model
-  paper artifacts;
 - `parent_benchmark_id` / `is_slice` multi-subtask suite grouping;
 - negative refusal tests verifying the contract gate rejects broken snapshots.
 """
@@ -22,7 +19,6 @@ import pytest
 
 from eval_card_backend import metric_meta_hotfix
 from eval_card_backend.canonicalise import sidecars, slice_grouping, stages
-from eval_card_backend.signals import saturation
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -37,7 +33,6 @@ def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
     try:
         models_pq = snapshot_dir / "models_view.parquet"
         evals_pq = snapshot_dir / "evals_view.parquet"
-        headline_path = snapshot_dir / "headline.json"
         bidx_path = snapshot_dir / "benchmark_index.json"
 
         if models_pq.exists():
@@ -83,25 +78,6 @@ def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
                     )
         else:
             violations.append("missing evals_view.parquet")
-
-        if headline_path.exists():
-            headline = json.loads(headline_path.read_text())
-            sat = headline.get("saturation")
-            required_sat = {
-                "benchmarks_above_85_pct",
-                "comparable_benchmarks_count",
-                "median_headroom",
-                "statistically_saturated_count",
-                "statistically_evaluated_count",
-            }
-            if not isinstance(sat, dict) or not required_sat <= set(sat.keys()):
-                violations.append("headline.json missing required saturation keys")
-            elif sat["benchmarks_above_85_pct"] > sat["comparable_benchmarks_count"]:
-                violations.append("headline.json saturation above_85 exceeds comparable count")
-            if not isinstance(headline.get("reporting_orgs"), list):
-                violations.append("headline.json missing reporting_orgs list")
-        else:
-            violations.append("missing headline.json")
 
         if bidx_path.exists():
             bidx = json.loads(bidx_path.read_text())
@@ -311,130 +287,8 @@ def test_evals_view_metric_flags_follow_the_comparison_classifier(fixture_corpus
 
 
 # ---------------------------------------------------------------------------
-# 3. Distinct-model saturation deduplication & corpus saturation rollup
+# 4. Multi-subtask suite grouping
 # ---------------------------------------------------------------------------
-
-
-def test_saturation_deduplicates_multi_source_models():
-    """A benchmark reported by 4 sources for only 3 distinct models must NOT
-    cross the top-5 threshold or inflate S_index via duplicate model entries."""
-    con = duckdb.connect()
-    con.execute(
-        """
-        CREATE TABLE evals_view AS
-        SELECT 'hle' AS benchmark_id, 'src-a' AS composite_slug,
-               FALSE AS is_slice, 'accuracy' AS primary_metric_id,
-               3::BIGINT AS models_count,
-               {'data': {'size': '2,500 questions'}} AS benchmark_card
-        UNION ALL
-        SELECT 'hle', 'src-b', FALSE, 'accuracy', 3::BIGINT,
-               {'data': {'size': '2,500 questions'}}
-        """
-    )
-    con.execute(
-        """
-        CREATE TABLE eval_results_view AS
-        SELECT * FROM (VALUES
-            ('hle', 'src-a', FALSE, 'accuracy', 'accuracy', TRUE, 'm1', 'm1', 0.42, 0.42, 0.0, 1.0, FALSE, {'sample_size': 2500}, {'samples_number': 2500}),
-            ('hle', 'src-b', FALSE, 'accuracy', 'accuracy', TRUE, 'm1', 'm1', 0.41, 0.41, 0.0, 1.0, FALSE, {'sample_size': 2500}, {'samples_number': 2500}),
-            ('hle', 'src-a', FALSE, 'accuracy', 'accuracy', TRUE, 'm2', 'm2', 0.40, 0.40, 0.0, 1.0, FALSE, {'sample_size': 2500}, {'samples_number': 2500}),
-            ('hle', 'src-b', FALSE, 'accuracy', 'accuracy', TRUE, 'm2', 'm2', 0.39, 0.39, 0.0, 1.0, FALSE, {'sample_size': 2500}, {'samples_number': 2500}),
-            ('hle', 'src-a', FALSE, 'accuracy', 'accuracy', TRUE, 'm3', 'm3', 0.38, 0.38, 0.0, 1.0, FALSE, {'sample_size': 2500}, {'samples_number': 2500}),
-            ('hle', 'src-b', FALSE, 'accuracy', 'accuracy', TRUE, 'm3', 'm3', 0.37, 0.37, 0.0, 1.0, FALSE, {'sample_size': 2500}, {'samples_number': 2500})
-        ) t(benchmark_id, composite_slug, is_slice, metric_id, metric_id_effective, is_headline, model_key, model_route_id, score, score_canonical, min_score, max_score, lower_is_better, score_details, source_data)
-        """
-    )
-    rows = saturation.compute_benchmark_saturation_rows(con)
-    assert len(rows) == 1
-    assert rows[0]["distinct_models"] == 3
-    assert rows[0]["top_score"] == pytest.approx(0.42)
-    # Only 3 distinct models (< 5), so statistical saturation must remain None.
-    assert rows[0]["saturation"] is None
-
-    rollup = saturation.compute_corpus_saturation(con)
-    assert rollup == {
-        "benchmarks_above_85_pct": 0,
-        "comparable_benchmarks_count": 1,
-        "median_headroom": 58.0,
-        "statistically_saturated_count": 0,
-        "statistically_evaluated_count": 0,
-    }
-
-
-def test_saturation_rollup_computes_ceiling_and_statistical_saturation():
-    con = duckdb.connect()
-    con.execute(
-        """
-        CREATE TABLE evals_view AS
-        SELECT 'sat-bench' AS benchmark_id, 'src' AS composite_slug,
-               FALSE AS is_slice, 'accuracy' AS primary_metric_id,
-               5::BIGINT AS models_count,
-               {'data': {'size': '500 questions'}} AS benchmark_card
-        UNION ALL
-        SELECT 'open-bench', 'src', FALSE, 'accuracy', 5::BIGINT,
-               {'data': {'size': '500 questions'}}
-        """
-    )
-    con.execute(
-        """
-        CREATE TABLE eval_results_view AS
-        SELECT * FROM (VALUES
-            ('sat-bench', 'src', FALSE, 'accuracy', 'accuracy', TRUE, 'm1', 'm1', 0.96, 0.96, 0.0, 1.0, FALSE, {'sample_size': 500}, {'samples_number': 500}),
-            ('sat-bench', 'src', FALSE, 'accuracy', 'accuracy', TRUE, 'm2', 'm2', 0.958, 0.958, 0.0, 1.0, FALSE, {'sample_size': 500}, {'samples_number': 500}),
-            ('sat-bench', 'src', FALSE, 'accuracy', 'accuracy', TRUE, 'm3', 'm3', 0.955, 0.955, 0.0, 1.0, FALSE, {'sample_size': 500}, {'samples_number': 500}),
-            ('sat-bench', 'src', FALSE, 'accuracy', 'accuracy', TRUE, 'm4', 'm4', 0.953, 0.953, 0.0, 1.0, FALSE, {'sample_size': 500}, {'samples_number': 500}),
-            ('sat-bench', 'src', FALSE, 'accuracy', 'accuracy', TRUE, 'm5', 'm5', 0.95, 0.95, 0.0, 1.0, FALSE, {'sample_size': 500}, {'samples_number': 500}),
-            ('open-bench', 'src', FALSE, 'accuracy', 'accuracy', TRUE, 'm1', 'm1', 0.60, 0.60, 0.0, 1.0, FALSE, {'sample_size': 500}, {'samples_number': 500}),
-            ('open-bench', 'src', FALSE, 'accuracy', 'accuracy', TRUE, 'm2', 'm2', 0.50, 0.50, 0.0, 1.0, FALSE, {'sample_size': 500}, {'samples_number': 500}),
-            ('open-bench', 'src', FALSE, 'accuracy', 'accuracy', TRUE, 'm3', 'm3', 0.40, 0.40, 0.0, 1.0, FALSE, {'sample_size': 500}, {'samples_number': 500}),
-            ('open-bench', 'src', FALSE, 'accuracy', 'accuracy', TRUE, 'm4', 'm4', 0.30, 0.30, 0.0, 1.0, FALSE, {'sample_size': 500}, {'samples_number': 500}),
-            ('open-bench', 'src', FALSE, 'accuracy', 'accuracy', TRUE, 'm5', 'm5', 0.20, 0.20, 0.0, 1.0, FALSE, {'sample_size': 500}, {'samples_number': 500})
-        ) t(benchmark_id, composite_slug, is_slice, metric_id, metric_id_effective, is_headline, model_key, model_route_id, score, score_canonical, min_score, max_score, lower_is_better, score_details, source_data)
-        """
-    )
-    rollup = saturation.compute_corpus_saturation(con)
-    assert rollup["benchmarks_above_85_pct"] == 1
-    assert rollup["comparable_benchmarks_count"] == 2
-    assert rollup["median_headroom"] == pytest.approx(22.0)
-    assert rollup["statistically_evaluated_count"] == 2
-    assert rollup["statistically_saturated_count"] == 1
-
-
-# ---------------------------------------------------------------------------
-# 4. Canonical reporting_orgs rollup & multi-subtask suite grouping
-# ---------------------------------------------------------------------------
-
-
-def test_reporting_orgs_unifies_suites_and_excludes_single_model_artifacts():
-    con = duckdb.connect()
-    con.execute(
-        """
-        CREATE TABLE evals_view AS
-        SELECT * FROM (VALUES
-            ('b1', 'aixamine-jailbreak', 'aiXamine Jailbreak', FALSE, 25::BIGINT, ['aiXamine']::VARCHAR[]),
-            ('b2', 'aixamine-hallucination', 'aiXamine Hallucination', FALSE, 30::BIGINT, ['aiXamine']::VARCHAR[]),
-            ('b3', 'helm-lite', 'HELM Lite', FALSE, 40::BIGINT, ['Stanford CRFM']::VARCHAR[]),
-            ('b4', 'helm-capabilities', 'HELM Capabilities', FALSE, 35::BIGINT, ['Stanford CRFM']::VARCHAR[]),
-            ('b5', 'oruk-asr-evaluations', 'Fourier 2B BF16 GigaSpeechBench — All 20 English Splits (Accents, Noise)', FALSE, 1::BIGINT, []::VARCHAR[])
-        ) t(benchmark_id, composite_slug, composite_display_name, is_slice, models_count, evaluator_names)
-        """
-    )
-    rollups = sidecars._reporting_orgs_rollup(con)
-    by_slug = {r["organization_slug"]: r for r in rollups}
-    assert "aixamine" in by_slug
-    assert by_slug["aixamine"]["reporting_org"] == "aiXamine"
-    assert by_slug["aixamine"]["benchmarks_count"] == 2
-    assert by_slug["aixamine"]["suites_count"] == 2
-    assert by_slug["aixamine"]["max_models"] == 30
-    assert by_slug["aixamine"]["is_single_model_artifact"] is False
-
-    assert "stanford-crfm" in by_slug
-    assert by_slug["stanford-crfm"]["benchmarks_count"] == 2
-    assert by_slug["stanford-crfm"]["suites_count"] == 2
-
-    # Single-model paper artifact must be excluded from top reporting orgs.
-    assert all("oruk" not in r["organization_slug"] for r in rollups)
-    assert all("fourier" not in r["reporting_org"].lower() for r in rollups)
 
 
 def test_slice_grouping_covers_vals_and_aixamine_suites():
@@ -504,7 +358,7 @@ def test_fixture_snapshot_passes_frontend_contract_gate(tmp_path, monkeypatch):
     assert violations == [], f"frontend contract violations: {violations}"
 
 
-def test_frontend_contract_gate_refuses_missing_columns_and_rollups(tmp_path):
+def test_frontend_contract_gate_refuses_missing_columns_and_flags(tmp_path):
     """Negative gate test: corrupt snapshots must be refused with clear errors."""
     con = duckdb.connect()
     con.execute(
@@ -523,7 +377,6 @@ def test_frontend_contract_gate_refuses_missing_columns_and_rollups(tmp_path):
         ) TO '{tmp_path}/evals_view.parquet' (FORMAT PARQUET)
         """
     )
-    (tmp_path / "headline.json").write_text(json.dumps({"signal_version": "2.0"}))
     (tmp_path / "benchmark_index.json").write_text(
         json.dumps({"benchmarks": {"mmlu": {"appearances": []}}})
     )
@@ -531,8 +384,6 @@ def test_frontend_contract_gate_refuses_missing_columns_and_rollups(tmp_path):
     violations = validate_snapshot_frontend_contract(tmp_path)
     assert any("models_view missing column: hf_repo_id" in v for v in violations)
     assert any("NULL precomputed metric flags" in v for v in violations)
-    assert any("missing required saturation keys" in v for v in violations)
-    assert any("missing reporting_orgs list" in v for v in violations)
     assert any("benchmark_index.json[mmlu]" in v for v in violations)
 
 

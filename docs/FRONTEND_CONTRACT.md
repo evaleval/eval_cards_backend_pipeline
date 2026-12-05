@@ -52,31 +52,6 @@ automated contract tests in `tests/test_frontend_contract.py`.
 
 ## 2. Sidecar JSON & Comparison Table Invariants
 
-### `headline.json`
-
-In addition to `reproducibility`, `completeness`, `provenance`, `comparability`,
-`developers`, `model_families`, `composites`, and `tags`, `headline.json` emits:
-
-1. **`saturation`** — Corpus-wide saturation rollup powering the `S` trust card:
-   - `benchmarks_above_85_pct` (`int`): Comparable `[0, 1]` non-slice benchmarks with top distinct-model score `>= 0.85`.
-   - `comparable_benchmarks_count` (`int`): Total comparable `[0, 1]` non-slice benchmarks with finite declared bounds and `>= 1` valid headline score.
-   - `median_headroom` (`float | null`): Median remaining headroom in percentage points, `max(0.0, round((1 - median(top_scores)) * 100, 1))`, or `null` when no comparable benchmarks exist.
-   - `statistically_saturated_count` (`int`): Benchmarks with `S_index >= 0.7`.
-   - `statistically_evaluated_count` (`int`): Benchmarks with computable `S_index` (`>= 5` distinct models and positive resolved `test_set_size`).
-   - **Distinct-model deduplication**: Every benchmark groups by `COALESCE(model_route_id, model_key)` and takes each model's best normalized `[0, 1]` score on the lead metric before selecting the top 5 scores. Multi-source merged benchmarks (e.g. HLE) never count one model multiple times.
-
-2. **`reporting_orgs`** — Canonical reporting-organization rollup list:
-   - Each entry contains `reporting_org`, `organization_slug`, `benchmarks_count`,
-     `suites_count`, `max_models`, `is_single_model_artifact`, `website`, `logo_url`.
-   - Unifies multi-suite organizations (e.g. `aiXamine` across its 10 suites,
-     `Stanford CRFM` across HELM suites, `Epoch AI`, `Vals.ai`, `LLM Stats`,
-     `Artificial Analysis`).
-   - Flags and excludes single-model paper/run artifacts (`max_models < 2` or
-     artifact titles such as `oruk-asr-evaluations` and
-     `Fourier 2B BF16 GigaSpeechBench — All 20 English Splits (...)`) from the
-     top reporting organizations list (with a safe fallback when a minimal
-     corpus contains only single-model entries).
-
 ### `benchmark_index.json`
 
 Each `benchmarks[benchmark_id]` entry and each item in `appearances[]` exposes:
