@@ -45,7 +45,7 @@ automated contract tests in `tests/test_frontend_contract.py`.
 | --- | --- |
 | `model_info.developer` | Same sources as `models_view.developer`; `NULL` when none exists. |
 | `model_info.model_url` | Same rule as `models_view.model_url`. |
-| Artificial Analysis zero-sentinels | Exact `0.0` scores on Artificial Analysis operational metrics (`blended-price-per-1m-tokens`, `price-per-1m-input-tokens`, `price-per-1m-output-tokens`, `median-output-tokens-per-second`, `median-time-to-first-token`, `median-time-to-first-answer-token`, `ttft`, `ttfa`) are converted to `NULL` in Stage D and dropped as unscored in Stage E. Legitimate non-zero values and non-AA `0.0` accuracy scores are untouched. |
+| Artificial Analysis zero-sentinels | Exact `0.0` scores on the Artificial Analysis speed and first-token metrics (`median-output-tokens-per-second`, `median-time-to-first-token`, `median-time-to-first-answer-token`) mean the endpoint was not measured; Stage D converts them to `NULL` and Stage E drops them as unscored. Prices are kept as reported, `0.0` included. Non-zero values and non-AA `0.0` scores are untouched. |
 | Throughput orientation & kind | Throughput metrics (`median-output-tokens-per-second`, `tokens-per-second`, `tok/s`, `rtfx`) resolve to `metric_kind = "throughput"` and `lower_is_better = FALSE` (higher is better). |
 
 ---
