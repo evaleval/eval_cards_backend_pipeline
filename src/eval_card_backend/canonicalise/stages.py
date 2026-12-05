@@ -8748,25 +8748,28 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
             WHERE fr.comparability_group_id IS NOT NULL
             GROUP BY fr.composite_slug, fr.benchmark_key
         ),
+        metric_kinds AS (
+            SELECT
+                benchmark_key,
+                metric_key,
+                MAX(metric_kind) FILTER (WHERE metric_kind IS NOT NULL) AS metric_kind
+            FROM fact_results
+            WHERE benchmark_key IS NOT NULL AND metric_key IS NOT NULL
+            GROUP BY benchmark_key, metric_key
+        ),
         leaderboard_metrics_agg AS (
             SELECT
                 pm.composite_slug,
                 pm.benchmark_id,
                 CAST(COUNT(*) AS INTEGER) AS metrics_count,
-                COALESCE(BOOL_OR(regexp_matches(
-                    COALESCE(pm.metric_id, '') || ' '
-                    || COALESCE(pm.metric_display_name, '') || ' '
-                    || COALESCE(pm.metric_unit, ''),
-                    '(cost|price|usd|[$]|dollar)',
-                    'i'
-                )), FALSE) AS has_cost_metric,
-                COALESCE(BOOL_OR(regexp_matches(
-                    COALESCE(pm.metric_id, '') || ' '
-                    || COALESCE(pm.metric_display_name, '') || ' '
-                    || COALESCE(pm.metric_unit, ''),
-                    '(latency|ttft|ttfa|time[_ -]?to[_ -]?first|tokens?[_ -]?per[_ -]?sec|tok/s|throughput|duration|(^|[^a-z])(ms|seconds?)([^a-z]|$))',
-                    'i'
-                )), FALSE) AS has_latency_metric,
+                -- The comparison tab-strip group of each metric, from the
+                -- same classifier and inputs `build_comparison_index` uses.
+                COALESCE(BOOL_OR(classify_metric_group_udf(
+                    mk.metric_kind, pm.metric_display_name) = 'cost'), FALSE)
+                    AS has_cost_metric,
+                COALESCE(BOOL_OR(classify_metric_group_udf(
+                    mk.metric_kind, pm.metric_display_name) IN ('latency', 'speed')), FALSE)
+                    AS has_latency_metric,
                 ARRAY_AGG(pm.metric_display_name ORDER BY pm.metric_id)
                     AS metric_names,
                 ARRAY_AGG(struct_pack(
@@ -8796,6 +8799,9 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
                     unit                   := pm.metric_unit
                 ) ORDER BY pm.metric_id) AS root_metrics
             FROM per_metric pm
+            LEFT JOIN metric_kinds mk
+              ON mk.benchmark_key = pm.benchmark_id
+             AND mk.metric_key    = pm.metric_id
             GROUP BY pm.composite_slug, pm.benchmark_id
         ),
         leaderboard_one_per_metric AS (
