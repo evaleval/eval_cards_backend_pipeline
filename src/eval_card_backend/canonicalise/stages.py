@@ -2279,6 +2279,8 @@ def stage_d_join_dims_and_flatten(
                 -- [0, inf) metric can be neither a fraction nor a percent.
                 CASE WHEN isinf(cmet.min_score) THEN NULL ELSE cmet.min_score END AS _eff_min_score,
                 CASE WHEN isinf(cmet.max_score) THEN NULL ELSE cmet.max_score END AS _eff_max_score,
+                rr.metric_config.min_score                             AS _rec_min_score,
+                rr.metric_config.max_score                             AS _rec_max_score,
                 -- Curated published-scale conversion from the registry's
                 -- rename rule, joined on the PRE-rename metric id (the rule's
                 -- own key) AND the row's source. canonical = published *
@@ -2845,6 +2847,8 @@ def stage_d_join_dims_and_flatten(
             -- Scale-classifier inputs; dropped from the emitted table below.
             j._eff_min_score,
             j._eff_max_score,
+            j._rec_min_score,
+            j._rec_max_score,
             j._scale_factor,
             j._scale_offset
         FROM judged j
@@ -2921,10 +2925,24 @@ def stage_d_join_dims_and_flatten(
         scale_class AS (
             -- Canonical-scale classification, on facts so every later stage
             -- (comparability grouping included) reads one already-canonical
-            -- number. Group-suspect, then per-row-only-where-unambiguous:
-            -- mixed groups (Vals.ai AIME: 99.583 percents next to genuine
-            -- 0.833 fractions) convert row-by-row; the 1-1.5 band under [0,1]
-            -- bounds is ambiguous and flagged, never guessed.
+            -- number. Magnitude decides first: the group max says whether a
+            -- source publishes percents or fractions, and a row converts only
+            -- where its own value is unambiguous.
+            --
+            -- Magnitude cannot read a small percent. A percent group holds
+            -- 0.833 (2 of 240 AIME attempts), 1.0 or 0 next to 99.583, and
+            -- under [0,100] bounds a weak model's whole group can stay under
+            -- 1.5. Where the record declares its range as [0, 100], that
+            -- declaration decides these two cases: every row of a percent
+            -- group divides by 100, and a [0,100]-bounded group of small
+            -- values stays as published.
+            --
+            -- A [0,1]-bounded group whose values all stay at or under 1.5
+            -- keeps the magnitude reading whatever the record declares:
+            -- aggregator records state a [0, 100] benchmark range over
+            -- scores they publish as fractions, and nothing in such a group
+            -- shows a percent. Outside the declared cases the 1-1.5 band
+            -- under [0,1] bounds is ambiguous and flagged, never guessed.
             SELECT *,
                 CASE
                     WHEN score IS NULL THEN NULL
@@ -2948,6 +2966,9 @@ def stage_d_join_dims_and_flatten(
                     -- fraction-bounded metric, percent-looking group
                     WHEN _eff_max_score <= 1.5 AND _grp_max > 1.5 THEN
                         CASE
+                            WHEN _rec_min_score = 0 AND _rec_max_score = 100 THEN
+                                CASE WHEN score / 100.0 BETWEEN _eff_min_score AND _eff_max_score
+                                     THEN 'div100' ELSE 'flagged' END
                             WHEN score > 1.5
                              AND score / 100.0
                                  BETWEEN _eff_min_score AND _eff_max_score
@@ -2957,6 +2978,12 @@ def stage_d_join_dims_and_flatten(
                                 THEN 'none'
                             ELSE 'flagged'
                         END
+                    -- percent-bounded metric, small values the record
+                    -- declares as percents
+                    WHEN _eff_min_score = 0 AND _eff_max_score = 100
+                     AND _grp_max <= 1.5
+                     AND _rec_min_score = 0 AND _rec_max_score = 100 THEN
+                        CASE WHEN score BETWEEN 0 AND 100 THEN 'none' ELSE 'flagged' END
                     -- percent-bounded metric, whole group reported as fractions
                     WHEN _eff_min_score = 0 AND _eff_max_score = 100
                      AND _grp_max <= 1.0 THEN
@@ -2999,8 +3026,8 @@ def stage_d_join_dims_and_flatten(
             FROM scale_class
         )
         SELECT * EXCLUDE (
-            _eff_min_score, _eff_max_score, _scale_factor, _scale_offset,
-            _grp_max, _scale_mult, _scale_off
+            _eff_min_score, _eff_max_score, _rec_min_score, _rec_max_score,
+            _scale_factor, _scale_offset, _grp_max, _scale_mult, _scale_off
         ),
             score          * _scale_mult + _scale_off AS score_canonical,
             score_se       * abs(_scale_mult)         AS score_se_canonical,
