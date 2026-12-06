@@ -281,7 +281,7 @@ def _cmd_datafix_build_aa_zero_price(args: argparse.Namespace) -> int:
         return status
 
     print(f"  records listed: {len(table['patches'])}, "
-          f"price results listed: {sum(len(v) for v in table['patches'].values())}")
+          f"price results listed: {sum(len(v['prices']) for v in table['patches'].values())}")
     for label, count in diagnostics["listed"].items():
         print(f"  listed, {label}: {count}")
     for reason, count in diagnostics["kept_zero_prices"].items():

@@ -8,27 +8,26 @@ developer that is a fragment of the name: "I-JEPA ViT-H/14" becomes
 developer `i-jepa-vit-h`, and "Claude Opus 4.5 (w/ tools)" becomes
 `claude-opus-4.5-w`.
 
-The evidence is inside the record. The developer is withdrawn when all of
-these hold:
+The record shows the cut: `model_info.name` contains a `/`, `model_info.id`
+is `slug(text before the first '/')` + `/` + `slug(whole name)`, where
+`slug` lowercases and turns every run of characters other than letters,
+digits and `.` into one `-`, and `model_info.developer` equals that
+namespace, ignoring case. The cut text is a developer only when it names
+one, as it does in a repo id ("nvidia/canary-1b-flash") or a leaderboard's
+`org/model` ("sophea/asr-k1 (preview)"). It is withdrawn when it is shown
+to name none:
 
-- `model_info.name` contains a `/`;
-- `model_info.id` is `slug(text before the first '/')` + `/` +
-  `slug(whole name)`, where `slug` lowercases and turns every run of
-  characters other than letters, digits and `.` into one `-`;
-- `model_info.developer` equals that namespace, ignoring case;
-- the name cannot be a Hugging Face `owner/repo`: the text before the `/`
-  holds a character an owner name cannot (a space, a bracket), or the text
-  after it starts with a digit or a space, as an image-patch size does
-  ("ViT-H/14").
+- the text before the `/` holds a character a Hugging Face owner name
+  cannot (a space, a bracket): the record alone shows it is no account;
+- or its namespace is in `TABLE_NAME`, the namespaces that at
+  `SOURCE_REVISION` were no Hub account or an account with no public model,
+  held no Hub repo of the stated name and were no registry org ("ViT-B",
+  "SiT-XL", "DRCT", "Branching").
 
-The last condition keeps a name that is a real repo id ("nvidia/canary-1b-flash",
-"usefulsensors/moonshine-tiny"), whose namespace is its developer. At
-`SOURCE_REVISION` the cut shape matches 640 `paperswithcode` model ids; the
-rule withdraws 623, none of whose namespaces the registry knows as an org
-and none of which is a model on the Hub. It keeps 17: 14 are Hub repos or
-Hub owners, and 3 ("DRCT/Conv-B", "DRCT/UnivFD", "Branching/Merging CNN +
-...") are cuts the record cannot tell from a repo id. A name with no `/` is
-never touched, whatever its namespace looks like (`ICT-TIME-and-Querit/...`).
+A repo id may begin with a digit ("CausalLM/14B"), so nothing in a name
+whose text before the `/` can be an owner tells a cut from a repo id; such
+a name not in the table keeps its developer. A name with no `/` is never
+touched, whatever its namespace looks like (`ICT-TIME-and-Querit/...`).
 Clearing removes the key, which the typed `eee_raw` struct stores exactly as
 a record that never stated a developer, so the model is published with no
 developer.
@@ -42,59 +41,58 @@ from typing import Any
 
 from eval_card_backend.datafix.core import (
     PatchEvent,
-    canonical_json,
+    load_table,
     set_pointer,
-    sha256_text,
+    vendored_sha256,
 )
 
 FIX_ID = "paperswithcode_name_cut_developer"
 SOURCE_CONFIG = "paperswithcode"
+TABLE_NAME = "paperswithcode_cut_namespaces.json"
 
-# The evaleval/EEE_datastore revision the rule was checked against.
+# The evaleval/EEE_datastore revision the namespaces were read at.
 SOURCE_REVISION = "0337090c95406ef3eaaf376c689887d38de2b9b0"
 
 POINTER = "/model_info/developer"
-EVIDENCE = "developer_cut_from_model_name"
+EVIDENCE_NOT_AN_OWNER = "developer_cut_from_model_name"
+EVIDENCE_NO_DEVELOPER = "cut_namespace_names_no_developer"
 _SLUG_RUN = re.compile(r"[^a-z0-9.]+")
 _OWNER = re.compile(r"[A-Za-z0-9._-]+")
-_NOT_A_REPO_NAME = re.compile(r"[\s0-9]")
 
 
 def evidence_sha256() -> str:
-    """Checksum of the rule's constants, which stand in for a patch table."""
-    return sha256_text(canonical_json({
-        "pointer": POINTER,
-        "slug_run": _SLUG_RUN.pattern,
-        "owner": _OWNER.pattern,
-        "not_a_repo_name": _NOT_A_REPO_NAME.pattern,
-        "source_revision": SOURCE_REVISION,
-    }))
+    """Checksum of the vendored namespace table."""
+    return vendored_sha256(TABLE_NAME)
 
 
 def _slug(text: str) -> str:
     return _SLUG_RUN.sub("-", text.lower()).strip("-")
 
 
-def _developer_is_cut_from_name(model_info: Any) -> bool:
+def _cut_evidence(model_info: Any, namespaces: frozenset[str]) -> str | None:
     if not isinstance(model_info, dict):
-        return False
+        return None
     name, model_id, developer = (
         model_info.get("name"), model_info.get("id"), model_info.get("developer")
     )
     if not all(isinstance(v, str) for v in (name, model_id, developer)):
-        return False
+        return None
     if "/" not in name or "/" not in model_id:
-        return False
+        return None
     namespace, tail = model_id.split("/", 1)
-    before, after = name.split("/", 1)
+    before = name.split("/", 1)[0]
     cut = _slug(before)
     if not (
         namespace.lower() == cut
         and tail.lower() == _slug(name)
         and developer.lower() == cut
     ):
-        return False
-    return not _OWNER.fullmatch(before) or bool(_NOT_A_REPO_NAME.match(after))
+        return None
+    if not _OWNER.fullmatch(before):
+        return EVIDENCE_NOT_AN_OWNER
+    if cut in namespaces:
+        return EVIDENCE_NO_DEVELOPER
+    return None
 
 
 class PaperswithcodeNameCutDeveloper:
@@ -102,16 +100,17 @@ class PaperswithcodeNameCutDeveloper:
     source_config = SOURCE_CONFIG
     source_config_revision = SOURCE_REVISION
 
-    @property
-    def table_sha256(self) -> str:
-        return evidence_sha256()
+    def __init__(self, table: dict[str, Any]) -> None:
+        self._namespaces = frozenset(table["namespaces"])
+        self.table_sha256 = table["_table_sha256"]
 
     def apply(
         self, record: dict[str, Any]
     ) -> tuple[dict[str, Any] | None, list[PatchEvent], Counter]:
         counters: Counter = Counter()
         model_info = record.get("model_info")
-        if not _developer_is_cut_from_name(model_info):
+        evidence = _cut_evidence(model_info, self._namespaces)
+        if evidence is None:
             return None, [], counters
         counters[f"{FIX_ID}:withdrawn"] += 1
         event = PatchEvent(
@@ -122,7 +121,7 @@ class PaperswithcodeNameCutDeveloper:
             pointer=POINTER,
             old=model_info["developer"],
             new=None,
-            evidence=EVIDENCE,
+            evidence=evidence,
         )
         patched = copy.deepcopy(record)
         set_pointer(patched, POINTER, None)
@@ -139,9 +138,10 @@ def build() -> PaperswithcodeNameCutDeveloper:
     model's namespace and `model_info.developer` from the text before the
     first `/` of its name when the source names no organisation, so
     "DINOv2 (ViT-g/14)" is filed under developer `dinov2-vit-g`. It should
-    leave the developer empty when the source gives none; until it does,
-    a cut whose name looks like a repo id ("DRCT/Conv-B") stays.
+    leave the developer empty when the source gives none; until it does, a
+    cut whose text can be an owner name and whose namespace the table does
+    not hold keeps its developer.
     Remove when: the pinned datastore holds no `paperswithcode` record whose
     developer this rule withdraws, so a run reports `withdrawn: 0`.
     """
-    return PaperswithcodeNameCutDeveloper()
+    return PaperswithcodeNameCutDeveloper(load_table(TABLE_NAME))

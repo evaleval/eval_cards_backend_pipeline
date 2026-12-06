@@ -82,9 +82,12 @@ def _own(counters) -> dict:
     return {k: v for k, v in counters.items() if k.startswith(FIX_ID) and v}
 
 
-def _fix(patches: dict[str, dict[str, str]]) -> aa_zero_placeholders.AaZeroPlaceholders:
+def _fix(patches: dict[str, dict[str, str]], model_id: str = "acme/model"
+         ) -> aa_zero_placeholders.AaZeroPlaceholders:
     return aa_zero_placeholders.AaZeroPlaceholders({
-        "source": {"revision": "deadbeef"}, "patches": patches, "_table_sha256": "x",
+        "source": {"revision": "deadbeef"},
+        "patches": {e: {"model_id": model_id, "prices": p} for e, p in patches.items()},
+        "_table_sha256": "x",
     })
 
 
@@ -124,6 +127,17 @@ def test_a_listed_zero_price_goes_even_next_to_measured_speed():
         f"{FIX_ID}:removed:price_zero_provider_charges": 2,
         f"{FIX_ID}:removed:price_zero_site_shows_no_zero": 1,
     }
+
+
+def test_a_listed_evaluation_id_of_another_model_keeps_its_zero_price():
+    record = _record([(INPUT, 0.0), (SPEED, 40.0), (TTFT, 0.3), (TTFA, 0.3)])
+
+    patched, events, counters = _fix(
+        {"aa/m/1": {INPUT: "site_shows_no_zero"}}, model_id="acme/other"
+    ).apply(record)
+
+    assert patched is None and events == []
+    assert counters == {f"{FIX_ID}:kept_zero_price": 1}
 
 
 def test_a_listed_price_that_is_no_longer_zero_is_kept_and_counted_stale():
@@ -210,10 +224,10 @@ def test_the_table_lists_the_zero_prices_the_site_shows_were_not_zero(tmp_path):
     table, diagnostics = builders.build_aa_zero_price_table(tmp_path / "eee", "deadbeef", captures)
 
     assert table["patches"] == {
-        "aa/e/1": {INPUT: "site_shows_no_zero"},
-        "aa/p/1": {INPUT: "site_shows_no_zero"},
-        "aa/r/1": {INPUT: "site_shows_no_zero"},
-        "aa/u/0": {INPUT: "site_lists_no_host"},
+        "aa/e/1": {"model_id": "acme/e", "prices": {INPUT: "site_shows_no_zero"}},
+        "aa/p/1": {"model_id": "acme/p", "prices": {INPUT: "site_shows_no_zero"}},
+        "aa/r/1": {"model_id": "acme/r", "prices": {INPUT: "site_shows_no_zero"}},
+        "aa/u/0": {"model_id": "acme/u", "prices": {INPUT: "site_lists_no_host"}},
     }
     assert [c["day"] for c in table["site_captures"]] == [
         "2026-04-11", "2026-06-30", "2026-08-01", "2026-08-20",
@@ -241,23 +255,26 @@ def test_the_table_lists_the_zero_prices_the_site_shows_were_not_zero(tmp_path):
     assert next_diagnostics["kept_zero_prices"]["current_endpoint"] == 2
 
 
-def test_the_table_lists_a_zero_price_a_provider_charges_for(tmp_path):
+def test_the_table_lists_an_old_endpoint_zero_price_a_provider_charges_for(tmp_path):
+    """A current-endpoint 0.0 is the source's own statement, so a provider's
+    price does not list it."""
     phi = "9f873c2f-2c2d-4ccb-9e1b-71bf61b052be"
     records = [
         _record([(INPUT, 0.0), (SPEED, 45.0), (TTFT, 0.3), (TTFA, 0.3)], "aa/phi/1",
                 "azure/phi-4-mini", day="2026-04-11", uuid=phi),
-        _record([(INPUT, 0.0)], "aa/grok/1", "spacexai/grok-3-mini-reasoning",
-                day="2026-11-28", endpoint=NEW, uuid="ff9bc5e5-a02f-4270-983e-4b3f834f3363"),
+        _record([(INPUT, 0.0)], "aa/phi/2", "azure/phi-4-mini",
+                day="2026-11-28", endpoint=NEW, uuid=phi),
     ]
     write_eee_datastore(tmp_path / "eee", [
         (CONFIG, f"{i}.json", json.dumps(r)) for i, r in enumerate(records)
     ])
 
-    table, _ = builders.build_aa_zero_price_table(tmp_path / "eee", "deadbeef", [])
+    table, diagnostics = builders.build_aa_zero_price_table(tmp_path / "eee", "deadbeef", [])
 
     assert table["patches"] == {
-        "aa/phi/1": {INPUT: "provider_charges"}, "aa/grok/1": {INPUT: "provider_charges"},
+        "aa/phi/1": {"model_id": "azure/phi-4-mini", "prices": {INPUT: "provider_charges"}},
     }
+    assert diagnostics["kept_zero_prices"] == {"current_endpoint": 1}
 
 
 def test_the_rule_runs_only_for_artificial_analysis():

@@ -50,6 +50,9 @@ def _record(name: str, model_id: str, developer: str | None, evaluation_id: str 
     ("PixelU-H/32", "pixelu-h/pixelu-h-32", "pixelu-h"),
     ("M2D/0.7", "m2d/m2d-0.7", "m2d"),
     ("w/ LWM RL on Qwen3.5-35B-A3B-SFT", "w/w-lwm-rl-on-qwen3.5-35b-a3b-sft", "w"),
+    ("DRCT/Conv-B", "drct/drct-conv-b", "drct"),
+    ("Branching/Merging CNN + Homogeneous Vector Capsules",
+     "branching/branching-merging-cnn-homogeneous-vector-capsules", "branching"),
 ])
 def test_withdraws_a_developer_cut_from_the_name(name, model_id, developer):
     record = _record(name, model_id, developer)
@@ -75,6 +78,9 @@ def test_withdraws_a_developer_cut_from_the_name(name, model_id, developer):
     ("usefulsensors/moonshine-tiny", "usefulsensors/usefulsensors-moonshine-tiny",
      "usefulsensors"),
     ("sophea/asr-k1 (preview)", "sophea/sophea-asr-k1-preview", "sophea"),
+    # A repo name may begin with a digit; a namespace the table does not
+    # hold keeps its developer.
+    ("CausalLM/14B", "causallm/causallm-14b", "causallm"),
     # The source named an organisation that is not the cut.
     ("I-JEPA ViT-H/14", "i-jepa-vit-h/i-jepa-vit-h-14", "Meta"),
 ])
@@ -82,6 +88,18 @@ def test_keeps_a_developer_the_source_states(name, model_id, developer):
     patched, events, _ = fix.build().apply(_record(name, model_id, developer))
 
     assert patched is None and events == []
+
+
+def test_each_withdrawal_names_its_evidence():
+    fix_ = fix.build()
+
+    def evidence(name, model_id, developer):
+        return fix_.apply(_record(name, model_id, developer))[1][0].evidence
+
+    assert evidence("I-JEPA ViT-H/14", "i-jepa-vit-h/i-jepa-vit-h-14", "i-jepa-vit-h") == (
+        fix.EVIDENCE_NOT_AN_OWNER
+    )
+    assert evidence("ViT-B/14", "vit-b/vit-b-14", "vit-b") == fix.EVIDENCE_NO_DEVELOPER
 
 
 def test_stage_a_withdraws_it_only_with_the_overlay_on(tmp_path):

@@ -26,7 +26,8 @@ from eval_card_backend.datafix.core import fingerprint, load_table
 VALS_TABLE_SHA = "9a7db160a1d790342b152368b28d59cbf38f463fffdee7af8594ed01f8adb889"
 HARNESS_TABLE_SHA = "078fea2ac53b27c29a0929e0ada70c34c9b27f53d399b8cebc3d870757d8cfd0"
 ARC_TABLE_SHA = "3a8361696b78989930897c47c293fd8ff11532317711ff2d6802cd544b23a29f"
-AA_ZERO_TABLE_SHA = "c367e184487ce5949e77ba49836277349f2640661cd8c8be87fb239f101a23e1"
+AA_ZERO_TABLE_SHA = "ff862a1c3ba845292e4a0b1a3fe8c2ea7dd92ba83cce9e8341b588f33a845aaa"
+PWC_NAMESPACE_TABLE_SHA = "6e78679b59500f619bae69b47fb943fee46e142257b5ab7975f334ef4c095acf"
 PLAN_RULE_SHA = "5cdb3e44e3dd84b027b2b3814c3386898f39e7bfc71777c53c3cd2e3e4c613aa"
 
 
@@ -180,21 +181,35 @@ def test_the_aa_zero_price_table_is_the_reviewed_one():
 
     assert table["_table_sha256"] == AA_ZERO_TABLE_SHA
     assert table["fix_id"] == aa_zero_placeholders.FIX_ID
-    # 54,247 zero prices in 18,083 records: 53,478 the site shows were not
-    # 0, 423 of models the site listed with no host on the record's date,
-    # and 346 of three models a provider charges for.
-    assert len(table["patches"]) == 18083
-    labels = [label for by_metric in table["patches"].values() for label in by_metric.values()]
-    assert len(labels) == 54247
-    assert labels.count("provider_charges") == 346
+    # 54,243 old-endpoint zero prices in 18,081 records: 53,478 the site
+    # shows were not 0, 423 of models the site listed with no host on the
+    # record's date, and 342 of two models a provider charges for.
+    assert len(table["patches"]) == 18081
+    labels = [label for entry in table["patches"].values() for label in entry["prices"].values()]
+    assert len(labels) == 54243
+    assert labels.count("provider_charges") == 342
     assert labels.count("site_lists_no_host") == 423
     assert set(labels) == {"site_shows_no_zero", "site_lists_no_host", "provider_charges"}
-    listed = {m for by_metric in table["patches"].values() for m in by_metric}
+    listed = {m for entry in table["patches"].values() for m in entry["prices"]}
     assert listed <= set(aa_zero_placeholders.PRICE_METRICS)
     assert table["provider_prices"] == aa_zero_placeholders.PROVIDER_PRICES
     early = [c["day"] for c in table["site_captures"]
              if c["day"] < aa_zero_placeholders.SITE_STATES_MISSING_FROM]
     assert early == ["2026-04-11"]
+
+
+# --- paperswithcode_name_cut_developer -------------------------------------
+
+
+def test_the_cut_namespace_table_is_the_reviewed_one():
+    table = load_table(paperswithcode_name_cut_developer.TABLE_NAME)
+
+    assert table["_table_sha256"] == PWC_NAMESPACE_TABLE_SHA
+    assert table["fix_id"] == paperswithcode_name_cut_developer.FIX_ID
+    # 73 namespaces the adapter cut from 103 model names whose text before
+    # the `/` can be an owner name.
+    assert len(table["namespaces"]) == 73
+    assert table["namespaces"] == sorted(set(table["namespaces"]))
 
 
 # --- inspect_plan_config ----------------------------------------------------
@@ -218,7 +233,7 @@ def test_the_in_record_rule_is_the_reviewed_one():
 
 def test_the_overlay_fingerprint_follows_the_tables():
     assert fingerprint() == (
-        "cd39a0f4823aa9d30bf21022fa6c11fab8415cb7541df5806d72fdaf384cf29a"
+        "52c289a098ddba86bdcb79af71c96acf70ce54529709aabe3bf1fbd5c140fecb"
     )
 
 
@@ -228,7 +243,8 @@ def test_the_overlay_fingerprint_follows_the_tables():
 def test_the_registry_states_each_table_s_own_checksum():
     """A run that fills nothing reports from the registry alone, so what it
     reports has to be what the vendored bytes say."""
-    for module in (vals_ai, hfopenllm_v2, arc_agi, aa_zero_placeholders):
+    for module in (vals_ai, hfopenllm_v2, arc_agi, aa_zero_placeholders,
+                   paperswithcode_name_cut_developer):
         assert module.evidence_sha256() == load_table(module.TABLE_NAME)[
             "_table_sha256"
         ], module.FIX_ID
@@ -247,6 +263,9 @@ def test_the_registry_states_each_evidence_revision_the_tables_record():
     ]
     assert aa_zero_placeholders.SOURCE_REVISION == load_table(
         aa_zero_placeholders.TABLE_NAME
+    )["source"]["revision"]
+    assert paperswithcode_name_cut_developer.SOURCE_REVISION == load_table(
+        paperswithcode_name_cut_developer.TABLE_NAME
     )["source"]["revision"]
     assert inspect_plan_config.SOURCE_REVISION == (
         inspect_plan_config.CHECKED_AT_REVISION

@@ -1015,7 +1015,7 @@ def build_aa_zero_price_table(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Table + diagnostics for the 0.0 prices the AA zero rule removes.
 
-    Lists, per evaluation_id and price, a 0.0 the source's site shows was
+    Lists, per evaluation_id (with the record's model id) and price, a 0.0 the source's site shows was
     not 0 (`site_shows_no_zero`): an old-endpoint record dated on or after
     `SITE_STATES_MISSING_FROM`, where the last capture listing the model on
     or before that day and the first on or after it both show the price
@@ -1024,38 +1024,42 @@ def build_aa_zero_price_table(
     before that day is listed when a capture of the same day embeds the
     site's host rows, mentions the model, and has no host row for it
     (`site_lists_no_host`): no provider offered the model, so its price is
-    the 0 the site then wrote for missing. Also lists a 0.0 price of a
-    model in `PROVIDER_PRICES` dated on or after the day the provider
-    started charging (`provider_charges`). Every other 0.0 price is kept,
-    and the diagnostics count it by why.
+    the 0 the site then wrote for missing. Also lists a 0.0 price of an
+    old-endpoint record of a model in `PROVIDER_PRICES` dated on or after
+    the day the provider started charging (`provider_charges`). Every other
+    0.0 price, and every one from the current endpoint, is kept, and the
+    diagnostics count it by why.
     """
     fix = aa_zero_placeholders
     patches: dict[str, dict[str, str]] = defaultdict(dict)
+    models: dict[str, str] = {}
     kept: Counter = Counter()
     for _, record in iter_config_records(Path(eee_root), fix.SOURCE_CONFIG):
         evaluation_id = record.get("evaluation_id")
-        if not isinstance(evaluation_id, str):
+        model_id = (record.get("model_info") or {}).get("id")
+        if not isinstance(evaluation_id, str) or not isinstance(model_id, str):
             continue
         zeros = [m for _, m, s in fix.metric_scores(record)
                  if m in fix.PRICE_METRICS and fix.is_placeholder(s)]
         if not zeros:
             continue
-        day = _aa_record_day(record)
-        details = (record.get("model_info") or {}).get("additional_details") or {}
-        uuid, slug = details.get("raw_model_id"), details.get("raw_model_slug")
-        provider = fix.PROVIDER_PRICES.get(uuid)
-        if provider is not None and day is not None and day >= provider["charged_from"]:
-            for metric_id in zeros:
-                patches[evaluation_id][metric_id] = "provider_charges"
-            continue
+        models[evaluation_id] = model_id
         endpoint = ((record.get("source_metadata") or {}).get("additional_details") or {}).get(
             "api_endpoint"
         )
         if endpoint != fix.OLD_ENDPOINT:
             kept["current_endpoint"] += len(zeros)
             continue
+        day = _aa_record_day(record)
         if day is None:
             kept["undated"] += len(zeros)
+            continue
+        details = (record.get("model_info") or {}).get("additional_details") or {}
+        uuid, slug = details.get("raw_model_id"), details.get("raw_model_slug")
+        provider = fix.PROVIDER_PRICES.get(uuid)
+        if provider is not None and day >= provider["charged_from"]:
+            for metric_id in zeros:
+                patches[evaluation_id][metric_id] = "provider_charges"
             continue
         if day < fix.SITE_STATES_MISSING_FROM:
             same_day = next((c for c in captures if c["day"] == day and c["hosts"]), None)
@@ -1095,7 +1099,10 @@ def build_aa_zero_price_table(
         "source": {"dataset": EEE_DATASET, "revision": eee_revision},
         "site_captures": [{"day": c["day"], "urls": c["urls"]} for c in captures],
         "provider_prices": fix.PROVIDER_PRICES,
-        "patches": {e: dict(sorted(v.items())) for e, v in sorted(patches.items())},
+        "patches": {
+            e: {"model_id": models[e], "prices": dict(sorted(v.items()))}
+            for e, v in sorted(patches.items())
+        },
     }
     diagnostics = {
         "fix_id": fix.FIX_ID,

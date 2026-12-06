@@ -11,7 +11,8 @@ placeholders from stated values:
 - a median output speed, time to first token or time to first answer token
   of exactly 0.0 is removed. No served model has one, and at the revision
   named by `SOURCE_REVISION` the three are always 0.0 together;
-- a 0.0 price is removed when the vendored table `TABLE_NAME` lists it.
+- a 0.0 price is removed when the vendored table `TABLE_NAME` lists it
+  under the record's evaluation id and model id.
   `builders.build_aa_zero_price_table` lists a 0.0 price of an old-endpoint
   record when the source's own site shows the price was not 0: in the site
   captures dated `SITE_STATES_MISSING_FROM` or later, the last capture
@@ -23,13 +24,13 @@ placeholders from stated values:
   capture of the same day lists the model with no host row: no provider
   offered it, so there was no price to state. Any other earlier record, or
   one no capture brackets, is kept as the source states it. It also lists
-  a 0.0 price that `PROVIDER_PRICES` shows the provider charging for on
-  that date.
+  an old-endpoint 0.0 price that `PROVIDER_PRICES` shows the provider
+  charging for on that date.
 
-The old endpoint produces no more records, so the old-endpoint part of the
-table covers a closed set. A rebuild at a later datastore revision lists
-the same old-endpoint results, and every new 0.0 price, from the current
-endpoint, is kept unless a provider price lists it.
+The table lists old-endpoint records only, and the old endpoint produces no
+more records, so it covers a closed set: a rebuild at a later datastore
+revision lists the same results, and every new 0.0 price, from the current
+endpoint, is kept as the source states it.
 
 A removed result leaves the list. Stage A records the source index of each
 kept result, so its `fact_id` is the one it has without the overlay.
@@ -67,10 +68,10 @@ PRICE_METRICS = (
 )
 PLACEHOLDER = 0.0
 
-# Models whose 0.0 price is Artificial Analysis's unfilled row for a
-# provider that charges for them, keyed by the source's model uuid
-# (`model_info.additional_details.raw_model_id`). A 0.0 price of such a
-# model dated on or after `charged_from` is listed. The prices are the
+# Models whose old-endpoint 0.0 price is Artificial Analysis's unfilled row
+# for a provider that charges for them, keyed by the source's model uuid
+# (`model_info.additional_details.raw_model_id`). An old-endpoint 0.0 price
+# of such a model dated on or after `charged_from` is listed. The prices are the
 # provider's retail meters, per 1M tokens.
 _AZURE_RETAIL = "https://prices.azure.com/api/retail/prices?$filter="
 PROVIDER_PRICES: dict[str, dict[str, Any]] = {
@@ -87,13 +88,6 @@ PROVIDER_PRICES: dict[str, dict[str, Any]] = {
         "provider": "Microsoft Azure", "input": 0.08, "output": 0.32,
         "charged_from": "2025-02-01",
         "url": _AZURE_RETAIL + "productName eq 'Azure Phi Models'",
-    },
-    # Grok 3 mini reasoning: the source's only host since November is Azure,
-    # whose meters Grok-3 Mini Inp/Outp glbl Tokens charge for it.
-    "ff9bc5e5-a02f-4270-983e-4b3f834f3363": {
-        "provider": "Microsoft Azure", "input": 0.25, "output": 1.27,
-        "charged_from": "2025-06-01",
-        "url": _AZURE_RETAIL + "contains(meterName, 'Grok')",
     },
 }
 
@@ -133,7 +127,7 @@ class AaZeroPlaceholders:
 
     def __init__(self, table: dict[str, Any]) -> None:
         self._table = table
-        self._listed: dict[str, dict[str, str]] = table["patches"]
+        self._listed: dict[str, dict[str, Any]] = table["patches"]
 
     @property
     def source_config_revision(self) -> str:
@@ -148,7 +142,9 @@ class AaZeroPlaceholders:
     ) -> tuple[dict[str, Any] | None, list[PatchEvent], Counter]:
         counters: Counter = Counter()
         evaluation_id = record.get("evaluation_id")
-        listed = self._listed.get(evaluation_id, {})
+        entry = self._listed.get(evaluation_id)
+        model_id = (record.get("model_info") or {}).get("id")
+        listed = entry["prices"] if entry and entry["model_id"] == model_id else {}
         removed: list[tuple[int, Any, str]] = []
         for idx, metric_id, score in metric_scores(record):
             if metric_id in PERFORMANCE_METRICS:
