@@ -4,9 +4,10 @@ The old Artificial Analysis endpoint (`/api/v2/data/llms/models`) answered
 0 for a performance or price field it had no value for, and the
 `artificial_analysis` cron adapter wrote that 0.0 as served. The endpoint
 was retired on 2026-11-04 (it now answers HTTP 410); its last record in the
-datastore is from that day. The current endpoint leaves a missing value out,
-so a 0.0 there is a value the source states. Two rules separate the
-placeholders from stated values:
+datastore is from that day. A 0.0 price from the current endpoint is kept
+as the source states it: no saved evidence shows that endpoint writing 0
+for a missing value. Two rules separate the placeholders from stated
+values:
 
 - a median output speed, time to first token or time to first answer token
   of exactly 0.0 is removed. No served model has one, and at the revision
