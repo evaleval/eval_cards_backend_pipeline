@@ -129,7 +129,10 @@ miss_examples: dict[str, Counter[str]] = defaultdict(Counter)
 # one, but it is not a model anyone is evaluating: counting its misses as
 # evaluated-model misses made a run with three unregistered judges look like a
 # run with three unidentified subjects, and hid real model misses behind them.
-_COUNTED_SEPARATELY: dict[str, str] = {"judge_model": "model"}
+# A model id's namespace is resolved as an org for the model's developer; most
+# are community uploaders the registry has no row for, so their misses are not
+# evaluator-org misses either.
+_COUNTED_SEPARATELY: dict[str, str] = {"judge_model": "model", "developer_org": "org"}
 exception_seen: set[tuple[str, str]] = set()
 exception_counter: Counter[tuple[str, str]] = Counter()
 
@@ -766,21 +769,70 @@ def derive_metric_meta_udf_body(
     )
 
 
-_PARAM_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*([tmb])\b", re.IGNORECASE)
+# A size token: digits and a `T`/`B`/`M` unit, not glued to letters, digits
+# or a `.` on either side, so `A3B`, `BF16` and the fraction of `A2.5B` are
+# never sizes. `_` counts as a delimiter. `10_7b` reads as 10.7B, `_` standing
+# for the decimal point, unless the integer part itself follows a `_`
+# (`v9_2_14B` is a version then 14B).
+_PARAM_RE = re.compile(
+    r"(?<![a-z0-9.])(?:(\d+)_(\d+)|(\d+(?:\.\d+)?))\s*([tmb])(?![a-z0-9])",
+    re.IGNORECASE,
+)
 _PARAM_MULTIPLIERS = {"t": 1000, "b": 1, "m": 0.001}
+# A count followed by what it counts is a data size or a training length
+# (`50b-tokens`, `2.5b-data`, `0.35M fine-tuning`), never the model's size.
+_DATA_COUNT_RE = re.compile(
+    r"[\s_-]*(?:tokens?|toks|data|pairs|samples|images|words|steps?|iters?|iterations|fine[\s_-]?tuning)\b",
+    re.IGNORECASE,
+)
+# A whole number glued to a word other than a `v` version, just before the
+# `_` that precedes a whole size token: `lareneg1_78B` is 1.78B and
+# `llama31_8B` is 8B, so the name does not say which. A `.` on either side
+# rules out the decimal reading (`qwen3.8_27b`, `dolma3_8.9B`).
+_GLUED_NUMBER_BEFORE_RE = re.compile(r"(?<![vV\d.])(?<=[A-Za-z])\d+_$")
 
 
 def extract_params_billions_py(model_name: str | None) -> float | None:
-    """Best-effort parameter count extraction from a model name string."""
+    """Best-effort parameter count extraction from a model name string.
+
+    Only the part after the last `/` is read: the namespace names an org
+    (`1024m/PHI-4-Hindi`). A `B`/`T` token wins over an `M` token (`7B ...
+    1M` is a 7B model with a 1M-token context), and a token set off by
+    spaces or hyphens wins over one touching a `_` (`8B-...-Iter1_bt_2b` is
+    8B). An `M` token of exactly 1 is the context tag (`1M`), not a size. A
+    count followed by `tokens`, `data`, `pairs`, `steps`, `fine-tuning`
+    and the like is a data size or a training length.
+    A whole token after `<word><whole number>_` is not read: the number may
+    be its integer part (`lareneg1_78B`) or a version (`llama31_8B`).
+    """
     if not model_name:
         return None
-    matches = list(_PARAM_RE.finditer(model_name))
-    if not matches:
-        return None
-    last = matches[-1]
-    value = float(last.group(1))
-    unit = last.group(2).lower()
-    return value * _PARAM_MULTIPLIERS[unit]
+    name = model_name.rsplit("/", 1)[-1]
+    ranked: dict[tuple[bool, bool], list[float]] = {}
+    for match in _PARAM_RE.finditer(name):
+        unit = match.group(4).lower()
+        follows_underscore = match.start() > 0 and name[match.start() - 1] == "_"
+        if match.group(1) is not None and not follows_underscore:
+            value = float(f"{match.group(1)}.{match.group(2)}")
+            touches_underscore = False
+        else:
+            value = float(match.group(2) if match.group(1) is not None else match.group(3))
+            touches_underscore = match.group(1) is not None or follows_underscore
+        touches_underscore = touches_underscore or name[match.end():match.end() + 1] == "_"
+        if value == 0 or (unit == "m" and value == 1):
+            continue
+        if _DATA_COUNT_RE.match(name, match.end()):
+            continue
+        if (follows_underscore and "." not in match.group(0)
+                and _GLUED_NUMBER_BEFORE_RE.search(name, 0, match.start())):
+            continue
+        ranked.setdefault((unit != "m", not touches_underscore), []).append(
+            value * _PARAM_MULTIPLIERS[unit]
+        )
+    for rank in ((True, True), (True, False), (False, True), (False, False)):
+        if ranked.get(rank):
+            return ranked[rank][-1]
+    return None
 
 
 _BENCHMARK_PRIORITY_TIERS: tuple[tuple[int, re.Pattern[str]], ...] = (

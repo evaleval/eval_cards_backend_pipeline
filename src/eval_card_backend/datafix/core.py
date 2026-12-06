@@ -16,7 +16,10 @@ Doctrine, enforced by every applier:
 - write only source-attested metadata fields; narrowly identified obsolete
   adapter defaults may be corrected, with the old value in the event ledger;
   provenance lives in the evidence tables and `snapshot_meta.datafix`;
-- ambiguity leaves the value missing and is counted.
+- ambiguity leaves the value missing and is counted;
+- a result the source's own records show to be a placeholder for a missing
+  value is removed, with its old value in the event ledger, since the
+  schema has no missing score.
 
 Every fix reads the record as it arrived, so what one fills can never
 read to another as a value that was already there. Two fixes proposing
@@ -181,7 +184,9 @@ def pointer_value(record: dict[str, Any], pointer: str) -> tuple[str, Any]:
 
 
 def set_pointer(record: dict[str, Any], pointer: str, value: Any) -> None:
-    """Set an already checked dictionary leaf (None explicitly clears it)."""
+    """Set an already checked leaf. None clears a dictionary key, or removes
+    a list element, which shifts the elements after it; Stage A keeps each
+    kept result's source index (`surviving_result_indices`)."""
     parts = pointer.strip("/").split("/")
     node: Any = record
     for part in parts[:-1]:
@@ -191,10 +196,48 @@ def set_pointer(record: dict[str, Any], pointer: str, value: Any) -> None:
             if node.get(part) is None:
                 node[part] = {}
             node = node[part]
-    if value is None:
+    if isinstance(node, list):
+        if value is None:
+            del node[int(parts[-1])]
+        else:
+            node[int(parts[-1])] = value
+    elif value is None:
         node.pop(parts[-1], None)
     else:
         node[parts[-1]] = value
+
+
+def _removes_list_element(event: "PatchEvent") -> bool:
+    return event.new is None and event.pointer.rsplit("/", 1)[-1].isdigit()
+
+
+def surviving_result_indices(
+    record: dict[str, Any], events: Iterable["PatchEvent"]
+) -> list[int] | None:
+    """The source index of each result left after the events' removals, in
+    order, or None when nothing was removed. `record` is the record as it
+    arrived. A fact is named by its result's source index, so removing one
+    result renames no other."""
+    removed = {
+        int(event.pointer.rsplit("/", 1)[-1])
+        for event in events
+        if _removes_list_element(event)
+        and event.pointer.startswith("/evaluation_results/")
+    }
+    if not removed:
+        return None
+    return [
+        idx for idx in range(len(record.get("evaluation_results") or []))
+        if idx not in removed
+    ]
+
+
+def _application_order(event: "PatchEvent") -> tuple[int, int]:
+    """Writes first, then list-element removals from the highest index
+    down, so no removal moves an element another event still points at."""
+    if _removes_list_element(event):
+        return (1, -int(event.pointer.rsplit("/", 1)[-1]))
+    return (0, 0)
 
 
 # ---------------------------------------------------------------------------
@@ -236,7 +279,7 @@ def apply_fixes(
 
     events: list[PatchEvent] = []
     patched: dict[str, Any] | None = None
-    for group in proposed.values():
+    for group in sorted(proposed.values(), key=lambda g: _application_order(g[0])):
         first = group[0]
         if any(other.new != first.new for other in group[1:]):
             for event in group:

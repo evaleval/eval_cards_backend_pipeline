@@ -10,6 +10,8 @@ Every function's docstring names the upstream defect and the condition
 that retires the fix (tests/test_hotfix_lifecycle.py checks).
 Stage C functions mutate `results_resolved` through DuckDB. Stage A
 metadata builders return pure record appliers for the opt-in datafix overlay.
+The Stage J model-size predicate returns SQL that `models_view` and
+`eval_results_view` embed.
 
 NOTE: several hotfixes below match on literal ``metric_raw`` values ('mean',
 'score', ...). Since the metric_name pre-step in stage C, a row whose
@@ -1398,3 +1400,48 @@ def build_published_metadata_datafix():
     and a source audit reports zero missing or obsolete covered fields.
     """
     return _PublishedMetadata()
+
+
+# ── Stacked systems whose name carries one component's size ──────────
+# Stage J reads a size from the model name when the registry states none.
+# For these evaluated systems the number in the name is the size of one
+# part of a stacked system, so no total can be read from the name.
+_STACKED_SYSTEM_MODEL_KEYS = frozenset({
+    # AlpacaEval 2.0 config `aligner-2b_claude-3-opus-20240229`: the
+    # Aligner-2B corrector (Gemma-2B base, about 2.5B) rewrites Claude 3
+    # Opus answers (arXiv 2402.02416). Claude 3 Opus's size is undisclosed,
+    # so the total is unknown; 2B is the corrector alone.
+    "anthropic/aligner-2b_claude-3-opus-20240229",
+    # Same config shape over GPT-4 Turbo 2024-04-09 answers, whose size is
+    # undisclosed; 2B is the corrector alone.
+    "openai/aligner-2b_gpt-4-turbo-2024-04-09",
+    # AlpacaEval 2.0 config `aligner-2b_qwen1.5-72b-chat`, pretty name
+    # "Aligner 2B+Qwen1.5 72B Chat": the same corrector over Qwen1.5 72B
+    # Chat answers; 72B is the answering model alone, 2B the corrector.
+    "Qwen/aligner-2b_qwen1.5-72b-chat",
+    # arXiv 2608.17402 (Tables 3 and 7, App. E.2): the MoE-ViE-H/14 vision
+    # encoder (3.5B total) feeds Llama 3.1 8B Instruct through an MLP
+    # projector, so the system holds at least 11.53B; 8B is the language
+    # model alone and 42M counts alignment samples.
+    "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment",
+})
+
+
+def stacked_system_size_unknown_sql(model_key_sql: str) -> str:
+    """SQL predicate: the model is a stacked system whose name gives no total size.
+
+    Stage J's two name fallbacks, `models_view.params_billions` and
+    `eval_results_view.model_info.parameter_count`, read no size from the
+    name of a model this predicate holds for; a size the registry states
+    still wins in both.
+
+    TODO(upstream): the registry has no entity for these stacked systems
+    (a corrector or encoder run over another model) and no way to state
+    that a model's total size is unknown, so the name parser reads one
+    component's size as the total.
+    Remove when: the registry curates these systems as entities that state
+    their composition, or can mark a model's size as unknown, and Stage J
+    honours it.
+    """
+    keys = ", ".join(f"'{key}'" for key in sorted(_STACKED_SYSTEM_MODEL_KEYS))
+    return f"({model_key_sql} IN ({keys}))"

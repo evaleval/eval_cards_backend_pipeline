@@ -18,6 +18,7 @@ corrections can be reviewed, handed upstream, or replayed elsewhere.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import hashlib
 import re
@@ -29,7 +30,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
-from eval_card_backend.datafix import arc_agi, hfopenllm_v2, vals_ai
+from eval_card_backend.datafix import (
+    aa_zero_placeholders,
+    arc_agi,
+    hfopenllm_v2,
+    paperswithcode_name_cut_developer,
+    vals_ai,
+)
 from eval_card_backend.datafix.core import (
     DATA_DIR,
     apply_fixes,
@@ -892,6 +899,318 @@ def _arc_record_rejection(
     if run["latest_end"] > retrieved:
         return "run_ended_after_retrieval"
     return None
+
+
+# ---------------------------------------------------------------------------
+# aa_zero_placeholders: 0.0 prices the source's own site shows were not 0
+# ---------------------------------------------------------------------------
+
+# The model-level price keys a saved artificialanalysis.ai page carries, per
+# component, in the spellings the site has used.
+_AA_SITE_PRICE_KEYS = {
+    "artificial_analysis.price_1m_input_tokens": ("price1mInputTokens", "price_1m_input_tokens"),
+    "artificial_analysis.price_1m_output_tokens": ("price1mOutputTokens", "price_1m_output_tokens"),
+    "artificial_analysis.price_1m_blended_3_to_1": (
+        "price1mBlended0To3To1", "price_1m_blended_3_to_1", "price_1m_blended_0_3_1",
+    ),
+}
+_AA_MODEL_OBJECT = re.compile(r'\{"id":"([0-9a-f-]{36})","slug":"')
+_AA_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+_AA_HOST_ROW_KEY = re.compile(r'"host_id":')
+
+
+def _aa_enclosing_object(decoder: json.JSONDecoder, text: str, at: int) -> dict | None:
+    """The host row (an object with `host_id`, `model_id` and an input
+    price) holding the key at `at`, trying each `{` before it, nearest first."""
+    start = at
+    for _ in range(60):
+        start = text.rfind("{", 0, start)
+        if start < 0:
+            return None
+        try:
+            obj, _ = decoder.raw_decode(text, start)
+        except ValueError:
+            continue
+        if (isinstance(obj, dict) and "host_id" in obj and "model_id" in obj
+                and "price_1m_input_tokens" in obj):
+            return obj
+    return None
+
+
+def _aa_page_text(path: Path) -> str:
+    """A saved page (gzip; a Wayback capture can be gzip inside gzip) with
+    the JSON quotes of its embedded data unescaped."""
+    data = gzip.decompress(path.read_bytes())
+    while data[:2] == b"\x1f\x8b":
+        data = gzip.decompress(data)
+    text = data.decode("utf-8", "replace")
+    for _ in range(3):
+        text = text.replace('\\"', '"')
+    return text
+
+
+def _aa_price_state(value: Any) -> str:
+    if value is None:
+        return "empty"
+    return "zero" if float(value) == 0 else "positive"
+
+
+def read_aa_site_captures(pages_dir: Path) -> list[dict[str, Any]]:
+    """Model-level prices and host rows per capture day from saved
+    artificialanalysis.ai pages.
+
+    `pages_dir/captures.json` lists each saved page as `{file, captured_at,
+    url}`. Pages of the same UTC day are one capture. From
+    `SITE_STATES_MISSING_FROM` on, a capture holds each model's prices: a
+    model object is one with a `deprecated` flag and an input price, and the
+    first object seen for a model wins. Before that day the site writes 0 for
+    a missing price, so a capture holds only the host rows a page embeds
+    (`hosts`: model uuid -> live host rows) and the model uuids it mentions.
+    """
+    fix = aa_zero_placeholders
+    decoder = json.JSONDecoder()
+    manifest = json.loads((Path(pages_dir) / "captures.json").read_text(encoding="utf-8"))
+    by_day: dict[str, dict[str, Any]] = {}
+    for page in sorted(manifest, key=lambda p: (p["captured_at"], p["file"])):
+        day = page["captured_at"][:10]
+        capture = by_day.setdefault(day, {
+            "day": day, "urls": [], "models": {}, "slugs": {}, "hosts": {}, "mentioned": set(),
+        })
+        capture["urls"].append(page["url"])
+        text = _aa_page_text(Path(pages_dir) / page["file"])
+        if day < fix.SITE_STATES_MISSING_FROM:
+            capture["mentioned"].update(_AA_UUID.findall(text))
+            for match in _AA_HOST_ROW_KEY.finditer(text):
+                row = _aa_enclosing_object(decoder, text, match.start())
+                if row is not None and not row.get("deleted"):
+                    hosts = capture["hosts"].setdefault(row["model_id"], set())
+                    hosts.add(row.get("id") or row.get("slug"))
+            continue
+        for match in _AA_MODEL_OBJECT.finditer(text):
+            try:
+                obj, _ = decoder.raw_decode(text, match.start())
+            except ValueError:
+                continue
+            if "deprecated" not in obj or not any(
+                k in obj for k in _AA_SITE_PRICE_KEYS[fix.PRICE_METRICS[1]]
+            ):
+                continue
+            states = {}
+            for metric_id, keys in _AA_SITE_PRICE_KEYS.items():
+                key = next((k for k in keys if k in obj), None)
+                if key is not None:
+                    states[metric_id] = _aa_price_state(obj[key])
+            capture["models"].setdefault(obj["id"], states)
+            capture["slugs"].setdefault(obj.get("slug"), obj["id"])
+    return [by_day[day] for day in sorted(by_day)]
+
+
+def _aa_record_day(record: dict) -> str | None:
+    details = (record.get("source_metadata") or {}).get("additional_details") or {}
+    if isinstance(details.get("cron_run_date"), str):
+        return details["cron_run_date"]
+    try:
+        seconds = float(record.get("retrieved_timestamp"))
+    except (TypeError, ValueError):
+        return None
+    return datetime.fromtimestamp(seconds, tz=timezone.utc).strftime("%Y-%m-%d")
+
+
+def build_aa_zero_price_table(
+    eee_root: Path, eee_revision: str, captures: list[dict[str, Any]]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Table + diagnostics for the 0.0 prices the AA zero rule removes.
+
+    Lists, per evaluation_id (with the record's model id) and price, a 0.0 the source's site shows was
+    not 0 (`site_shows_no_zero`): an old-endpoint record dated on or after
+    `SITE_STATES_MISSING_FROM`, where the last capture listing the model on
+    or before that day and the first on or after it both show the price
+    empty or positive. A model is found in a capture by its uuid, or by its
+    slug when the source gave it a new uuid. An old-endpoint record dated
+    before that day is listed when a capture of the same day embeds the
+    site's host rows, mentions the model, and has no host row for it
+    (`site_lists_no_host`): no host was listed on that day's AA page, so
+    its price is the 0 the site then wrote for missing. Also lists a 0.0 price of an
+    old-endpoint record of a model in `PROVIDER_PRICES` dated on or after
+    the day the provider started charging (`provider_charges`). Every other
+    0.0 price, and every one from the current endpoint, is kept, and the
+    diagnostics count it by why.
+    """
+    fix = aa_zero_placeholders
+    patches: dict[str, dict[str, str]] = defaultdict(dict)
+    models: dict[str, str] = {}
+    kept: Counter = Counter()
+    for _, record in iter_config_records(Path(eee_root), fix.SOURCE_CONFIG):
+        evaluation_id = record.get("evaluation_id")
+        model_id = (record.get("model_info") or {}).get("id")
+        if not isinstance(evaluation_id, str) or not isinstance(model_id, str):
+            continue
+        zeros = [m for _, m, s in fix.metric_scores(record)
+                 if m in fix.PRICE_METRICS and fix.is_placeholder(s)]
+        if not zeros:
+            continue
+        models[evaluation_id] = model_id
+        endpoint = ((record.get("source_metadata") or {}).get("additional_details") or {}).get(
+            "api_endpoint"
+        )
+        if endpoint != fix.OLD_ENDPOINT:
+            kept["current_endpoint"] += len(zeros)
+            continue
+        day = _aa_record_day(record)
+        if day is None:
+            kept["undated"] += len(zeros)
+            continue
+        details = (record.get("model_info") or {}).get("additional_details") or {}
+        uuid, slug = details.get("raw_model_id"), details.get("raw_model_slug")
+        provider = fix.PROVIDER_PRICES.get(uuid)
+        if provider is not None and day >= provider["charged_from"]:
+            for metric_id in zeros:
+                patches[evaluation_id][metric_id] = "provider_charges"
+            continue
+        if day < fix.SITE_STATES_MISSING_FROM:
+            same_day = next((c for c in captures if c["day"] == day and c["hosts"]), None)
+            if (same_day is not None and uuid in same_day["mentioned"]
+                    and not same_day["hosts"].get(uuid)):
+                for metric_id in zeros:
+                    patches[evaluation_id][metric_id] = "site_lists_no_host"
+            else:
+                kept["dated_before_the_site_shows_missing"] += len(zeros)
+            continue
+
+        def listing(capture: dict[str, Any]) -> dict[str, str] | None:
+            if uuid in capture["models"]:
+                return capture["models"][uuid]
+            if slug in capture["slugs"]:
+                return capture["models"][capture["slugs"][slug]]
+            return None
+
+        before = next((s for c in reversed(captures) if c["day"] <= day
+                       for s in [listing(c)] if s is not None), None)
+        after = next((s for c in captures if c["day"] >= day
+                      for s in [listing(c)] if s is not None), None)
+        if before is None or after is None:
+            kept["no_capture_on_both_sides"] += len(zeros)
+            continue
+        for metric_id in zeros:
+            states = {before.get(metric_id), after.get(metric_id)}
+            if states <= {"empty", "positive"}:
+                patches[evaluation_id][metric_id] = "site_shows_no_zero"
+            elif "zero" in states:
+                kept["site_shows_zero"] += 1
+            else:
+                kept["site_shows_no_price_field"] += 1
+
+    table = {
+        "fix_id": fix.FIX_ID,
+        "source": {"dataset": EEE_DATASET, "revision": eee_revision},
+        "site_captures": [{"day": c["day"], "urls": c["urls"]} for c in captures],
+        "provider_prices": fix.PROVIDER_PRICES,
+        "patches": {
+            e: {"model_id": models[e], "prices": dict(sorted(v.items()))}
+            for e, v in sorted(patches.items())
+        },
+    }
+    diagnostics = {
+        "fix_id": fix.FIX_ID,
+        "source": {"dataset": EEE_DATASET, "revision": eee_revision},
+        "listed": dict(sorted(Counter(
+            label for by_metric in patches.values() for label in by_metric.values()
+        ).items())),
+        "kept_zero_prices": dict(sorted(kept.items())),
+    }
+    return table, diagnostics
+
+
+def aa_zero_price_table_changes(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+    """What a rebuild of the AA zero-price table would change."""
+    lines = _source_revision_line(old, new)
+    before, after = old.get("patches") or {}, new.get("patches") or {}
+    lines.append(f"  records listed: {len(before)} -> {len(after)}")
+    lines += _capped([f"  + {e}" for e in sorted(set(after) - set(before))])
+    lines += _capped([f"  - {e}" for e in sorted(set(before) - set(after))])
+    lines += _capped([
+        f"  ~ {e}: {before[e]} -> {after[e]}"
+        for e in sorted(set(before) & set(after)) if before[e] != after[e]
+    ])
+    old_days = [c["day"] for c in old.get("site_captures") or []]
+    new_days = [c["day"] for c in new.get("site_captures") or []]
+    if old_days != new_days:
+        lines.append(f"  site captures: {old_days} -> {new_days}")
+    if old.get("provider_prices") != new.get("provider_prices"):
+        lines.append("  provider prices changed")
+    return lines
+
+
+def build_paperswithcode_cut_table(
+    eee_root: Path, eee_revision: str, checks: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Table + diagnostics for the Papers with Code name cuts withdrawn on a
+    dated check of their namespace.
+
+    `checks` holds `labels` (evidence label -> what the saved check shows)
+    and `namespaces` (cut namespace -> {"evidence": label, "checked_at":
+    time}), read from saved Hugging Face users and organizations API
+    responses and the registry's orgs. Lists, per evaluation id with the
+    record's model id, every record in the adapter's cut shape whose text
+    before the `/` can be an owner name and whose namespace `checks` holds.
+    A cut whose text cannot be an owner name needs no entry, and every other
+    cut is kept; the diagnostics count both.
+    """
+    fix = paperswithcode_name_cut_developer
+    namespaces = checks["namespaces"]
+    records: dict[str, dict[str, str]] = {}
+    counts: Counter = Counter()
+    kept_ids: set[str] = set()
+    for _, record in iter_config_records(Path(eee_root), fix.SOURCE_CONFIG):
+        model_info = record.get("model_info")
+        before = fix.cut_text(model_info)
+        if before is None:
+            continue
+        if not fix.can_be_owner(before):
+            counts["text_cannot_be_an_owner"] += 1
+            continue
+        namespace = model_info["id"].split("/", 1)[0].lower()
+        check = namespaces.get(namespace)
+        if check is None:
+            counts["kept"] += 1
+            kept_ids.add(model_info["id"])
+            continue
+        records[record["evaluation_id"]] = {
+            "model_id": model_info["id"], "evidence": check["evidence"],
+        }
+    table = {
+        "fix_id": fix.FIX_ID,
+        "source": {"dataset": EEE_DATASET, "revision": eee_revision},
+        "checks": {
+            "labels": checks["labels"],
+            "namespaces": {ns: namespaces[ns] for ns in sorted(namespaces)},
+        },
+        "records": dict(sorted(records.items())),
+    }
+    diagnostics = {
+        "fix_id": fix.FIX_ID,
+        "source": {"dataset": EEE_DATASET, "revision": eee_revision},
+        "cut_records": dict(sorted(counts.items())) | {"listed": len(records)},
+        "listed_model_ids": len({e["model_id"] for e in records.values()}),
+        "kept_model_ids": sorted(kept_ids),
+    }
+    return table, diagnostics
+
+
+def paperswithcode_cut_table_changes(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+    """What a rebuild of the Papers with Code cut table would change."""
+    lines = _source_revision_line(old, new)
+    before, after = old.get("records") or {}, new.get("records") or {}
+    lines.append(f"  records listed: {len(before)} -> {len(after)}")
+    lines += _capped([f"  + {e}" for e in sorted(set(after) - set(before))])
+    lines += _capped([f"  - {e}" for e in sorted(set(before) - set(after))])
+    lines += _capped([
+        f"  ~ {e}: {before[e]} -> {after[e]}"
+        for e in sorted(set(before) & set(after)) if before[e] != after[e]
+    ])
+    if old.get("checks") != new.get("checks"):
+        lines.append("  namespace checks changed")
+    return lines
 
 
 # ---------------------------------------------------------------------------

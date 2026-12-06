@@ -66,6 +66,14 @@ def _materialise_views_and_sidecars(out_dir: Path):
             f"CREATE TABLE {table} AS "
             f"SELECT * FROM read_parquet('{out_dir}/{table}.parquet')"
         )
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS canonical_models AS SELECT * FROM "
+        f"read_parquet('{FIXTURES}/entity_registry/canonical_models.parquet')"
+    )
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS canonical_orgs AS SELECT * FROM "
+        f"read_parquet('{FIXTURES}/entity_registry/canonical_orgs.parquet')"
+    )
     stages.stage_j_eval_results_view(con, "2026-04-30T00:00:00Z")
     stages.stage_j_scoring_mode(con)
     stages.stage_j_reproducibility(con)

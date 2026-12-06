@@ -1,5 +1,5 @@
 {
-  "cache_schema_version": 28,
+  "cache_schema_version": 36,
   "tables": {
     "aliases": [
       ["raw_value", "VARCHAR"],
@@ -255,7 +255,8 @@
       ["evaluation_results", "STRUCT(evaluation_result_id VARCHAR, evaluation_name VARCHAR, source_data VARCHAR, evaluation_timestamp VARCHAR, metric_config STRUCT(evaluation_description VARCHAR, metric_id VARCHAR, metric_name VARCHAR, metric_kind VARCHAR, metric_unit VARCHAR, metric_parameters VARCHAR, lower_is_better BOOLEAN, score_type VARCHAR, level_names VARCHAR[], level_metadata VARCHAR[], has_unknown_level BOOLEAN, min_score DOUBLE, max_score DOUBLE, llm_scoring STRUCT(judges STRUCT(model_info STRUCT(\"name\" VARCHAR, id VARCHAR, developer VARCHAR, inference_platform VARCHAR, inference_engine STRUCT(\"name\" VARCHAR, \"version\" VARCHAR), additional_details MAP(VARCHAR, VARCHAR)), temperature DOUBLE, weight DOUBLE, additional_details MAP(VARCHAR, VARCHAR))[], input_prompt VARCHAR, aggregation_method VARCHAR, expert_baseline DOUBLE, additional_details MAP(VARCHAR, VARCHAR)), additional_details MAP(VARCHAR, VARCHAR)), score_details STRUCT(score DOUBLE, details MAP(VARCHAR, VARCHAR), uncertainty STRUCT(standard_error STRUCT(\"value\" DOUBLE, \"method\" VARCHAR), confidence_interval STRUCT(lower DOUBLE, upper DOUBLE, confidence_level DOUBLE, \"method\" VARCHAR), standard_deviation DOUBLE, num_samples BIGINT, num_bootstrap_samples BIGINT)), generation_config STRUCT(generation_args STRUCT(temperature DOUBLE, top_p DOUBLE, top_k DOUBLE, max_tokens BIGINT, execution_command VARCHAR, reasoning BOOLEAN, prompt_template VARCHAR, agentic_eval_config STRUCT(available_tools STRUCT(\"name\" VARCHAR, description VARCHAR, parameters MAP(VARCHAR, VARCHAR))[], additional_details MAP(VARCHAR, VARCHAR)), eval_plan STRUCT(\"name\" VARCHAR, steps VARCHAR[], config MAP(VARCHAR, VARCHAR)), eval_limits STRUCT(time_limit BIGINT, message_limit BIGINT, token_limit BIGINT), sandbox STRUCT(\"type\" VARCHAR, config VARCHAR), max_attempts BIGINT, incorrect_attempt_feedback VARCHAR), additional_details MAP(VARCHAR, VARCHAR)))[]"],
       ["detailed_evaluation_results", "STRUCT(format VARCHAR, file_path VARCHAR, hash_algorithm VARCHAR, checksum VARCHAR, total_rows BIGINT, additional_details MAP(VARCHAR, VARCHAR))"],
       ["source_config", "VARCHAR"],
-      ["_record_path", "VARCHAR"]
+      ["_record_path", "VARCHAR"],
+      ["_result_source_index", "INTEGER[]"]
     ],
     "eval_harnesses": [
       ["id", "VARCHAR"],
@@ -323,7 +324,7 @@
       ["scores_by_organization", "MAP(VARCHAR, DOUBLE)"],
       ["is_summary_score", "BOOLEAN"],
       ["summary_score_for", "VARCHAR"],
-      ["aggregate_components", "STRUCT(evaluation_id VARCHAR, composite_slug VARCHAR, composite_display_name VARCHAR, score DOUBLE, normalized_score DOUBLE, evaluation_timestamp TIMESTAMP, source_name VARCHAR, source_type VARCHAR, source_organization_name VARCHAR, evaluator_relationship VARCHAR)[]"],
+      ["aggregate_components", "STRUCT(evaluation_id VARCHAR, composite_slug VARCHAR, composite_display_name VARCHAR, score DOUBLE, normalized_score DOUBLE, evaluation_timestamp TIMESTAMP, source_name VARCHAR, source_type VARCHAR, source_organization_name VARCHAR, evaluator_relationship VARCHAR, model_id VARCHAR, model_display_name VARCHAR, model_raw VARCHAR, inference_platform VARCHAR)[]"],
       ["has_reproducibility_gap", "BOOLEAN"],
       ["completeness_score", "DOUBLE"],
       ["is_multi_source", "BOOLEAN"],
@@ -493,6 +494,7 @@
       ["generation_additional_details", "VARCHAR"],
       ["metric_additional_details", "VARCHAR"],
       ["agent_scaffold_raw", "VARCHAR"],
+      ["model_developer_raw", "VARCHAR"],
       ["source_record_path", "VARCHAR"],
       ["instance_file_path", "VARCHAR"],
       ["instance_file_format", "VARCHAR"],
@@ -633,6 +635,7 @@
       ["generation_additional_details", "VARCHAR"],
       ["metric_additional_details", "VARCHAR"],
       ["agent_scaffold_raw", "VARCHAR"],
+      ["model_developer_raw", "VARCHAR"],
       ["source_record_path", "VARCHAR"],
       ["instance_file_path", "VARCHAR"],
       ["instance_file_format", "VARCHAR"],
@@ -760,6 +763,7 @@
       ["generation_additional_details", "VARCHAR"],
       ["metric_additional_details", "VARCHAR"],
       ["agent_scaffold_raw", "VARCHAR"],
+      ["model_developer_raw", "VARCHAR"],
       ["source_record_path", "VARCHAR"],
       ["instance_file_path", "VARCHAR"],
       ["instance_file_format", "VARCHAR"],
@@ -861,6 +865,7 @@
       ["developer", "VARCHAR"],
       ["release_date", "VARCHAR"],
       ["model_url", "VARCHAR"],
+      ["hf_repo_id", "VARCHAR"],
       ["architecture", "VARCHAR"],
       ["params", "VARCHAR"],
       ["params_billions", "DOUBLE"],

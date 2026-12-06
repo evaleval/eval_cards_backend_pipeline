@@ -631,6 +631,7 @@ MODEL_DEVELOPER_NAME_PATTERNS: list[tuple[str, str]] = [
     (r'^olmo', 'allenai'),
     (r'^tulu', 'allenai'),
     # NVIDIA
+    (r'^nvidia[-_]', 'nvidia'),
     (r'^nemotron', 'nvidia'),
     # ZAI / Zhipu
     (r'^chatglm', 'zai'),
@@ -664,6 +665,24 @@ MODEL_DEVELOPER_NAME_PATTERNS: list[tuple[str, str]] = [
     # Stability AI
     (r'^stablelm', 'stabilityai'),
 ]
+
+
+def _model_hf_repo_id_sql(meta_expr: str, res_src_expr: str, model_id_expr: str) -> str:
+    """The model's Hugging Face repo id when the registry attests it: the
+    resolver's rule (`canonical_store._hf_repo_id_of`), HF oracle provenance
+    or hub-stats `metadata.hf_id` naming this exact id. NULL is "not
+    attested", not "not on HF"."""
+    return (
+        f"CASE WHEN {model_id_expr} LIKE '%/%' AND ({res_src_expr} = 'hf' "
+        f"OR json_extract_string({meta_expr}, '$.hf_id') = {model_id_expr}) "
+        f"THEN {model_id_expr} END"
+    )
+
+
+def _model_url_sql(meta_expr: str, res_src_expr: str, model_id_expr: str) -> str:
+    """The model's Hugging Face page when its repo id is attested."""
+    hf_repo = _model_hf_repo_id_sql(meta_expr, res_src_expr, model_id_expr)
+    return f"'https://huggingface.co/' || ({hf_repo})"
 
 
 def _model_developer_pattern_case_sql(slug_expr: str) -> str:
@@ -1532,7 +1551,10 @@ def stage_b_explode_evaluation_results(con) -> int:
 
     materialise_in_batches(
         con, "results_exploded",
-        lambda pred: explode_select_sql(f"(SELECT * FROM eee_raw WHERE {pred})"),
+        lambda pred: explode_select_sql(
+            f"(SELECT * FROM eee_raw WHERE {pred})",
+            source_index_col="_result_source_index",
+        ),
         source_table="eee_raw", key_col="_record_path",
     )
 
@@ -1560,14 +1582,23 @@ def stage_b_explode_evaluation_results(con) -> int:
     return con.execute("SELECT count(*) FROM results_exploded").fetchone()[0]
 
 
-def explode_select_sql(src: str) -> str:
+def explode_select_sql(src: str, source_index_col: str | None = None) -> str:
     """The Stage B explode SELECT, parameterised on the source table.
+
+    `result_idx` is the result's index in the source record. When the
+    datafix overlay removed results, `source_index_col` lists the source
+    index of each kept one, so `fact_id` and `evaluation_result_id` still
+    name the same result they name without the overlay.
 
     Shared with the collection extractors
     (`scripts/collections/*.py`), which run the same explode over their
     synthetic EEE-shaped records so the vendored `results.parquet` matches
     `results_exploded` column-for-column (collections spec).
     """
+    result_idx_sql = (
+        f"COALESCE(e.{source_index_col}[idx_1based], idx_1based - 1)"
+        if source_index_col else "(idx_1based - 1)"
+    )
     return f"""
         SELECT
             e.evaluation_id,
@@ -1590,7 +1621,7 @@ def explode_select_sql(src: str) -> str:
             -- can build a deep-link back to the upstream record
             -- (eval_results_view.eee_record_url).
             e._record_path AS source_record_path,
-            (idx_1based - 1) AS result_idx,
+            {result_idx_sql} AS result_idx,
             e.evaluation_results[idx_1based].evaluation_result_id AS evaluation_result_id_raw,
             e.evaluation_results[idx_1based].evaluation_name      AS evaluation_name,
             e.evaluation_results[idx_1based].source_data          AS source_data,
@@ -2248,6 +2279,8 @@ def stage_d_join_dims_and_flatten(
                 -- [0, inf) metric can be neither a fraction nor a percent.
                 CASE WHEN isinf(cmet.min_score) THEN NULL ELSE cmet.min_score END AS _eff_min_score,
                 CASE WHEN isinf(cmet.max_score) THEN NULL ELSE cmet.max_score END AS _eff_max_score,
+                rr.metric_config.min_score                             AS _rec_min_score,
+                rr.metric_config.max_score                             AS _rec_max_score,
                 -- Curated published-scale conversion from the registry's
                 -- rename rule, joined on the PRE-rename metric id (the rule's
                 -- own key) AND the row's source. canonical = published *
@@ -2750,6 +2783,8 @@ def stage_d_join_dims_and_flatten(
                 NULLIF(TRIM(j.model_info.additional_details['agent_name']), ''),
                 NULLIF(TRIM(j.model_info.additional_details['agent_scaffold']), '')
             )                                                                            AS agent_scaffold_raw,
+            -- The developer the record states for the model, if any.
+            NULLIF(TRIM(j.model_info.developer), '')                                    AS model_developer_raw,
 
             -- upstream EEE record pointer (repo-relative path of the source
             -- JSON this row was exploded from; Stage J builds the HF URL).
@@ -2812,6 +2847,8 @@ def stage_d_join_dims_and_flatten(
             -- Scale-classifier inputs; dropped from the emitted table below.
             j._eff_min_score,
             j._eff_max_score,
+            j._rec_min_score,
+            j._rec_max_score,
             j._scale_factor,
             j._scale_offset
         FROM judged j
@@ -2888,10 +2925,24 @@ def stage_d_join_dims_and_flatten(
         scale_class AS (
             -- Canonical-scale classification, on facts so every later stage
             -- (comparability grouping included) reads one already-canonical
-            -- number. Group-suspect, then per-row-only-where-unambiguous:
-            -- mixed groups (Vals.ai AIME: 99.583 percents next to genuine
-            -- 0.833 fractions) convert row-by-row; the 1-1.5 band under [0,1]
-            -- bounds is ambiguous and flagged, never guessed.
+            -- number. Magnitude decides first: the group max says whether a
+            -- source publishes percents or fractions, and a row converts only
+            -- where its own value is unambiguous.
+            --
+            -- Magnitude cannot read a small percent. A percent group holds
+            -- 0.833 (2 of 240 AIME attempts), 1.0 or 0 next to 99.583, and
+            -- under [0,100] bounds a weak model's whole group can stay under
+            -- 1.5. Where the record declares its range as [0, 100], that
+            -- declaration decides these two cases: every row of a percent
+            -- group divides by 100, and a [0,100]-bounded group of small
+            -- values stays as published.
+            --
+            -- A [0,1]-bounded group whose values all stay at or under 1.5
+            -- keeps the magnitude reading whatever the record declares:
+            -- aggregator records state a [0, 100] benchmark range over
+            -- scores they publish as fractions, and nothing in such a group
+            -- shows a percent. Outside the declared cases the 1-1.5 band
+            -- under [0,1] bounds is ambiguous and flagged, never guessed.
             SELECT *,
                 CASE
                     WHEN score IS NULL THEN NULL
@@ -2915,6 +2966,9 @@ def stage_d_join_dims_and_flatten(
                     -- fraction-bounded metric, percent-looking group
                     WHEN _eff_max_score <= 1.5 AND _grp_max > 1.5 THEN
                         CASE
+                            WHEN _rec_min_score = 0 AND _rec_max_score = 100 THEN
+                                CASE WHEN score / 100.0 BETWEEN _eff_min_score AND _eff_max_score
+                                     THEN 'div100' ELSE 'flagged' END
                             WHEN score > 1.5
                              AND score / 100.0
                                  BETWEEN _eff_min_score AND _eff_max_score
@@ -2924,6 +2978,12 @@ def stage_d_join_dims_and_flatten(
                                 THEN 'none'
                             ELSE 'flagged'
                         END
+                    -- percent-bounded metric, small values the record
+                    -- declares as percents
+                    WHEN _eff_min_score = 0 AND _eff_max_score = 100
+                     AND _grp_max <= 1.5
+                     AND _rec_min_score = 0 AND _rec_max_score = 100 THEN
+                        CASE WHEN score BETWEEN 0 AND 100 THEN 'none' ELSE 'flagged' END
                     -- percent-bounded metric, whole group reported as fractions
                     WHEN _eff_min_score = 0 AND _eff_max_score = 100
                      AND _grp_max <= 1.0 THEN
@@ -2966,8 +3026,8 @@ def stage_d_join_dims_and_flatten(
             FROM scale_class
         )
         SELECT * EXCLUDE (
-            _eff_min_score, _eff_max_score, _scale_factor, _scale_offset,
-            _grp_max, _scale_mult, _scale_off
+            _eff_min_score, _eff_max_score, _rec_min_score, _rec_max_score,
+            _scale_factor, _scale_offset, _grp_max, _scale_mult, _scale_off
         ),
             score          * _scale_mult + _scale_off AS score_canonical,
             score_se       * abs(_scale_mult)         AS score_se_canonical,
@@ -5013,7 +5073,9 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
                 ARRAY_AGG(DISTINCT model_id ORDER BY model_id)
                     FILTER (WHERE model_id IS NOT NULL)           AS leaf_model_ids,
                 ARRAY_AGG(DISTINCT model_leaf_id ORDER BY model_leaf_id)
-                    FILTER (WHERE model_leaf_id IS NOT NULL)      AS resolved_leaf_ids
+                    FILTER (WHERE model_leaf_id IS NOT NULL)      AS resolved_leaf_ids,
+                -- Whether any record states a developer for the model.
+                BOOL_OR(model_developer_raw IS NOT NULL)          AS states_developer
             FROM fact_results
             WHERE model_aggregation_key IS NOT NULL
             GROUP BY model_aggregation_key
@@ -5057,7 +5119,8 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
         leaf_dates AS (
             SELECT
                 um.model_key,
-                leaf_cm.release_date AS leaf_release_date
+                leaf_cm.release_date AS leaf_release_date,
+                leaf_cm.params_billions AS leaf_params_billions
             FROM used_models um,
                  UNNEST(um.resolved_leaf_ids) AS t(leaf_id)
             LEFT JOIN canonical_models leaf_cm ON leaf_cm.id = t.leaf_id
@@ -5067,7 +5130,21 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
                 ld.model_key,
                 MIN(ld.leaf_release_date) FILTER (
                     WHERE fc.cutoff IS NULL
-                ) AS leaf_release_date
+                ) AS leaf_release_date,
+                -- The leaves' size when they agree, at the precision they
+                -- agree on (235.67 and 235.68 publish 235.7); no size when
+                -- they disagree at one decimal.
+                CASE
+                    WHEN COUNT(DISTINCT ld.leaf_params_billions)
+                         FILTER (WHERE ld.leaf_params_billions > 0) = 1
+                    THEN MIN(ld.leaf_params_billions) FILTER (WHERE ld.leaf_params_billions > 0)
+                    WHEN COUNT(DISTINCT ROUND(ld.leaf_params_billions, 2))
+                         FILTER (WHERE ld.leaf_params_billions > 0) = 1
+                    THEN ROUND(MIN(ld.leaf_params_billions) FILTER (WHERE ld.leaf_params_billions > 0), 2)
+                    WHEN COUNT(DISTINCT ROUND(ld.leaf_params_billions, 1))
+                         FILTER (WHERE ld.leaf_params_billions > 0) = 1
+                    THEN ROUND(MIN(ld.leaf_params_billions) FILTER (WHERE ld.leaf_params_billions > 0), 1)
+                END AS leaf_params_billions
             FROM leaf_dates ld
             LEFT JOIN family_cutoffs fc
                    ON fc.model_key = ld.model_key
@@ -5102,7 +5179,7 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
             cm.org_id,
             cm.family,
             cm.architecture,
-            cm.params_billions,
+            COALESCE(cm.params_billions, lr.leaf_params_billions) AS params_billions,
             cm.parent_model_id,
             -- Model-resolution-rework end-state names (registry-side, in
             -- place): `root_model_id` -> `model_group_id` (the always-present
@@ -5143,16 +5220,21 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
             --   3. split_part(model_key, '/', 1) → co_slug.*
             --      (registry miss, slug carries an org we know — e.g.
             --       `openai/gpt-5-...` matches canonical orgs.id='openai',
-            --       so we render polished "OpenAI" rather than the slug)
+            --       so we render polished "OpenAI" rather than the slug).
+            --      The slug resolves through the registry's org aliases,
+            --      so `meta-llama/...` reads Meta as a resolved Meta model does.
             --   4. name-pattern → co_pattern.*
             --      Orgless display names like `chatgpt-4o-latest`,
             --      `claude-3-5-opus`, `Qwen2-72B-Instruct` map to a
             --      canonical org via MODEL_DEVELOPER_NAME_PATTERNS.
             --   5. raw slug prefix as-is — `jaspionjader/Llama-…-merged` etc.
             --      Filters the literal `unknown` placeholder so it isn't
-            --      treated as a developer. Casing reflects what the source
-            --      uploaded (slug-style for community, polished for known
-            --      orgs via step 3).
+            --      treated as a developer, and needs a record that states a
+            --      developer for the model: a namespace no record stands
+            --      behind (the datafix overlay withdraws one cut from the
+            --      model's own name) is not a developer. Casing reflects what
+            --      the source uploaded (slug-style for community, polished
+            --      for known orgs via step 3).
             COALESCE(
                 co.display_name,
                 co_lineage.display_name,
@@ -5162,6 +5244,7 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
                     WHEN um.model_key LIKE '%/%'
                          AND length(split_part(um.model_key, '/', 1)) > 0
                          AND split_part(um.model_key, '/', 1) != 'unknown'
+                         AND um.states_developer
                     THEN split_part(um.model_key, '/', 1)
                 END
             )                                                                            AS org_display_name,
@@ -5175,7 +5258,10 @@ def stage_g_materialise_dim_tables(con, snapshot_id: str) -> None:
         LEFT JOIN leaf_release lr     ON lr.model_key = um.model_key
         LEFT JOIN canonical_orgs co         ON co.id         = cm.org_id
         LEFT JOIN canonical_orgs co_lineage ON co_lineage.id = cm.lineage_origin_model_org_id
-        LEFT JOIN canonical_orgs co_slug    ON co_slug.id    = split_part(um.model_key, '/', 1)
+        LEFT JOIN canonical_orgs co_slug    ON co_slug.id    = COALESCE(
+            CASE WHEN um.model_key LIKE '%/%' THEN resolve_canonical_id(
+                split_part(um.model_key, '/', 1), 'developer_org', NULL) END,
+            split_part(um.model_key, '/', 1))
         LEFT JOIN canonical_orgs co_pattern ON co_pattern.id = ({dev_pattern_case})
         """
     )
@@ -5554,6 +5640,8 @@ def stage_j_eval_results_view(
     metric, model) cell. Every page-level rollup, here and in the sidecars,
     filters on it.
     """
+    from eval_card_backend.canonicalise import resolution_hotfixes
+
     sid = snapshot_id_to_sql(snapshot_id)
     _ensure_merged_view_inputs(con)
 
@@ -5613,7 +5701,11 @@ def stage_j_eval_results_view(
         "source_name VARCHAR,"
         "source_type VARCHAR,"
         "source_organization_name VARCHAR,"
-        "evaluator_relationship VARCHAR"
+        "evaluator_relationship VARCHAR,"
+        "model_id VARCHAR,"
+        "model_display_name VARCHAR,"
+        "model_raw VARCHAR,"
+        "inference_platform VARCHAR"
         ")[]"
     )
 
@@ -5689,8 +5781,11 @@ def stage_j_eval_results_view(
             -- into each `*_key`. `fact_results.org_display` carries the
             -- de-aliased eval-provider name (canonical when registered,
             -- raw otherwise — see Stage D's `joined` CTE).
-            SELECT *
-            FROM fact_results
+            -- `_leaf_display_name` is the registry's name for the fact's own
+            -- model id, which `aggregate_components` lists per reading.
+            SELECT fr.*, leaf_cm.display_name AS _leaf_display_name
+            FROM fact_results fr
+            LEFT JOIN canonical_models leaf_cm ON leaf_cm.id = fr.model_id
             WHERE fact_id NOT IN (SELECT fact_id FROM _erv_scale_copies)
               AND model_aggregation_key IS NOT NULL
               AND benchmark_key         IS NOT NULL
@@ -5868,7 +5963,11 @@ def stage_j_eval_results_view(
                     source_name            := org_display,
                     source_type            := source_type,
                     source_organization_name := org_raw,
-                    evaluator_relationship := evaluator_relationship
+                    evaluator_relationship := evaluator_relationship,
+                    model_id               := model_id,
+                    model_display_name     := _leaf_display_name,
+                    model_raw              := model_raw,
+                    inference_platform     := inference_platform
                 ) ORDER BY fact_id)
                     FILTER (WHERE _is_value_row AND score IS NOT NULL)
                                                          AS _value_components,
@@ -6122,6 +6221,8 @@ def stage_j_eval_results_view(
                 m.open_weights                AS m_open_weights,
                 m.input_modalities            AS m_input_modalities,
                 m.output_modalities           AS m_output_modalities,
+                m.registry_metadata           AS m_registry_metadata,
+                m.resolution_source           AS m_resolution_source,
                 -- The variant tail joins the display name too, so three
                 -- readings of one metric are distinguishable on the page.
                 cmet.display_name
@@ -6285,11 +6386,9 @@ def stage_j_eval_results_view(
             -- canonical id when known and falls back to the raw source name
             -- so unresolved models still expose a stable identifier.
             -- `developer` falls through canonical org → free-text developer
-            -- → raw HF id prefix. The third tier is a safety net for rows
-            -- whose model_aggregation_key didn't match canonical_models
-            -- (stale registry snapshot, casing-mismatched alias, brand-new
-            -- model not yet synced) — without it those rows show NULL
-            -- developer even when the raw value clearly carries an org.
+            -- → raw HF id prefix. The third tier fires only for a model whose
+            -- key has no namespace while its raw id has one; a namespaced
+            -- key's developer is decided once, in Stage G.
             -- `review_status='unresolved'` on `models` still distinguishes
             -- these from canonically-resolved rows.
             CAST({{
@@ -6300,6 +6399,7 @@ def stage_j_eval_results_view(
                     m_developer,
                     CASE
                         WHEN rep_model_raw LIKE '%/%'
+                             AND model_aggregation_key NOT LIKE '%/%'
                              AND length(split_part(rep_model_raw, '/', 1)) > 0
                         THEN split_part(rep_model_raw, '/', 1)
                         ELSE NULL
@@ -6322,11 +6422,12 @@ def stage_j_eval_results_view(
                     CASE WHEN m_params_billions IS NOT NULL
                          THEN CAST(m_params_billions AS VARCHAR) || 'B'
                          ELSE NULL END,
-                    NULLIF(upper(regexp_extract(
+                    CASE WHEN NOT {resolution_hotfixes.stacked_system_size_unknown_sql("model_aggregation_key")}
+                    THEN NULLIF(upper(regexp_extract(
                         rep_model_raw,
                         '(?:^|[/_\\- ])((?:\\d+x)?\\d+(?:\\.\\d+)?[BbMm])(?:[/_\\- ]|$)',
                         1
-                    )), '')
+                    )), '') END
                 ),
                 -- release_date: prefer the canonical's date, else
                 -- best-effort regex on the raw HF id's snapshot suffix.
@@ -6352,7 +6453,7 @@ def stage_j_eval_results_view(
                         ELSE NULL
                     END
                 ),
-                'model_url':         NULL,
+                'model_url':         {_model_url_sql("m_registry_metadata", "m_resolution_source", "m_model_id")},
                 'open_weights':      m_open_weights,
                 'modalities':        {{
                     'input':  m_input_modalities,
@@ -7216,7 +7317,11 @@ def _build_slice_parent_candidates(con) -> None:
                     source_name            := evaluator_display_name,
                     source_type            := source_metadata.source_type,
                     source_organization_name := source_metadata.source_organization_name,
-                    evaluator_relationship := source_metadata.evaluator_relationship
+                    evaluator_relationship := source_metadata.evaluator_relationship,
+                    model_id               := CAST(NULL AS VARCHAR),
+                    model_display_name     := CAST(NULL AS VARCHAR),
+                    model_raw              := CAST(NULL AS VARCHAR),
+                    inference_platform     := CAST(NULL AS VARCHAR)
                 ) ORDER BY benchmark_id) AS aggregate_components
             FROM child_cells
             GROUP BY 1, 2, 3, 4, 5, 6, 7
@@ -7954,6 +8059,8 @@ def stage_j_models_view(con, snapshot_id: str) -> None:
     registry doesn't carry the variant metadata (qualifier/version_date)
     that would let us populate other family members usefully.
     """
+    from eval_card_backend.canonicalise import resolution_hotfixes
+
     sid = snapshot_id_to_sql(snapshot_id)
 
     con.execute(
@@ -8235,12 +8342,19 @@ def stage_j_models_view(con, snapshot_id: str) -> None:
             COALESCE(m.org_display_name, m.developer)   AS developer,
 
             m.release_date                              AS release_date,
-            CAST(NULL AS VARCHAR)                       AS model_url,
+            {_model_url_sql("m.registry_metadata", "m.resolution_source", "m.model_id")}
+                                                        AS model_url,
+            {_model_hf_repo_id_sql("m.registry_metadata", "m.resolution_source", "m.model_id")}
+                                                        AS hf_repo_id,
             m.architecture,
             CAST(NULL AS VARCHAR)                       AS params,
-            COALESCE(m.params_billions,
-                     extract_params_billions_udf(m.display_name))
-                                                        AS params_billions,
+            COALESCE(
+                m.params_billions,
+                CASE WHEN NOT {resolution_hotfixes.stacked_system_size_unknown_sql("m.model_key")} THEN COALESCE(
+                    extract_params_billions_udf(m.display_name),
+                    extract_params_billions_udf(m.model_id)
+                ) END
+            )                                           AS params_billions,
             m.open_weights                              AS open_weights,
             -- Modalities pulled through from canonical_models. NULL when
             -- registry has no data; frontend treats NULL the same as []

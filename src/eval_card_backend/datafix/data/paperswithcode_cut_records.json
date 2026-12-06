@@ -1,0 +1,3246 @@
+{
+  "checks": {
+    "labels": {
+      "hub_no_user_no_org": "On 2026-12-06 the saved Hugging Face users and organizations API responses for the name are both 404, no Hub repo of the stated name is public, and the registry has no org of that name.",
+      "hub_org_no_public_model": "On 2026-12-06 a Hugging Face organization of the name exists and the saved response lists no public model, no Hub repo of the stated name is public, and the registry has no org of that name.",
+      "hub_user_no_public_model": "On 2026-12-06 a Hugging Face user of the name exists and the saved response lists no public model, no Hub repo of the stated name is public, and the registry has no org of that name."
+    },
+    "namespaces": {
+      "3b": {
+        "checked_at": "2026-12-06T06:52:24Z",
+        "evidence": "hub_user_no_public_model"
+      },
+      "af-xl": {
+        "checked_at": "2026-12-06T06:52:25Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "alt-b": {
+        "checked_at": "2026-12-06T06:52:26Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "alt-l": {
+        "checked_at": "2026-12-06T06:52:26Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "anisoflow-h": {
+        "checked_at": "2026-12-06T06:52:27Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "anisoflow-l": {
+        "checked_at": "2026-12-06T06:52:28Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "asymflow-h": {
+        "checked_at": "2026-12-06T06:52:28Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "aum-b": {
+        "checked_at": "2026-12-06T06:52:29Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "biflow-b": {
+        "checked_at": "2026-12-06T06:52:30Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "branching": {
+        "checked_at": "2026-12-06T06:52:31Z",
+        "evidence": "hub_org_no_public_model"
+      },
+      "cat-h": {
+        "checked_at": "2026-12-06T06:52:31Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "cct-14": {
+        "checked_at": "2026-12-06T06:52:32Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "clipa-h": {
+        "checked_at": "2026-12-06T06:52:33Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "coredi-xl": {
+        "checked_at": "2026-12-06T06:52:34Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "df-jit-xl": {
+        "checked_at": "2026-12-06T06:52:34Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "df-sit-xl": {
+        "checked_at": "2026-12-06T06:52:35Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "dip-xl": {
+        "checked_at": "2026-12-06T06:52:36Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "dit-l": {
+        "checked_at": "2026-12-06T06:52:37Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "dit-xl": {
+        "checked_at": "2026-12-06T06:52:37Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "drct": {
+        "checked_at": "2026-12-06T06:52:38Z",
+        "evidence": "hub_user_no_public_model"
+      },
+      "duoflow-xl": {
+        "checked_at": "2026-12-06T06:52:39Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "dyn-r152-vl": {
+        "checked_at": "2026-12-06T06:52:40Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "dyn-r50-h32": {
+        "checked_at": "2026-12-06T06:52:40Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "fasterdit-xl": {
+        "checked_at": "2026-12-06T06:52:41Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "fff-vit-b": {
+        "checked_at": "2026-12-06T06:52:42Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "focusvideo-l": {
+        "checked_at": "2026-12-06T06:52:42Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "gat-xl": {
+        "checked_at": "2026-12-06T06:52:43Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "iddm-b": {
+        "checked_at": "2026-12-06T06:52:44Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "iddm-xl": {
+        "checked_at": "2026-12-06T06:52:45Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "jit-700m": {
+        "checked_at": "2026-12-06T06:52:45Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "jit-b": {
+        "checked_at": "2026-12-06T06:52:46Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "jit-g": {
+        "checked_at": "2026-12-06T06:52:47Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "jit-h": {
+        "checked_at": "2026-12-06T06:52:48Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "jit-l": {
+        "checked_at": "2026-12-06T06:52:48Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "jlt-b": {
+        "checked_at": "2026-12-06T06:52:49Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "lightningdit-1p0b": {
+        "checked_at": "2026-12-06T06:52:50Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "lightningdit-xl": {
+        "checked_at": "2026-12-06T06:52:51Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "m2d": {
+        "checked_at": "2026-12-06T06:52:51Z",
+        "evidence": "hub_user_no_public_model"
+      },
+      "mflow-h": {
+        "checked_at": "2026-12-06T06:52:52Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "mobileclip2-l": {
+        "checked_at": "2026-12-06T06:52:53Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "moe-vie-h": {
+        "checked_at": "2026-12-06T06:52:56Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "navit-l": {
+        "checked_at": "2026-12-06T06:52:57Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "patchtst": {
+        "checked_at": "2026-12-06T06:52:59Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "perf-h": {
+        "checked_at": "2026-12-06T06:53:00Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "pft-xl": {
+        "checked_at": "2026-12-06T06:53:01Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "pixelgen-xl": {
+        "checked_at": "2026-12-06T06:53:02Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "pixelrepa-h": {
+        "checked_at": "2026-12-06T06:53:02Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "pixelu-h": {
+        "checked_at": "2026-12-06T06:53:03Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "polyvit-l": {
+        "checked_at": "2026-12-06T06:53:04Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "revit-b": {
+        "checked_at": "2026-12-06T06:53:05Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "revit-l": {
+        "checked_at": "2026-12-06T06:53:06Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "rg-t2i-l": {
+        "checked_at": "2026-12-06T06:53:07Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "rg-xl": {
+        "checked_at": "2026-12-06T06:53:07Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "sd-dit-xl": {
+        "checked_at": "2026-12-06T06:53:08Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "sit-b": {
+        "checked_at": "2026-12-06T06:53:09Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "sit-repa-xl": {
+        "checked_at": "2026-12-06T06:53:10Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "sit-xl": {
+        "checked_at": "2026-12-06T06:53:10Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "tf-h": {
+        "checked_at": "2026-12-06T06:53:13Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "tips-g": {
+        "checked_at": "2026-12-06T06:53:13Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "tips-l": {
+        "checked_at": "2026-12-06T06:53:14Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "tips-so": {
+        "checked_at": "2026-12-06T06:53:15Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "victr-b": {
+        "checked_at": "2026-12-06T06:53:16Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "victr-l": {
+        "checked_at": "2026-12-06T06:53:17Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "vidprism-l": {
+        "checked_at": "2026-12-06T06:53:18Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "vilt-b": {
+        "checked_at": "2026-12-06T06:53:18Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "vit-b": {
+        "checked_at": "2026-12-06T06:53:19Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "vit-g": {
+        "checked_at": "2026-12-06T06:53:20Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "vit-h": {
+        "checked_at": "2026-12-06T06:53:21Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "vit-s": {
+        "checked_at": "2026-12-06T06:53:21Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "vivit-h": {
+        "checked_at": "2026-12-06T06:53:22Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "vivit-l": {
+        "checked_at": "2026-12-06T06:53:23Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "w": {
+        "checked_at": "2026-12-06T06:53:24Z",
+        "evidence": "hub_no_user_no_org"
+      },
+      "wit-xl": {
+        "checked_at": "2026-12-06T06:53:24Z",
+        "evidence": "hub_no_user_no_org"
+      }
+    }
+  },
+  "fix_id": "paperswithcode_name_cut_developer",
+  "records": {
+    "paperswithcode/3b_3b-1b-moe-former/20260906_031500": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "3b/3b-1b-moe-former"
+    },
+    "paperswithcode/3b_3b-1b-moe-former/20260925_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "3b/3b-1b-moe-former"
+    },
+    "paperswithcode/3b_3b-1b-moe-former/20261009_031502": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "3b/3b-1b-moe-former"
+    },
+    "paperswithcode/3b_3b-1b-moe-former/20261018_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "3b/3b-1b-moe-former"
+    },
+    "paperswithcode/3b_3b-1b-moe-former/20261025_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "3b/3b-1b-moe-former"
+    },
+    "paperswithcode/3b_3b-1b-moe-former/20261101_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "3b/3b-1b-moe-former"
+    },
+    "paperswithcode/3b_3b-1b-moe-former/20261108_031502": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "3b/3b-1b-moe-former"
+    },
+    "paperswithcode/3b_3b-1b-moe-former/20261113_031502": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "3b/3b-1b-moe-former"
+    },
+    "paperswithcode/3b_3b-1b-moe-former/20261122_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "3b/3b-1b-moe-former"
+    },
+    "paperswithcode/3b_3b-1b-moe-former/20261129_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "3b/3b-1b-moe-former"
+    },
+    "paperswithcode/af-xl_af-xl-2-4-deep-112-layer/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "af-xl/af-xl-2-4-deep-112-layer"
+    },
+    "paperswithcode/af-xl_af-xl-2-4-deep-112-layer/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "af-xl/af-xl-2-4-deep-112-layer"
+    },
+    "paperswithcode/af-xl_af-xl-2-4-deep-112-layer/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "af-xl/af-xl-2-4-deep-112-layer"
+    },
+    "paperswithcode/af-xl_af-xl-2-4-deep-112-layer/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "af-xl/af-xl-2-4-deep-112-layer"
+    },
+    "paperswithcode/alt-b_alt-b-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "alt-b/alt-b-16"
+    },
+    "paperswithcode/alt-b_alt-b-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "alt-b/alt-b-16"
+    },
+    "paperswithcode/alt-b_alt-b-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "alt-b/alt-b-16"
+    },
+    "paperswithcode/alt-b_alt-b-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "alt-b/alt-b-16"
+    },
+    "paperswithcode/alt-b_alt-b-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "alt-b/alt-b-16"
+    },
+    "paperswithcode/alt-l_alt-l-14/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "alt-l/alt-l-14"
+    },
+    "paperswithcode/alt-l_alt-l-14/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "alt-l/alt-l-14"
+    },
+    "paperswithcode/alt-l_alt-l-14/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "alt-l/alt-l-14"
+    },
+    "paperswithcode/alt-l_alt-l-14/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "alt-l/alt-l-14"
+    },
+    "paperswithcode/alt-l_alt-l-14/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "alt-l/alt-l-14"
+    },
+    "paperswithcode/anisoflow-h_anisoflow-h-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "anisoflow-h/anisoflow-h-16"
+    },
+    "paperswithcode/anisoflow-h_anisoflow-h-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "anisoflow-h/anisoflow-h-16"
+    },
+    "paperswithcode/anisoflow-l_anisoflow-l-16-t2i/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "anisoflow-l/anisoflow-l-16-t2i"
+    },
+    "paperswithcode/anisoflow-l_anisoflow-l-16-t2i/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "anisoflow-l/anisoflow-l-16-t2i"
+    },
+    "paperswithcode/asymflow-h_asymflow-h-16/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "asymflow-h/asymflow-h-16"
+    },
+    "paperswithcode/asymflow-h_asymflow-h-16/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "asymflow-h/asymflow-h-16"
+    },
+    "paperswithcode/asymflow-h_asymflow-h-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "asymflow-h/asymflow-h-16"
+    },
+    "paperswithcode/asymflow-h_asymflow-h-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "asymflow-h/asymflow-h-16"
+    },
+    "paperswithcode/asymflow-h_asymflow-h-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "asymflow-h/asymflow-h-16"
+    },
+    "paperswithcode/asymflow-h_asymflow-h-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "asymflow-h/asymflow-h-16"
+    },
+    "paperswithcode/asymflow-h_asymflow-h-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "asymflow-h/asymflow-h-16"
+    },
+    "paperswithcode/asymflow-h_asymflow-h-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "asymflow-h/asymflow-h-16"
+    },
+    "paperswithcode/aum-b_aum-b-16-audioset-pretrained/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "aum-b/aum-b-16-audioset-pretrained"
+    },
+    "paperswithcode/aum-b_aum-b-16-audioset-pretrained/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "aum-b/aum-b-16-audioset-pretrained"
+    },
+    "paperswithcode/aum-b_aum-b-16-audioset-pretrained/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "aum-b/aum-b-16-audioset-pretrained"
+    },
+    "paperswithcode/aum-b_aum-b-16-audioset-pretrained/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "aum-b/aum-b-16-audioset-pretrained"
+    },
+    "paperswithcode/aum-b_aum-b-16/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "aum-b/aum-b-16"
+    },
+    "paperswithcode/aum-b_aum-b-16/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "aum-b/aum-b-16"
+    },
+    "paperswithcode/aum-b_aum-b-16/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "aum-b/aum-b-16"
+    },
+    "paperswithcode/aum-b_aum-b-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "aum-b/aum-b-16"
+    },
+    "paperswithcode/aum-b_aum-b-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "aum-b/aum-b-16"
+    },
+    "paperswithcode/aum-b_aum-b-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "aum-b/aum-b-16"
+    },
+    "paperswithcode/aum-b_aum-b-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "aum-b/aum-b-16"
+    },
+    "paperswithcode/aum-b_aum-b-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "aum-b/aum-b-16"
+    },
+    "paperswithcode/biflow-b_biflow-b-2/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "biflow-b/biflow-b-2"
+    },
+    "paperswithcode/biflow-b_biflow-b-2/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "biflow-b/biflow-b-2"
+    },
+    "paperswithcode/biflow-b_biflow-b-2/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "biflow-b/biflow-b-2"
+    },
+    "paperswithcode/biflow-b_biflow-b-2/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "biflow-b/biflow-b-2"
+    },
+    "paperswithcode/biflow-b_biflow-b-2/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "biflow-b/biflow-b-2"
+    },
+    "paperswithcode/biflow-b_biflow-b-2/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "biflow-b/biflow-b-2"
+    },
+    "paperswithcode/biflow-b_biflow-b-2/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "biflow-b/biflow-b-2"
+    },
+    "paperswithcode/biflow-b_biflow-b-2/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "biflow-b/biflow-b-2"
+    },
+    "paperswithcode/biflow-b_biflow-b-2/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "biflow-b/biflow-b-2"
+    },
+    "paperswithcode/branching_branching-merging-cnn-homogeneous-vector-capsules/20261004_031501": {
+      "evidence": "hub_org_no_public_model",
+      "model_id": "branching/branching-merging-cnn-homogeneous-vector-capsules"
+    },
+    "paperswithcode/branching_branching-merging-cnn-homogeneous-vector-capsules/20261009_031502": {
+      "evidence": "hub_org_no_public_model",
+      "model_id": "branching/branching-merging-cnn-homogeneous-vector-capsules"
+    },
+    "paperswithcode/branching_branching-merging-cnn-homogeneous-vector-capsules/20261018_031501": {
+      "evidence": "hub_org_no_public_model",
+      "model_id": "branching/branching-merging-cnn-homogeneous-vector-capsules"
+    },
+    "paperswithcode/branching_branching-merging-cnn-homogeneous-vector-capsules/20261108_031502": {
+      "evidence": "hub_org_no_public_model",
+      "model_id": "branching/branching-merging-cnn-homogeneous-vector-capsules"
+    },
+    "paperswithcode/branching_branching-merging-cnn-homogeneous-vector-capsules/20261113_031502": {
+      "evidence": "hub_org_no_public_model",
+      "model_id": "branching/branching-merging-cnn-homogeneous-vector-capsules"
+    },
+    "paperswithcode/branching_branching-merging-cnn-homogeneous-vector-capsules/20261122_031501": {
+      "evidence": "hub_org_no_public_model",
+      "model_id": "branching/branching-merging-cnn-homogeneous-vector-capsules"
+    },
+    "paperswithcode/branching_branching-merging-cnn-homogeneous-vector-capsules/20261129_031501": {
+      "evidence": "hub_org_no_public_model",
+      "model_id": "branching/branching-merging-cnn-homogeneous-vector-capsules"
+    },
+    "paperswithcode/cat-h_cat-h-2/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cat-h/cat-h-2"
+    },
+    "paperswithcode/cat-h_cat-h-2/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cat-h/cat-h-2"
+    },
+    "paperswithcode/cat-h_cat-h-2/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cat-h/cat-h-2"
+    },
+    "paperswithcode/cat-h_cat-h-2/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cat-h/cat-h-2"
+    },
+    "paperswithcode/cat-h_cat-h-2/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cat-h/cat-h-2"
+    },
+    "paperswithcode/cat-h_cat-h-2/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cat-h/cat-h-2"
+    },
+    "paperswithcode/cat-h_cat-h-2/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cat-h/cat-h-2"
+    },
+    "paperswithcode/cat-h_cat-h-2/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cat-h/cat-h-2"
+    },
+    "paperswithcode/cct-14_cct-14-7x2/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cct-14/cct-14-7x2"
+    },
+    "paperswithcode/cct-14_cct-14-7x2/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cct-14/cct-14-7x2"
+    },
+    "paperswithcode/cct-14_cct-14-7x2/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cct-14/cct-14-7x2"
+    },
+    "paperswithcode/cct-14_cct-14-7x2/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cct-14/cct-14-7x2"
+    },
+    "paperswithcode/cct-14_cct-14-7x2/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cct-14/cct-14-7x2"
+    },
+    "paperswithcode/cct-14_cct-14-7x2/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cct-14/cct-14-7x2"
+    },
+    "paperswithcode/cct-14_cct-14-7x2/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cct-14/cct-14-7x2"
+    },
+    "paperswithcode/cct-14_cct-14-7x2/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cct-14/cct-14-7x2"
+    },
+    "paperswithcode/cct-14_cct-14-7x2/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "cct-14/cct-14-7x2"
+    },
+    "paperswithcode/clipa-h_clipa-h-14-zero-shot/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "clipa-h/clipa-h-14-zero-shot"
+    },
+    "paperswithcode/clipa-h_clipa-h-14-zero-shot/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "clipa-h/clipa-h-14-zero-shot"
+    },
+    "paperswithcode/clipa-h_clipa-h-14-zero-shot/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "clipa-h/clipa-h-14-zero-shot"
+    },
+    "paperswithcode/clipa-h_clipa-h-14-zero-shot/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "clipa-h/clipa-h-14-zero-shot"
+    },
+    "paperswithcode/coredi-xl_coredi-xl-2-675m/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "coredi-xl/coredi-xl-2-675m"
+    },
+    "paperswithcode/coredi-xl_coredi-xl-2-675m/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "coredi-xl/coredi-xl-2-675m"
+    },
+    "paperswithcode/coredi-xl_coredi-xl-2-675m/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "coredi-xl/coredi-xl-2-675m"
+    },
+    "paperswithcode/coredi-xl_coredi-xl-2-675m/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "coredi-xl/coredi-xl-2-675m"
+    },
+    "paperswithcode/coredi-xl_coredi-xl-2-675m/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "coredi-xl/coredi-xl-2-675m"
+    },
+    "paperswithcode/coredi-xl_coredi-xl-2-675m/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "coredi-xl/coredi-xl-2-675m"
+    },
+    "paperswithcode/coredi-xl_coredi-xl-2-675m/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "coredi-xl/coredi-xl-2-675m"
+    },
+    "paperswithcode/coredi-xl_coredi-xl-2-675m/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "coredi-xl/coredi-xl-2-675m"
+    },
+    "paperswithcode/coredi-xl_coredi-xl-2-675m/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "coredi-xl/coredi-xl-2-675m"
+    },
+    "paperswithcode/coredi-xl_coredi-xl-2-675m/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "coredi-xl/coredi-xl-2-675m"
+    },
+    "paperswithcode/coredi-xl_coredi-xl-2-675m/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "coredi-xl/coredi-xl-2-675m"
+    },
+    "paperswithcode/df-jit-xl_df-jit-xl-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "df-jit-xl/df-jit-xl-16"
+    },
+    "paperswithcode/df-jit-xl_df-jit-xl-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "df-jit-xl/df-jit-xl-16"
+    },
+    "paperswithcode/df-jit-xl_df-jit-xl-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "df-jit-xl/df-jit-xl-16"
+    },
+    "paperswithcode/df-jit-xl_df-jit-xl-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "df-jit-xl/df-jit-xl-16"
+    },
+    "paperswithcode/df-jit-xl_df-jit-xl-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "df-jit-xl/df-jit-xl-16"
+    },
+    "paperswithcode/df-jit-xl_df-jit-xl-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "df-jit-xl/df-jit-xl-16"
+    },
+    "paperswithcode/df-sit-xl_df-sit-xl-2/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "df-sit-xl/df-sit-xl-2"
+    },
+    "paperswithcode/df-sit-xl_df-sit-xl-2/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "df-sit-xl/df-sit-xl-2"
+    },
+    "paperswithcode/df-sit-xl_df-sit-xl-2/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "df-sit-xl/df-sit-xl-2"
+    },
+    "paperswithcode/df-sit-xl_df-sit-xl-2/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "df-sit-xl/df-sit-xl-2"
+    },
+    "paperswithcode/df-sit-xl_df-sit-xl-2/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "df-sit-xl/df-sit-xl-2"
+    },
+    "paperswithcode/df-sit-xl_df-sit-xl-2/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "df-sit-xl/df-sit-xl-2"
+    },
+    "paperswithcode/dip-xl_dip-xl-16/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dip-xl/dip-xl-16"
+    },
+    "paperswithcode/dip-xl_dip-xl-16/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dip-xl/dip-xl-16"
+    },
+    "paperswithcode/dip-xl_dip-xl-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dip-xl/dip-xl-16"
+    },
+    "paperswithcode/dip-xl_dip-xl-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dip-xl/dip-xl-16"
+    },
+    "paperswithcode/dip-xl_dip-xl-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dip-xl/dip-xl-16"
+    },
+    "paperswithcode/dip-xl_dip-xl-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dip-xl/dip-xl-16"
+    },
+    "paperswithcode/dip-xl_dip-xl-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dip-xl/dip-xl-16"
+    },
+    "paperswithcode/dip-xl_dip-xl-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dip-xl/dip-xl-16"
+    },
+    "paperswithcode/dit-l_dit-l-2-diffusionblocks/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-l/dit-l-2-diffusionblocks"
+    },
+    "paperswithcode/dit-l_dit-l-2-diffusionblocks/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-l/dit-l-2-diffusionblocks"
+    },
+    "paperswithcode/dit-l_dit-l-2-diffusionblocks/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-l/dit-l-2-diffusionblocks"
+    },
+    "paperswithcode/dit-l_dit-l-2-diffusionblocks/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-l/dit-l-2-diffusionblocks"
+    },
+    "paperswithcode/dit-l_dit-l-2-diffusionblocks/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-l/dit-l-2-diffusionblocks"
+    },
+    "paperswithcode/dit-l_dit-l-2-diffusionblocks/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-l/dit-l-2-diffusionblocks"
+    },
+    "paperswithcode/dit-l_dit-l-2-diffusionblocks/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-l/dit-l-2-diffusionblocks"
+    },
+    "paperswithcode/dit-l_dit-l-2-diffusionblocks/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-l/dit-l-2-diffusionblocks"
+    },
+    "paperswithcode/dit-l_dit-l-2-diffusionblocks/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-l/dit-l-2-diffusionblocks"
+    },
+    "paperswithcode/dit-l_dit-l-2-diffusionblocks/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-l/dit-l-2-diffusionblocks"
+    },
+    "paperswithcode/dit-l_dit-l-2-diffusionblocks/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-l/dit-l-2-diffusionblocks"
+    },
+    "paperswithcode/dit-xl_dit-xl-2-c-2fg/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-xl/dit-xl-2-c-2fg"
+    },
+    "paperswithcode/dit-xl_dit-xl-2-c-2fg/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-xl/dit-xl-2-c-2fg"
+    },
+    "paperswithcode/dit-xl_dit-xl-2-c-2fg/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-xl/dit-xl-2-c-2fg"
+    },
+    "paperswithcode/dit-xl_dit-xl-2-c-2fg/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-xl/dit-xl-2-c-2fg"
+    },
+    "paperswithcode/dit-xl_dit-xl-2-c-2fg/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-xl/dit-xl-2-c-2fg"
+    },
+    "paperswithcode/dit-xl_dit-xl-2-issd/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-xl/dit-xl-2-issd"
+    },
+    "paperswithcode/dit-xl_dit-xl-2-issd/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-xl/dit-xl-2-issd"
+    },
+    "paperswithcode/dit-xl_dit-xl-2-issd/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-xl/dit-xl-2-issd"
+    },
+    "paperswithcode/dit-xl_dit-xl-2-issd/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-xl/dit-xl-2-issd"
+    },
+    "paperswithcode/dit-xl_dit-xl-2-issd/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-xl/dit-xl-2-issd"
+    },
+    "paperswithcode/dit-xl_dit-xl-2-issd/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dit-xl/dit-xl-2-issd"
+    },
+    "paperswithcode/drct_drct-conv-b/20261108_031502": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "drct/drct-conv-b"
+    },
+    "paperswithcode/drct_drct-conv-b/20261113_031502": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "drct/drct-conv-b"
+    },
+    "paperswithcode/drct_drct-conv-b/20261122_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "drct/drct-conv-b"
+    },
+    "paperswithcode/drct_drct-conv-b/20261129_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "drct/drct-conv-b"
+    },
+    "paperswithcode/drct_drct-univfd/20261108_031502": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "drct/drct-univfd"
+    },
+    "paperswithcode/drct_drct-univfd/20261113_031502": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "drct/drct-univfd"
+    },
+    "paperswithcode/drct_drct-univfd/20261122_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "drct/drct-univfd"
+    },
+    "paperswithcode/drct_drct-univfd/20261129_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "drct/drct-univfd"
+    },
+    "paperswithcode/duoflow-xl_duoflow-xl-2/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "duoflow-xl/duoflow-xl-2"
+    },
+    "paperswithcode/duoflow-xl_duoflow-xl-2/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "duoflow-xl/duoflow-xl-2"
+    },
+    "paperswithcode/duoflow-xl_duoflow-xl-2/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "duoflow-xl/duoflow-xl-2"
+    },
+    "paperswithcode/duoflow-xl_duoflow-xl-2/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "duoflow-xl/duoflow-xl-2"
+    },
+    "paperswithcode/duoflow-xl_duoflow-xl-2/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "duoflow-xl/duoflow-xl-2"
+    },
+    "paperswithcode/duoflow-xl_duoflow-xl-2/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "duoflow-xl/duoflow-xl-2"
+    },
+    "paperswithcode/dyn-r152-vl_dyn-r152-vl-50/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dyn-r152-vl/dyn-r152-vl-50"
+    },
+    "paperswithcode/dyn-r152-vl_dyn-r152-vl-50/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dyn-r152-vl/dyn-r152-vl-50"
+    },
+    "paperswithcode/dyn-r152-vl_dyn-r152-vl-50/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dyn-r152-vl/dyn-r152-vl-50"
+    },
+    "paperswithcode/dyn-r152-vl_dyn-r152-vl-50/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dyn-r152-vl/dyn-r152-vl-50"
+    },
+    "paperswithcode/dyn-r152-vl_dyn-r152-vl-50/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dyn-r152-vl/dyn-r152-vl-50"
+    },
+    "paperswithcode/dyn-r50-h32_dyn-r50-h32-60/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dyn-r50-h32/dyn-r50-h32-60"
+    },
+    "paperswithcode/dyn-r50-h32_dyn-r50-h32-60/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dyn-r50-h32/dyn-r50-h32-60"
+    },
+    "paperswithcode/dyn-r50-h32_dyn-r50-h32-60/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dyn-r50-h32/dyn-r50-h32-60"
+    },
+    "paperswithcode/dyn-r50-h32_dyn-r50-h32-60/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "dyn-r50-h32/dyn-r50-h32-60"
+    },
+    "paperswithcode/fasterdit-xl_fasterdit-xl-2-cfg-1.5-2000k-iters/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fasterdit-xl/fasterdit-xl-2-cfg-1.5-2000k-iters"
+    },
+    "paperswithcode/fasterdit-xl_fasterdit-xl-2-cfg-1.5-2000k-iters/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fasterdit-xl/fasterdit-xl-2-cfg-1.5-2000k-iters"
+    },
+    "paperswithcode/fasterdit-xl_fasterdit-xl-2-cfg-1.5-2000k-iters/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fasterdit-xl/fasterdit-xl-2-cfg-1.5-2000k-iters"
+    },
+    "paperswithcode/fasterdit-xl_fasterdit-xl-2-cfg-1.5-2000k-iters/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fasterdit-xl/fasterdit-xl-2-cfg-1.5-2000k-iters"
+    },
+    "paperswithcode/fasterdit-xl_fasterdit-xl-2-cfg-1.5-2000k-iters/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fasterdit-xl/fasterdit-xl-2-cfg-1.5-2000k-iters"
+    },
+    "paperswithcode/fasterdit-xl_fasterdit-xl-2-cfg-1.5-2000k-iters/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fasterdit-xl/fasterdit-xl-2-cfg-1.5-2000k-iters"
+    },
+    "paperswithcode/fasterdit-xl_fasterdit-xl-2-cfg-1.5-2000k-iters/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fasterdit-xl/fasterdit-xl-2-cfg-1.5-2000k-iters"
+    },
+    "paperswithcode/fasterdit-xl_fasterdit-xl-2-cfg-1.5-2000k-iters/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fasterdit-xl/fasterdit-xl-2-cfg-1.5-2000k-iters"
+    },
+    "paperswithcode/fasterdit-xl_fasterdit-xl-2-cfg-1.5-2000k-iters/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fasterdit-xl/fasterdit-xl-2-cfg-1.5-2000k-iters"
+    },
+    "paperswithcode/fasterdit-xl_fasterdit-xl-2-cfg-1.5-2000k-iters/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fasterdit-xl/fasterdit-xl-2-cfg-1.5-2000k-iters"
+    },
+    "paperswithcode/fasterdit-xl_fasterdit-xl-2-cfg-1.5-2000k-iters/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fasterdit-xl/fasterdit-xl-2-cfg-1.5-2000k-iters"
+    },
+    "paperswithcode/fff-vit-b_fff-vit-b-32-open30m/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fff-vit-b/fff-vit-b-32-open30m"
+    },
+    "paperswithcode/fff-vit-b_fff-vit-b-32-open30m/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fff-vit-b/fff-vit-b-32-open30m"
+    },
+    "paperswithcode/fff-vit-b_fff-vit-b-32-open30m/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fff-vit-b/fff-vit-b-32-open30m"
+    },
+    "paperswithcode/fff-vit-b_fff-vit-b-32-open30m/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fff-vit-b/fff-vit-b-32-open30m"
+    },
+    "paperswithcode/fff-vit-b_fff-vit-b-32-open30m/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fff-vit-b/fff-vit-b-32-open30m"
+    },
+    "paperswithcode/fff-vit-b_fff-vit-b-32-open70m/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fff-vit-b/fff-vit-b-32-open70m"
+    },
+    "paperswithcode/fff-vit-b_fff-vit-b-32-open70m/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fff-vit-b/fff-vit-b-32-open70m"
+    },
+    "paperswithcode/fff-vit-b_fff-vit-b-32-open70m/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fff-vit-b/fff-vit-b-32-open70m"
+    },
+    "paperswithcode/fff-vit-b_fff-vit-b-32-open70m/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fff-vit-b/fff-vit-b-32-open70m"
+    },
+    "paperswithcode/fff-vit-b_fff-vit-b-32-open70m/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fff-vit-b/fff-vit-b-32-open70m"
+    },
+    "paperswithcode/fff-vit-b_fff-vit-b-32-open70m/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fff-vit-b/fff-vit-b-32-open70m"
+    },
+    "paperswithcode/fff-vit-b_fff-vit-b-32-open70m/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "fff-vit-b/fff-vit-b-32-open70m"
+    },
+    "paperswithcode/focusvideo-l_focusvideo-l-14/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "focusvideo-l/focusvideo-l-14"
+    },
+    "paperswithcode/focusvideo-l_focusvideo-l-14/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "focusvideo-l/focusvideo-l-14"
+    },
+    "paperswithcode/focusvideo-l_focusvideo-l-14/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "focusvideo-l/focusvideo-l-14"
+    },
+    "paperswithcode/focusvideo-l_focusvideo-l-14/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "focusvideo-l/focusvideo-l-14"
+    },
+    "paperswithcode/focusvideo-l_focusvideo-l-14/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "focusvideo-l/focusvideo-l-14"
+    },
+    "paperswithcode/gat-xl_gat-xl-2-latent-space-guidance/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "gat-xl/gat-xl-2-latent-space-guidance"
+    },
+    "paperswithcode/gat-xl_gat-xl-2-latent-space-guidance/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "gat-xl/gat-xl-2-latent-space-guidance"
+    },
+    "paperswithcode/gat-xl_gat-xl-2-latent-space-guidance/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "gat-xl/gat-xl-2-latent-space-guidance"
+    },
+    "paperswithcode/gat-xl_gat-xl-2-latent-space-guidance/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "gat-xl/gat-xl-2-latent-space-guidance"
+    },
+    "paperswithcode/gat-xl_gat-xl-2-latent-space-guidance/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "gat-xl/gat-xl-2-latent-space-guidance"
+    },
+    "paperswithcode/gat-xl_gat-xl-2-latent-space-guidance/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "gat-xl/gat-xl-2-latent-space-guidance"
+    },
+    "paperswithcode/gat-xl_gat-xl-2-latent-space-guidance/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "gat-xl/gat-xl-2-latent-space-guidance"
+    },
+    "paperswithcode/gat-xl_gat-xl-2-latent-space-guidance/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "gat-xl/gat-xl-2-latent-space-guidance"
+    },
+    "paperswithcode/gat-xl_gat-xl-2-latent-space-guidance/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "gat-xl/gat-xl-2-latent-space-guidance"
+    },
+    "paperswithcode/gat-xl_gat-xl-2-latent-space-guidance/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "gat-xl/gat-xl-2-latent-space-guidance"
+    },
+    "paperswithcode/gat-xl_gat-xl-2-latent-space-guidance/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "gat-xl/gat-xl-2-latent-space-guidance"
+    },
+    "paperswithcode/iddm-b_iddm-b-2/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-b/iddm-b-2"
+    },
+    "paperswithcode/iddm-b_iddm-b-2/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-b/iddm-b-2"
+    },
+    "paperswithcode/iddm-b_iddm-b-2/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-b/iddm-b-2"
+    },
+    "paperswithcode/iddm-b_iddm-b-2/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-b/iddm-b-2"
+    },
+    "paperswithcode/iddm-b_iddm-b-2/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-b/iddm-b-2"
+    },
+    "paperswithcode/iddm-b_iddm-b-2/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-b/iddm-b-2"
+    },
+    "paperswithcode/iddm-xl_iddm-xl-2/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-xl/iddm-xl-2"
+    },
+    "paperswithcode/iddm-xl_iddm-xl-2/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-xl/iddm-xl-2"
+    },
+    "paperswithcode/iddm-xl_iddm-xl-2/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-xl/iddm-xl-2"
+    },
+    "paperswithcode/iddm-xl_iddm-xl-2/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-xl/iddm-xl-2"
+    },
+    "paperswithcode/iddm-xl_iddm-xl-2/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-xl/iddm-xl-2"
+    },
+    "paperswithcode/iddm-xl_iddm-xl-2/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-xl/iddm-xl-2"
+    },
+    "paperswithcode/iddm-xl_iddm-xl-2/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "iddm-xl/iddm-xl-2"
+    },
+    "paperswithcode/jit-700m_jit-700m-32-linear-sf-120-ep/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-700m/jit-700m-32-linear-sf-120-ep"
+    },
+    "paperswithcode/jit-700m_jit-700m-32-linear-sf-120-ep/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-700m/jit-700m-32-linear-sf-120-ep"
+    },
+    "paperswithcode/jit-700m_jit-700m-32-linear-sf-120-ep/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-700m/jit-700m-32-linear-sf-120-ep"
+    },
+    "paperswithcode/jit-700m_jit-700m-32-linear-sf-120-ep/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-700m/jit-700m-32-linear-sf-120-ep"
+    },
+    "paperswithcode/jit-700m_jit-700m-32-linear-sf-120-ep/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-700m/jit-700m-32-linear-sf-120-ep"
+    },
+    "paperswithcode/jit-700m_jit-700m-32-linear-sf-120-ep/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-700m/jit-700m-32-linear-sf-120-ep"
+    },
+    "paperswithcode/jit-700m_jit-700m-32-linear-sf-120-ep/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-700m/jit-700m-32-linear-sf-120-ep"
+    },
+    "paperswithcode/jit-700m_jit-700m-32-linear-sf-120-ep/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-700m/jit-700m-32-linear-sf-120-ep"
+    },
+    "paperswithcode/jit-700m_jit-700m-32-linear-sf-120-ep/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-700m/jit-700m-32-linear-sf-120-ep"
+    },
+    "paperswithcode/jit-700m_jit-700m-32-linear-sf-120-ep/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-700m/jit-700m-32-linear-sf-120-ep"
+    },
+    "paperswithcode/jit-700m_jit-700m-32-linear-sf-120-ep/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-700m/jit-700m-32-linear-sf-120-ep"
+    },
+    "paperswithcode/jit-b_jit-b-64/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-b/jit-b-64"
+    },
+    "paperswithcode/jit-b_jit-b-64/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-b/jit-b-64"
+    },
+    "paperswithcode/jit-b_jit-b-64/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-b/jit-b-64"
+    },
+    "paperswithcode/jit-b_jit-b-64/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-b/jit-b-64"
+    },
+    "paperswithcode/jit-b_jit-b-64/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-b/jit-b-64"
+    },
+    "paperswithcode/jit-b_jit-b-64/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-b/jit-b-64"
+    },
+    "paperswithcode/jit-b_jit-b-64/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-b/jit-b-64"
+    },
+    "paperswithcode/jit-b_jit-b-64/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-b/jit-b-64"
+    },
+    "paperswithcode/jit-g_jit-g-16/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-16"
+    },
+    "paperswithcode/jit-g_jit-g-16/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-16"
+    },
+    "paperswithcode/jit-g_jit-g-16/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-16"
+    },
+    "paperswithcode/jit-g_jit-g-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-16"
+    },
+    "paperswithcode/jit-g_jit-g-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-16"
+    },
+    "paperswithcode/jit-g_jit-g-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-16"
+    },
+    "paperswithcode/jit-g_jit-g-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-16"
+    },
+    "paperswithcode/jit-g_jit-g-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-16"
+    },
+    "paperswithcode/jit-g_jit-g-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-16"
+    },
+    "paperswithcode/jit-g_jit-g-32/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-32"
+    },
+    "paperswithcode/jit-g_jit-g-32/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-32"
+    },
+    "paperswithcode/jit-g_jit-g-32/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-32"
+    },
+    "paperswithcode/jit-g_jit-g-32/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-32"
+    },
+    "paperswithcode/jit-g_jit-g-32/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-32"
+    },
+    "paperswithcode/jit-g_jit-g-32/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-32"
+    },
+    "paperswithcode/jit-g_jit-g-32/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-32"
+    },
+    "paperswithcode/jit-g_jit-g-32/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-32"
+    },
+    "paperswithcode/jit-g_jit-g-32/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-g/jit-g-32"
+    },
+    "paperswithcode/jit-h_jit-h-16-cafm-cfg-1.8/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-cafm-cfg-1.8"
+    },
+    "paperswithcode/jit-h_jit-h-16-cafm-cfg-1.8/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-cafm-cfg-1.8"
+    },
+    "paperswithcode/jit-h_jit-h-16-cafm-cfg-1.8/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-cafm-cfg-1.8"
+    },
+    "paperswithcode/jit-h_jit-h-16-cafm-cfg-1.8/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-cafm-cfg-1.8"
+    },
+    "paperswithcode/jit-h_jit-h-16-cafm-cfg-1.8/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-cafm-cfg-1.8"
+    },
+    "paperswithcode/jit-h_jit-h-16-cafm-cfg-1.8/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-cafm-cfg-1.8"
+    },
+    "paperswithcode/jit-h_jit-h-16-cafm-cfg-1.8/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-cafm-cfg-1.8"
+    },
+    "paperswithcode/jit-h_jit-h-16-cafm-cfg-1.8/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-cafm-cfg-1.8"
+    },
+    "paperswithcode/jit-h_jit-h-16-dual-head/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-dual-head"
+    },
+    "paperswithcode/jit-h_jit-h-16-dual-head/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-dual-head"
+    },
+    "paperswithcode/jit-h_jit-h-16-dual-head/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-dual-head"
+    },
+    "paperswithcode/jit-h_jit-h-16-routerepa/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-routerepa"
+    },
+    "paperswithcode/jit-h_jit-h-16-routerepa/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-routerepa"
+    },
+    "paperswithcode/jit-h_jit-h-16-routerepa/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-16-routerepa"
+    },
+    "paperswithcode/jit-h_jit-h-32-ssg/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-32-ssg"
+    },
+    "paperswithcode/jit-h_jit-h-32-ssg/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-32-ssg"
+    },
+    "paperswithcode/jit-h_jit-h-32-ssg/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-32-ssg"
+    },
+    "paperswithcode/jit-h_jit-h-32-ssg/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-32-ssg"
+    },
+    "paperswithcode/jit-h_jit-h-32-ssg/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-32-ssg"
+    },
+    "paperswithcode/jit-h_jit-h-32-ssg/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-32-ssg"
+    },
+    "paperswithcode/jit-h_jit-h-32-ssg/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-32-ssg"
+    },
+    "paperswithcode/jit-h_jit-h-32-ssg/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-32-ssg"
+    },
+    "paperswithcode/jit-h_jit-h-32-ssg/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-h/jit-h-32-ssg"
+    },
+    "paperswithcode/jit-l_jit-l-16-fds/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-l/jit-l-16-fds"
+    },
+    "paperswithcode/jit-l_jit-l-16-fds/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-l/jit-l-16-fds"
+    },
+    "paperswithcode/jit-l_jit-l-16-fds/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-l/jit-l-16-fds"
+    },
+    "paperswithcode/jit-l_jit-l-16-fds/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-l/jit-l-16-fds"
+    },
+    "paperswithcode/jit-l_jit-l-32-with-register-guidance-cfg/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jit-l/jit-l-32-with-register-guidance-cfg"
+    },
+    "paperswithcode/jlt-b_jlt-b-1-guided/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jlt-b/jlt-b-1-guided"
+    },
+    "paperswithcode/jlt-b_jlt-b-1-guided/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jlt-b/jlt-b-1-guided"
+    },
+    "paperswithcode/jlt-b_jlt-b-1-guided/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jlt-b/jlt-b-1-guided"
+    },
+    "paperswithcode/jlt-b_jlt-b-1-guided/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jlt-b/jlt-b-1-guided"
+    },
+    "paperswithcode/jlt-b_jlt-b-1-guided/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jlt-b/jlt-b-1-guided"
+    },
+    "paperswithcode/jlt-b_jlt-b-1-guided/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jlt-b/jlt-b-1-guided"
+    },
+    "paperswithcode/jlt-b_jlt-b-1-guided/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jlt-b/jlt-b-1-guided"
+    },
+    "paperswithcode/jlt-b_jlt-b-1-guided/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jlt-b/jlt-b-1-guided"
+    },
+    "paperswithcode/jlt-b_jlt-b-1-guided/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "jlt-b/jlt-b-1-guided"
+    },
+    "paperswithcode/lightningdit-1p0b_lightningdit-1p0b-1-sla/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-1p0b/lightningdit-1p0b-1-sla"
+    },
+    "paperswithcode/lightningdit-1p0b_lightningdit-1p0b-1-sla/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-1p0b/lightningdit-1p0b-1-sla"
+    },
+    "paperswithcode/lightningdit-1p0b_lightningdit-1p0b-1-sla/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-1p0b/lightningdit-1p0b-1-sla"
+    },
+    "paperswithcode/lightningdit-1p0b_lightningdit-1p0b-1-sla/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-1p0b/lightningdit-1p0b-1-sla"
+    },
+    "paperswithcode/lightningdit-1p0b_lightningdit-1p0b-1-sla/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-1p0b/lightningdit-1p0b-1-sla"
+    },
+    "paperswithcode/lightningdit-1p0b_lightningdit-1p0b-1-sla/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-1p0b/lightningdit-1p0b-1-sla"
+    },
+    "paperswithcode/lightningdit-1p0b_lightningdit-1p0b-1-sla/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-1p0b/lightningdit-1p0b-1-sla"
+    },
+    "paperswithcode/lightningdit-1p0b_lightningdit-1p0b-1-sla/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-1p0b/lightningdit-1p0b-1-sla"
+    },
+    "paperswithcode/lightningdit-1p0b_lightningdit-1p0b-1-sla/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-1p0b/lightningdit-1p0b-1-sla"
+    },
+    "paperswithcode/lightningdit-xl_lightningdit-xl-1-ig/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-xl/lightningdit-xl-1-ig"
+    },
+    "paperswithcode/lightningdit-xl_lightningdit-xl-1-ig/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-xl/lightningdit-xl-1-ig"
+    },
+    "paperswithcode/lightningdit-xl_lightningdit-xl-1-ig/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-xl/lightningdit-xl-1-ig"
+    },
+    "paperswithcode/lightningdit-xl_lightningdit-xl-1-ig/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-xl/lightningdit-xl-1-ig"
+    },
+    "paperswithcode/lightningdit-xl_lightningdit-xl-1-ig/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-xl/lightningdit-xl-1-ig"
+    },
+    "paperswithcode/lightningdit-xl_lightningdit-xl-1-ig/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-xl/lightningdit-xl-1-ig"
+    },
+    "paperswithcode/lightningdit-xl_lightningdit-xl-1-ig/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-xl/lightningdit-xl-1-ig"
+    },
+    "paperswithcode/lightningdit-xl_lightningdit-xl-1-ig/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "lightningdit-xl/lightningdit-xl-1-ig"
+    },
+    "paperswithcode/m2d_m2d-0.7/20261004_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "m2d/m2d-0.7"
+    },
+    "paperswithcode/m2d_m2d-0.7/20261009_031502": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "m2d/m2d-0.7"
+    },
+    "paperswithcode/m2d_m2d-0.7/20261101_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "m2d/m2d-0.7"
+    },
+    "paperswithcode/m2d_m2d-0.7/20261108_031502": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "m2d/m2d-0.7"
+    },
+    "paperswithcode/m2d_m2d-0.7/20261113_031502": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "m2d/m2d-0.7"
+    },
+    "paperswithcode/m2d_m2d-0.7/20261122_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "m2d/m2d-0.7"
+    },
+    "paperswithcode/m2d_m2d-0.7/20261129_031501": {
+      "evidence": "hub_user_no_public_model",
+      "model_id": "m2d/m2d-0.7"
+    },
+    "paperswithcode/mflow-h_mflow-h-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "mflow-h/mflow-h-16"
+    },
+    "paperswithcode/mflow-h_mflow-h-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "mflow-h/mflow-h-16"
+    },
+    "paperswithcode/mflow-h_mflow-h-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "mflow-h/mflow-h-16"
+    },
+    "paperswithcode/mobileclip2-l_mobileclip2-l-14/20260830_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "mobileclip2-l/mobileclip2-l-14"
+    },
+    "paperswithcode/mobileclip2-l_mobileclip2-l-14/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "mobileclip2-l/mobileclip2-l-14"
+    },
+    "paperswithcode/mobileclip2-l_mobileclip2-l-14/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "mobileclip2-l/mobileclip2-l-14"
+    },
+    "paperswithcode/mobileclip2-l_mobileclip2-l-14/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "mobileclip2-l/mobileclip2-l-14"
+    },
+    "paperswithcode/mobileclip2-l_mobileclip2-l-14/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "mobileclip2-l/mobileclip2-l-14"
+    },
+    "paperswithcode/mobileclip2-l_mobileclip2-l-14/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "mobileclip2-l/mobileclip2-l-14"
+    },
+    "paperswithcode/mobileclip2-l_mobileclip2-l-14/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "mobileclip2-l/mobileclip2-l-14"
+    },
+    "paperswithcode/moe-vie-h_moe-vie-h-14-llama-3.1-8b-42m-alignment/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment"
+    },
+    "paperswithcode/moe-vie-h_moe-vie-h-14-llama-3.1-8b-42m-alignment/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment"
+    },
+    "paperswithcode/moe-vie-h_moe-vie-h-14-llama-3.1-8b-42m-alignment/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment"
+    },
+    "paperswithcode/moe-vie-h_moe-vie-h-14-llama-3.1-8b-42m-alignment/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment"
+    },
+    "paperswithcode/moe-vie-h_moe-vie-h-14-llama-3.1-8b-42m-alignment/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment"
+    },
+    "paperswithcode/moe-vie-h_moe-vie-h-14-llama-3.1-8b-42m-alignment/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment"
+    },
+    "paperswithcode/moe-vie-h_moe-vie-h-14-llama-3.1-8b-42m-alignment/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment"
+    },
+    "paperswithcode/moe-vie-h_moe-vie-h-14-llama-3.1-8b-42m-alignment/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment"
+    },
+    "paperswithcode/moe-vie-h_moe-vie-h-14-llama-3.1-8b-42m-alignment/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment"
+    },
+    "paperswithcode/moe-vie-h_moe-vie-h-14-llama-3.1-8b-42m-alignment/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment"
+    },
+    "paperswithcode/moe-vie-h_moe-vie-h-14-llama-3.1-8b-42m-alignment/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment"
+    },
+    "paperswithcode/navit-l_navit-l-14-owl-vit/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-14-owl-vit"
+    },
+    "paperswithcode/navit-l_navit-l-14-owl-vit/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-14-owl-vit"
+    },
+    "paperswithcode/navit-l_navit-l-14-owl-vit/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-14-owl-vit"
+    },
+    "paperswithcode/navit-l_navit-l-14-owl-vit/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-14-owl-vit"
+    },
+    "paperswithcode/navit-l_navit-l-14-owl-vit/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-14-owl-vit"
+    },
+    "paperswithcode/navit-l_navit-l-14-owl-vit/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-14-owl-vit"
+    },
+    "paperswithcode/navit-l_navit-l-14-owl-vit/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-14-owl-vit"
+    },
+    "paperswithcode/navit-l_navit-l-16/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-16"
+    },
+    "paperswithcode/navit-l_navit-l-16/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-16"
+    },
+    "paperswithcode/navit-l_navit-l-16/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-16"
+    },
+    "paperswithcode/navit-l_navit-l-16/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-16"
+    },
+    "paperswithcode/navit-l_navit-l-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-16"
+    },
+    "paperswithcode/navit-l_navit-l-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-16"
+    },
+    "paperswithcode/navit-l_navit-l-16/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-16"
+    },
+    "paperswithcode/navit-l_navit-l-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-16"
+    },
+    "paperswithcode/navit-l_navit-l-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-16"
+    },
+    "paperswithcode/navit-l_navit-l-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-16"
+    },
+    "paperswithcode/navit-l_navit-l-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "navit-l/navit-l-16"
+    },
+    "paperswithcode/patchtst_patchtst-64-l-512/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "patchtst/patchtst-64-l-512"
+    },
+    "paperswithcode/patchtst_patchtst-64-l-512/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "patchtst/patchtst-64-l-512"
+    },
+    "paperswithcode/patchtst_patchtst-64-l-512/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "patchtst/patchtst-64-l-512"
+    },
+    "paperswithcode/patchtst_patchtst-64-l-512/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "patchtst/patchtst-64-l-512"
+    },
+    "paperswithcode/patchtst_patchtst-64-l-512/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "patchtst/patchtst-64-l-512"
+    },
+    "paperswithcode/patchtst_patchtst-64/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "patchtst/patchtst-64"
+    },
+    "paperswithcode/perf-h_perf-h-16/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-16"
+    },
+    "paperswithcode/perf-h_perf-h-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-16"
+    },
+    "paperswithcode/perf-h_perf-h-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-16"
+    },
+    "paperswithcode/perf-h_perf-h-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-16"
+    },
+    "paperswithcode/perf-h_perf-h-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-16"
+    },
+    "paperswithcode/perf-h_perf-h-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-16"
+    },
+    "paperswithcode/perf-h_perf-h-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-16"
+    },
+    "paperswithcode/perf-h_perf-h-32/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-32"
+    },
+    "paperswithcode/perf-h_perf-h-32/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-32"
+    },
+    "paperswithcode/perf-h_perf-h-32/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-32"
+    },
+    "paperswithcode/perf-h_perf-h-32/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-32"
+    },
+    "paperswithcode/perf-h_perf-h-32/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-32"
+    },
+    "paperswithcode/perf-h_perf-h-32/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-32"
+    },
+    "paperswithcode/perf-h_perf-h-32/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "perf-h/perf-h-32"
+    },
+    "paperswithcode/pft-xl_pft-xl-2-repa-look-ahead/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pft-xl/pft-xl-2-repa-look-ahead"
+    },
+    "paperswithcode/pft-xl_pft-xl-2-repa-look-ahead/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pft-xl/pft-xl-2-repa-look-ahead"
+    },
+    "paperswithcode/pft-xl_pft-xl-2-repa-look-ahead/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pft-xl/pft-xl-2-repa-look-ahead"
+    },
+    "paperswithcode/pft-xl_pft-xl-2-repa-look-ahead/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pft-xl/pft-xl-2-repa-look-ahead"
+    },
+    "paperswithcode/pft-xl_pft-xl-2-repa-look-ahead/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pft-xl/pft-xl-2-repa-look-ahead"
+    },
+    "paperswithcode/pft-xl_pft-xl-2-repa-look-ahead/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pft-xl/pft-xl-2-repa-look-ahead"
+    },
+    "paperswithcode/pft-xl_pft-xl-2-repa-look-ahead/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pft-xl/pft-xl-2-repa-look-ahead"
+    },
+    "paperswithcode/pft-xl_pft-xl-2-repa-look-ahead/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pft-xl/pft-xl-2-repa-look-ahead"
+    },
+    "paperswithcode/pft-xl_pft-xl-2-repa-look-ahead/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pft-xl/pft-xl-2-repa-look-ahead"
+    },
+    "paperswithcode/pft-xl_pft-xl-2-repa-look-ahead/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pft-xl/pft-xl-2-repa-look-ahead"
+    },
+    "paperswithcode/pixelgen-xl_pixelgen-xl-16/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelgen-xl/pixelgen-xl-16"
+    },
+    "paperswithcode/pixelgen-xl_pixelgen-xl-16/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelgen-xl/pixelgen-xl-16"
+    },
+    "paperswithcode/pixelgen-xl_pixelgen-xl-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelgen-xl/pixelgen-xl-16"
+    },
+    "paperswithcode/pixelgen-xl_pixelgen-xl-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelgen-xl/pixelgen-xl-16"
+    },
+    "paperswithcode/pixelgen-xl_pixelgen-xl-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelgen-xl/pixelgen-xl-16"
+    },
+    "paperswithcode/pixelgen-xl_pixelgen-xl-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelgen-xl/pixelgen-xl-16"
+    },
+    "paperswithcode/pixelgen-xl_pixelgen-xl-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelgen-xl/pixelgen-xl-16"
+    },
+    "paperswithcode/pixelgen-xl_pixelgen-xl-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelgen-xl/pixelgen-xl-16"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-16/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-16"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-16/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-16"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-16/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-16"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-16"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-16"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-16"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-16"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-16"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-16"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-ssg/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-ssg"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-ssg/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-ssg"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-ssg/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-ssg"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-ssg/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-ssg"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-ssg/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-ssg"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-ssg/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-ssg"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-ssg/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-ssg"
+    },
+    "paperswithcode/pixelrepa-h_pixelrepa-h-16-ssg/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelrepa-h/pixelrepa-h-16-ssg"
+    },
+    "paperswithcode/pixelu-h_pixelu-h-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelu-h/pixelu-h-16"
+    },
+    "paperswithcode/pixelu-h_pixelu-h-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelu-h/pixelu-h-16"
+    },
+    "paperswithcode/pixelu-h_pixelu-h-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelu-h/pixelu-h-16"
+    },
+    "paperswithcode/pixelu-h_pixelu-h-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelu-h/pixelu-h-16"
+    },
+    "paperswithcode/pixelu-h_pixelu-h-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelu-h/pixelu-h-16"
+    },
+    "paperswithcode/pixelu-h_pixelu-h-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelu-h/pixelu-h-16"
+    },
+    "paperswithcode/pixelu-h_pixelu-h-32/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelu-h/pixelu-h-32"
+    },
+    "paperswithcode/pixelu-h_pixelu-h-32/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelu-h/pixelu-h-32"
+    },
+    "paperswithcode/pixelu-h_pixelu-h-32/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelu-h/pixelu-h-32"
+    },
+    "paperswithcode/pixelu-h_pixelu-h-32/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelu-h/pixelu-h-32"
+    },
+    "paperswithcode/pixelu-h_pixelu-h-32/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelu-h/pixelu-h-32"
+    },
+    "paperswithcode/pixelu-h_pixelu-h-32/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "pixelu-h/pixelu-h-32"
+    },
+    "paperswithcode/polyvit-l_polyvit-l-16x2/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "polyvit-l/polyvit-l-16x2"
+    },
+    "paperswithcode/polyvit-l_polyvit-l-16x2/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "polyvit-l/polyvit-l-16x2"
+    },
+    "paperswithcode/polyvit-l_polyvit-l-16x2/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "polyvit-l/polyvit-l-16x2"
+    },
+    "paperswithcode/polyvit-l_polyvit-l-16x2/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "polyvit-l/polyvit-l-16x2"
+    },
+    "paperswithcode/polyvit-l_polyvit-l-16x2/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "polyvit-l/polyvit-l-16x2"
+    },
+    "paperswithcode/revit-b_revit-b-14-e-8/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-b/revit-b-14-e-8"
+    },
+    "paperswithcode/revit-b_revit-b-14-e-8/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-b/revit-b-14-e-8"
+    },
+    "paperswithcode/revit-b_revit-b-14-e-8/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-b/revit-b-14-e-8"
+    },
+    "paperswithcode/revit-b_revit-b-14-e-8/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-b/revit-b-14-e-8"
+    },
+    "paperswithcode/revit-b_revit-b-14-e-8/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-b/revit-b-14-e-8"
+    },
+    "paperswithcode/revit-b_revit-b-14-e-8/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-b/revit-b-14-e-8"
+    },
+    "paperswithcode/revit-b_revit-b-14-e-8/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-b/revit-b-14-e-8"
+    },
+    "paperswithcode/revit-l_revit-l-16-e-8/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-l/revit-l-16-e-8"
+    },
+    "paperswithcode/revit-l_revit-l-16-e-8/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-l/revit-l-16-e-8"
+    },
+    "paperswithcode/revit-l_revit-l-16-e-8/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-l/revit-l-16-e-8"
+    },
+    "paperswithcode/revit-l_revit-l-16-e-8/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-l/revit-l-16-e-8"
+    },
+    "paperswithcode/revit-l_revit-l-16-e-8/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-l/revit-l-16-e-8"
+    },
+    "paperswithcode/revit-l_revit-l-16-e-8/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-l/revit-l-16-e-8"
+    },
+    "paperswithcode/revit-l_revit-l-16-e-8/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "revit-l/revit-l-16-e-8"
+    },
+    "paperswithcode/rg-t2i-l_rg-t2i-l-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-t2i-l/rg-t2i-l-16"
+    },
+    "paperswithcode/rg-t2i-l_rg-t2i-l-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-t2i-l/rg-t2i-l-16"
+    },
+    "paperswithcode/rg-t2i-l_rg-t2i-l-16/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-t2i-l/rg-t2i-l-16"
+    },
+    "paperswithcode/rg-t2i-l_rg-t2i-l-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-t2i-l/rg-t2i-l-16"
+    },
+    "paperswithcode/rg-t2i-l_rg-t2i-l-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-t2i-l/rg-t2i-l-16"
+    },
+    "paperswithcode/rg-t2i-l_rg-t2i-l-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-t2i-l/rg-t2i-l-16"
+    },
+    "paperswithcode/rg-t2i-l_rg-t2i-l-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-t2i-l/rg-t2i-l-16"
+    },
+    "paperswithcode/rg-xl_rg-xl-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-xl/rg-xl-16"
+    },
+    "paperswithcode/rg-xl_rg-xl-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-xl/rg-xl-16"
+    },
+    "paperswithcode/rg-xl_rg-xl-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-xl/rg-xl-16"
+    },
+    "paperswithcode/rg-xl_rg-xl-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-xl/rg-xl-16"
+    },
+    "paperswithcode/rg-xl_rg-xl-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-xl/rg-xl-16"
+    },
+    "paperswithcode/rg-xl_rg-xl-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "rg-xl/rg-xl-16"
+    },
+    "paperswithcode/sd-dit-xl_sd-dit-xl-2/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sd-dit-xl/sd-dit-xl-2"
+    },
+    "paperswithcode/sd-dit-xl_sd-dit-xl-2/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sd-dit-xl/sd-dit-xl-2"
+    },
+    "paperswithcode/sd-dit-xl_sd-dit-xl-2/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sd-dit-xl/sd-dit-xl-2"
+    },
+    "paperswithcode/sd-dit-xl_sd-dit-xl-2/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sd-dit-xl/sd-dit-xl-2"
+    },
+    "paperswithcode/sd-dit-xl_sd-dit-xl-2/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sd-dit-xl/sd-dit-xl-2"
+    },
+    "paperswithcode/sd-dit-xl_sd-dit-xl-2/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sd-dit-xl/sd-dit-xl-2"
+    },
+    "paperswithcode/sd-dit-xl_sd-dit-xl-2/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sd-dit-xl/sd-dit-xl-2"
+    },
+    "paperswithcode/sit-b_sit-b-2-radial-objective/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-b/sit-b-2-radial-objective"
+    },
+    "paperswithcode/sit-b_sit-b-2-radial-objective/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-b/sit-b-2-radial-objective"
+    },
+    "paperswithcode/sit-b_sit-b-2-radial-objective/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-b/sit-b-2-radial-objective"
+    },
+    "paperswithcode/sit-b_sit-b-2-radial-objective/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-b/sit-b-2-radial-objective"
+    },
+    "paperswithcode/sit-repa-xl_sit-repa-xl-2-correction-k-8-no-guidance/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-repa-xl/sit-repa-xl-2-correction-k-8-no-guidance"
+    },
+    "paperswithcode/sit-repa-xl_sit-repa-xl-2-correction-k-8-no-guidance/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-repa-xl/sit-repa-xl-2-correction-k-8-no-guidance"
+    },
+    "paperswithcode/sit-repa-xl_sit-repa-xl-2-correction-k-8-no-guidance/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-repa-xl/sit-repa-xl-2-correction-k-8-no-guidance"
+    },
+    "paperswithcode/sit-repa-xl_sit-repa-xl-2-correction-k-8-no-guidance/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-repa-xl/sit-repa-xl-2-correction-k-8-no-guidance"
+    },
+    "paperswithcode/sit-repa-xl_sit-repa-xl-2-correction-k-8-no-guidance/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-repa-xl/sit-repa-xl-2-correction-k-8-no-guidance"
+    },
+    "paperswithcode/sit-repa-xl_sit-repa-xl-2-correction-k-8-no-guidance/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-repa-xl/sit-repa-xl-2-correction-k-8-no-guidance"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cafm-cfg-1.3/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cafm-cfg-1.3"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cafm-cfg-1.3/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cafm-cfg-1.3"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cafm-cfg-1.3/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cafm-cfg-1.3"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cafm-cfg-1.3/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cafm-cfg-1.3"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cafm-cfg-1.3/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cafm-cfg-1.3"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cafm-cfg-1.3/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cafm-cfg-1.3"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cafm-cfg-1.3/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cafm-cfg-1.3"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cafm-cfg-1.3/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cafm-cfg-1.3"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cbs-0.4-0.77-cfg/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cbs-0.4-0.77-cfg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cbs-0.4-0.77-cfg/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cbs-0.4-0.77-cfg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cbs-0.4-0.77-cfg/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cbs-0.4-0.77-cfg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cbs-0.4-0.77-cfg/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cbs-0.4-0.77-cfg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cbs-0.4-0.77-cfg/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cbs-0.4-0.77-cfg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cbs-0.4-0.77-cfg/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cbs-0.4-0.77-cfg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cbs-0.4-0.77-cfg/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cbs-0.4-0.77-cfg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cbs-0.4-0.77-cfg/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cbs-0.4-0.77-cfg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cbs-0.4-0.77-cfg/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cbs-0.4-0.77-cfg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cbs-0.4-0.77-cfg/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cbs-0.4-0.77-cfg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cfg-1.5-sde/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cfg-1.5-sde"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cfg-1.5-sde/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cfg-1.5-sde"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cfg-1.5-sde/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cfg-1.5-sde"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cfg-1.5-sde/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cfg-1.5-sde"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cfg-1.5-sde/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cfg-1.5-sde"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cfg-1.5-sde/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cfg-1.5-sde"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cfg-1.5-sde/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cfg-1.5-sde"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cfg-1.5-sde/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cfg-1.5-sde"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cfg-1.5-sde/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cfg-1.5-sde"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cfg-1.5-sde/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cfg-1.5-sde"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cfg-1.5-sde/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cfg-1.5-sde"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cns-cfg-1.5/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cns-cfg-1.5"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cns-cfg-1.5/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cns-cfg-1.5"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cns-cfg-1.5/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cns-cfg-1.5"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cns-cfg-1.5/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cns-cfg-1.5"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cns-cfg-1.5/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cns-cfg-1.5"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cns-cfg-1.5/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cns-cfg-1.5"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cns-cfg-1.5/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cns-cfg-1.5"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cns-cfg-1.5/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cns-cfg-1.5"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-cns-cfg-1.5/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-cns-cfg-1.5"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-mg/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-mg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-mg/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-mg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-mg/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-mg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-mg/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-mg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-mg/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-mg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-mg/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-mg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-mg/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-mg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-mg/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-mg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-ours-0.4-0.77/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-ours-0.4-0.77"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-reglue/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-reglue"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-reglue/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-reglue"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-reglue/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-reglue"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-reglue/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-reglue"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-reglue/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-reglue"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-reglue/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-reglue"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-reglue/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-reglue"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-reglue/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-reglue"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-reglue/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-reglue"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-reglue/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-reglue"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-reglue/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-reglue"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-200-epochs-w-1.35/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-200-epochs-w-1.35"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-200-epochs-w-1.35/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-200-epochs-w-1.35"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-200-epochs-w-1.35/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-200-epochs-w-1.35"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-200-epochs-w-1.35/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-200-epochs-w-1.35"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-200-epochs-w-1.35/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-200-epochs-w-1.35"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-200-epochs-w-1.35/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-200-epochs-w-1.35"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-200-epochs-w-1.35/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-200-epochs-w-1.35"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-200-epochs-w-1.35/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-200-epochs-w-1.35"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-200-epochs-w-1.35/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-200-epochs-w-1.35"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-200-epochs-w-1.35/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-200-epochs-w-1.35"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-cfg-interval-0-0.7-w-1.8/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-cfg-interval-0-0.7-w-1.8"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-cfg-interval-0-0.7-w-1.8/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-cfg-interval-0-0.7-w-1.8"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-cfg-interval-0-0.7-w-1.8/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-cfg-interval-0-0.7-w-1.8"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-cfg-interval-0-0.7-w-1.8/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-cfg-interval-0-0.7-w-1.8"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-cfg-interval-0-0.7-w-1.8/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-cfg-interval-0-0.7-w-1.8"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-cfg-interval-0-0.7-w-1.8/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-cfg-interval-0-0.7-w-1.8"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-cfg-interval-0-0.7-w-1.8/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-cfg-interval-0-0.7-w-1.8"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-cfg-interval-0-0.7-w-1.8/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-cfg-interval-0-0.7-w-1.8"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-cfg-interval-0-0.8-w-2.0/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-cfg-interval-0-0.8-w-2.0"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-cfg-interval-0-0.8-w-2.0/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-cfg-interval-0-0.8-w-2.0"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-cfg-interval-0-0.8-w-2.0/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-cfg-interval-0-0.8-w-2.0"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-cfg-interval-0-0.8-w-2.0/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-cfg-interval-0-0.8-w-2.0"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-interval-c-2fg/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-interval-c-2fg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-interval-c-2fg/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-interval-c-2fg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-interval-c-2fg/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-interval-c-2fg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-interval-c-2fg/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-interval-c-2fg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-interval-c-2fg/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-interval-c-2fg"
+    },
+    "paperswithcode/sit-xl_sit-xl-2-repa-interval-c-2fg/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "sit-xl/sit-xl-2-repa-interval-c-2fg"
+    },
+    "paperswithcode/tf-h_tf-h-16-fd-loss/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tf-h/tf-h-16-fd-loss"
+    },
+    "paperswithcode/tf-h_tf-h-16-fd-loss/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tf-h/tf-h-16-fd-loss"
+    },
+    "paperswithcode/tf-h_tf-h-16-fd-loss/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tf-h/tf-h-16-fd-loss"
+    },
+    "paperswithcode/tf-h_tf-h-16-fd-loss/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tf-h/tf-h-16-fd-loss"
+    },
+    "paperswithcode/tf-h_tf-h-16-fd-loss/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tf-h/tf-h-16-fd-loss"
+    },
+    "paperswithcode/tf-h_tf-h-16-fd-loss/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tf-h/tf-h-16-fd-loss"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr-zero-shot/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr-zero-shot"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr-zero-shot/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr-zero-shot"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr-zero-shot/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr-zero-shot"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr-zero-shot/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr-zero-shot"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr-zero-shot/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr-zero-shot"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr-zero-shot/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr-zero-shot"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr-zero-shot/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr-zero-shot"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr-zero-shot/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr-zero-shot"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr-zero-shot/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr-zero-shot"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr-zero-shot/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr-zero-shot"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr-zero-shot/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr-zero-shot"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr/20260830_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr"
+    },
+    "paperswithcode/tips-g_tips-g-14-hr/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-hr"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-knn/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-knn"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-knn/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-knn"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-knn/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-knn"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-knn/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-knn"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-knn/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-knn"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-knn/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-knn"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-knn/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-knn"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-knn/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-knn"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-knn/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-knn"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-knn/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-knn"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-knn/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-knn"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-linear-probe/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-linear-probe"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-linear-probe/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-linear-probe"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-linear-probe/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-linear-probe"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-linear-probe/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-linear-probe"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-linear-probe/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-linear-probe"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-linear-probe/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-linear-probe"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-linear-probe/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-linear-probe"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-linear-probe/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-linear-probe"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-linear-probe/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-linear-probe"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-linear-probe/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-linear-probe"
+    },
+    "paperswithcode/tips-g_tips-g-14-lr-linear-probe/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-g/tips-g-14-lr-linear-probe"
+    },
+    "paperswithcode/tips-l_tips-l-14-hr-linear-probe/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-l/tips-l-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-l_tips-l-14-hr-linear-probe/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-l/tips-l-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-l_tips-l-14-hr-linear-probe/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-l/tips-l-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-l_tips-l-14-hr-linear-probe/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-l/tips-l-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-l_tips-l-14-hr-linear-probe/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-l/tips-l-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-l_tips-l-14-hr-linear-probe/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-l/tips-l-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-l_tips-l-14-hr-linear-probe/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-l/tips-l-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-l_tips-l-14-hr-linear-probe/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-l/tips-l-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr-linear-probe/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr-linear-probe/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr-linear-probe/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr-linear-probe/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr-linear-probe/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr-linear-probe/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr-linear-probe/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr-linear-probe/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr-linear-probe/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr-linear-probe/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr-linear-probe/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr-linear-probe"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr/20260830_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr"
+    },
+    "paperswithcode/tips-so_tips-so-14-hr/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "tips-so/tips-so-14-hr"
+    },
+    "paperswithcode/victr-b_victr-b-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "victr-b/victr-b-16"
+    },
+    "paperswithcode/victr-b_victr-b-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "victr-b/victr-b-16"
+    },
+    "paperswithcode/victr-b_victr-b-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "victr-b/victr-b-16"
+    },
+    "paperswithcode/victr-b_victr-b-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "victr-b/victr-b-16"
+    },
+    "paperswithcode/victr-b_victr-b-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "victr-b/victr-b-16"
+    },
+    "paperswithcode/victr-b_victr-b-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "victr-b/victr-b-16"
+    },
+    "paperswithcode/victr-l_victr-l-14/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "victr-l/victr-l-14"
+    },
+    "paperswithcode/victr-l_victr-l-14/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "victr-l/victr-l-14"
+    },
+    "paperswithcode/victr-l_victr-l-14/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "victr-l/victr-l-14"
+    },
+    "paperswithcode/victr-l_victr-l-14/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "victr-l/victr-l-14"
+    },
+    "paperswithcode/victr-l_victr-l-14/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "victr-l/victr-l-14"
+    },
+    "paperswithcode/victr-l_victr-l-14/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "victr-l/victr-l-14"
+    },
+    "paperswithcode/vidprism-l_vidprism-l-14/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vidprism-l/vidprism-l-14"
+    },
+    "paperswithcode/vidprism-l_vidprism-l-14/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vidprism-l/vidprism-l-14"
+    },
+    "paperswithcode/vidprism-l_vidprism-l-14/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vidprism-l/vidprism-l-14"
+    },
+    "paperswithcode/vidprism-l_vidprism-l-14/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vidprism-l/vidprism-l-14"
+    },
+    "paperswithcode/vidprism-l_vidprism-l-14/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vidprism-l/vidprism-l-14"
+    },
+    "paperswithcode/vidprism-l_vidprism-l-14/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vidprism-l/vidprism-l-14"
+    },
+    "paperswithcode/vidprism-l_vidprism-l-14/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vidprism-l/vidprism-l-14"
+    },
+    "paperswithcode/vidprism-l_vidprism-l-14/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vidprism-l/vidprism-l-14"
+    },
+    "paperswithcode/vilt-b_vilt-b-32-zero-shot/20260830_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32-zero-shot"
+    },
+    "paperswithcode/vilt-b_vilt-b-32-zero-shot/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32-zero-shot"
+    },
+    "paperswithcode/vilt-b_vilt-b-32-zero-shot/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32-zero-shot"
+    },
+    "paperswithcode/vilt-b_vilt-b-32-zero-shot/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32-zero-shot"
+    },
+    "paperswithcode/vilt-b_vilt-b-32-zero-shot/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32-zero-shot"
+    },
+    "paperswithcode/vilt-b_vilt-b-32-zero-shot/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32-zero-shot"
+    },
+    "paperswithcode/vilt-b_vilt-b-32-zero-shot/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32-zero-shot"
+    },
+    "paperswithcode/vilt-b_vilt-b-32/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32"
+    },
+    "paperswithcode/vilt-b_vilt-b-32/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32"
+    },
+    "paperswithcode/vilt-b_vilt-b-32/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32"
+    },
+    "paperswithcode/vilt-b_vilt-b-32/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32"
+    },
+    "paperswithcode/vilt-b_vilt-b-32/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32"
+    },
+    "paperswithcode/vilt-b_vilt-b-32/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32"
+    },
+    "paperswithcode/vilt-b_vilt-b-32/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32"
+    },
+    "paperswithcode/vilt-b_vilt-b-32/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32"
+    },
+    "paperswithcode/vilt-b_vilt-b-32/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vilt-b/vilt-b-32"
+    },
+    "paperswithcode/vit-b_vit-b-14/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-b/vit-b-14"
+    },
+    "paperswithcode/vit-b_vit-b-14/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-b/vit-b-14"
+    },
+    "paperswithcode/vit-b_vit-b-14/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-b/vit-b-14"
+    },
+    "paperswithcode/vit-b_vit-b-14/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-b/vit-b-14"
+    },
+    "paperswithcode/vit-b_vit-b-14/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-b/vit-b-14"
+    },
+    "paperswithcode/vit-b_vit-b-14/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-b/vit-b-14"
+    },
+    "paperswithcode/vit-b_vit-b-14/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-b/vit-b-14"
+    },
+    "paperswithcode/vit-b_vit-b-14/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-b/vit-b-14"
+    },
+    "paperswithcode/vit-b_vit-b-14/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-b/vit-b-14"
+    },
+    "paperswithcode/vit-b_vit-b-14/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-b/vit-b-14"
+    },
+    "paperswithcode/vit-b_vit-b-14/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-b/vit-b-14"
+    },
+    "paperswithcode/vit-g_vit-g-14-greedy-soup/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14-greedy-soup"
+    },
+    "paperswithcode/vit-g_vit-g-14-greedy-soup/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14-greedy-soup"
+    },
+    "paperswithcode/vit-g_vit-g-14-greedy-soup/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14-greedy-soup"
+    },
+    "paperswithcode/vit-g_vit-g-14-greedy-soup/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14-greedy-soup"
+    },
+    "paperswithcode/vit-g_vit-g-14-greedy-soup/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14-greedy-soup"
+    },
+    "paperswithcode/vit-g_vit-g-14-greedy-soup/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14-greedy-soup"
+    },
+    "paperswithcode/vit-g_vit-g-14-greedy-soup/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14-greedy-soup"
+    },
+    "paperswithcode/vit-g_vit-g-14-greedy-soup/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14-greedy-soup"
+    },
+    "paperswithcode/vit-g_vit-g-14-greedy-soup/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14-greedy-soup"
+    },
+    "paperswithcode/vit-g_vit-g-14-greedy-soup/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14-greedy-soup"
+    },
+    "paperswithcode/vit-g_vit-g-14-greedy-soup/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14-greedy-soup"
+    },
+    "paperswithcode/vit-g_vit-g-14/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14"
+    },
+    "paperswithcode/vit-g_vit-g-14/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14"
+    },
+    "paperswithcode/vit-g_vit-g-14/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14"
+    },
+    "paperswithcode/vit-g_vit-g-14/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14"
+    },
+    "paperswithcode/vit-g_vit-g-14/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14"
+    },
+    "paperswithcode/vit-g_vit-g-14/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14"
+    },
+    "paperswithcode/vit-g_vit-g-14/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14"
+    },
+    "paperswithcode/vit-g_vit-g-14/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14"
+    },
+    "paperswithcode/vit-g_vit-g-14/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14"
+    },
+    "paperswithcode/vit-g_vit-g-14/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14"
+    },
+    "paperswithcode/vit-g_vit-g-14/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-g/vit-g-14"
+    },
+    "paperswithcode/vit-h_vit-h-14-jft-300m-vtab-1k/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-h/vit-h-14-jft-300m-vtab-1k"
+    },
+    "paperswithcode/vit-h_vit-h-14-jft-300m-vtab-1k/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-h/vit-h-14-jft-300m-vtab-1k"
+    },
+    "paperswithcode/vit-h_vit-h-14-jft-300m-vtab-1k/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-h/vit-h-14-jft-300m-vtab-1k"
+    },
+    "paperswithcode/vit-h_vit-h-14-jft-300m-vtab-1k/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-h/vit-h-14-jft-300m-vtab-1k"
+    },
+    "paperswithcode/vit-s_vit-s-8-sadl-visreg/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vit-s/vit-s-8-sadl-visreg"
+    },
+    "paperswithcode/vivit-h_vivit-h-14x2-jft/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-h/vivit-h-14x2-jft"
+    },
+    "paperswithcode/vivit-h_vivit-h-14x2-jft/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-h/vivit-h-14x2-jft"
+    },
+    "paperswithcode/vivit-h_vivit-h-14x2-jft/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-h/vivit-h-14x2-jft"
+    },
+    "paperswithcode/vivit-h_vivit-h-14x2-jft/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-h/vivit-h-14x2-jft"
+    },
+    "paperswithcode/vivit-h_vivit-h-14x2-jft/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-h/vivit-h-14x2-jft"
+    },
+    "paperswithcode/vivit-h_vivit-h-14x2-jft/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-h/vivit-h-14x2-jft"
+    },
+    "paperswithcode/vivit-h_vivit-h-14x2-jft/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-h/vivit-h-14x2-jft"
+    },
+    "paperswithcode/vivit-h_vivit-h-14x2-jft/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-h/vivit-h-14x2-jft"
+    },
+    "paperswithcode/vivit-l_vivit-l-16x2-fe/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-l/vivit-l-16x2-fe"
+    },
+    "paperswithcode/vivit-l_vivit-l-16x2-fe/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-l/vivit-l-16x2-fe"
+    },
+    "paperswithcode/vivit-l_vivit-l-16x2-fe/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-l/vivit-l-16x2-fe"
+    },
+    "paperswithcode/vivit-l_vivit-l-16x2-fe/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-l/vivit-l-16x2-fe"
+    },
+    "paperswithcode/vivit-l_vivit-l-16x2-fe/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-l/vivit-l-16x2-fe"
+    },
+    "paperswithcode/vivit-l_vivit-l-16x2-fe/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-l/vivit-l-16x2-fe"
+    },
+    "paperswithcode/vivit-l_vivit-l-16x2-fe/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-l/vivit-l-16x2-fe"
+    },
+    "paperswithcode/vivit-l_vivit-l-16x2-fe/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "vivit-l/vivit-l-16x2-fe"
+    },
+    "paperswithcode/w_w-lwm-rl-on-qwen3.5-35b-a3b-sft/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "w/w-lwm-rl-on-qwen3.5-35b-a3b-sft"
+    },
+    "paperswithcode/w_w-lwm-rl-on-qwen3.5-35b-a3b-sft/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "w/w-lwm-rl-on-qwen3.5-35b-a3b-sft"
+    },
+    "paperswithcode/w_w-lwm-rl-on-qwen3.5-35b-a3b-sft/20261004_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "w/w-lwm-rl-on-qwen3.5-35b-a3b-sft"
+    },
+    "paperswithcode/w_w-lwm-rl-on-qwen3.5-35b-a3b-sft/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "w/w-lwm-rl-on-qwen3.5-35b-a3b-sft"
+    },
+    "paperswithcode/w_w-lwm-rl-on-qwen3.5-35b-a3b-sft/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "w/w-lwm-rl-on-qwen3.5-35b-a3b-sft"
+    },
+    "paperswithcode/w_w-lwm-rl-on-qwen3.5-35b-a3b-sft/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "w/w-lwm-rl-on-qwen3.5-35b-a3b-sft"
+    },
+    "paperswithcode/w_w-lwm-rl-on-qwen3.5-35b-a3b-sft/20261101_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "w/w-lwm-rl-on-qwen3.5-35b-a3b-sft"
+    },
+    "paperswithcode/w_w-lwm-rl-on-qwen3.5-35b-a3b-sft/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "w/w-lwm-rl-on-qwen3.5-35b-a3b-sft"
+    },
+    "paperswithcode/w_w-lwm-rl-on-qwen3.5-35b-a3b-sft/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "w/w-lwm-rl-on-qwen3.5-35b-a3b-sft"
+    },
+    "paperswithcode/w_w-lwm-rl-on-qwen3.5-35b-a3b-sft/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "w/w-lwm-rl-on-qwen3.5-35b-a3b-sft"
+    },
+    "paperswithcode/w_w-lwm-rl-on-qwen3.5-35b-a3b-sft/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "w/w-lwm-rl-on-qwen3.5-35b-a3b-sft"
+    },
+    "paperswithcode/wit-xl_wit-xl-16/20260906_031500": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "wit-xl/wit-xl-16"
+    },
+    "paperswithcode/wit-xl_wit-xl-16/20260925_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "wit-xl/wit-xl-16"
+    },
+    "paperswithcode/wit-xl_wit-xl-16/20261009_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "wit-xl/wit-xl-16"
+    },
+    "paperswithcode/wit-xl_wit-xl-16/20261018_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "wit-xl/wit-xl-16"
+    },
+    "paperswithcode/wit-xl_wit-xl-16/20261025_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "wit-xl/wit-xl-16"
+    },
+    "paperswithcode/wit-xl_wit-xl-16/20261108_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "wit-xl/wit-xl-16"
+    },
+    "paperswithcode/wit-xl_wit-xl-16/20261113_031502": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "wit-xl/wit-xl-16"
+    },
+    "paperswithcode/wit-xl_wit-xl-16/20261122_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "wit-xl/wit-xl-16"
+    },
+    "paperswithcode/wit-xl_wit-xl-16/20261129_031501": {
+      "evidence": "hub_no_user_no_org",
+      "model_id": "wit-xl/wit-xl-16"
+    }
+  },
+  "source": {
+    "dataset": "evaleval/EEE_datastore",
+    "revision": "0337090c95406ef3eaaf376c689887d38de2b9b0"
+  }
+}

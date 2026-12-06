@@ -203,8 +203,9 @@ a reproducibility gap. The opt-in overlay corrects those records at the Stage A 
 works from corrected data and nothing downstream needs to know.
 
 These are temporary data hotfixes. Their source rules and appliers live in
-`canonicalise/resolution_hotfixes.py`, or for `invented_max_attempts` in its
-own module `datafix/invented_max_attempts.py`, with an upstream pointer
+`canonicalise/resolution_hotfixes.py`, or for `invented_max_attempts`,
+`aa_zero_placeholders` and `paperswithcode_name_cut_developer` in their own modules
+under `datafix/`, with an upstream pointer
 and a removal condition on each builder. Generic accounting, evidence files,
 and table-building tools remain in `datafix/`. Remove the fills once the
 pinned datastore has been re-ingested with the upstream fixes and no covered
@@ -234,12 +235,16 @@ config, so a config no fix reaches still opens nothing.
 | `inspect_plan_config` | Temperature and output-token cap on results converted from inspect_ai logs, in any config. | The log's own plan, whose config is the task's generate config. Taken only under a closed rule: a checked inspect_ai version with no other package, a plan whose solvers are all ones the rule was read against, a last step that generates with the run's own model, and no step setting a temperature or a cap of its own. |
 | `arc_agi_logged_request_args` | The output-token cap, and a temperature where one was sent, on ARC-AGI public-set scores. | ARC Prize's published run outputs, where every attempt records the arguments the request carried. A run is used only when its logs reconstruct the published score and cost, state one cap throughout, name the pair index of every attempt, finished before the record was read, and no path its directory ever held was touched by a second commit. |
 | `invented_max_attempts` | Nothing. It clears `max_attempts: 1` from results in any config, so a record matches its later re-emission in the Stage E observation key and no signal reads a single-attempt protocol no source stated. | Until every_eval_ever commit `09496fc02` the shared schema defaulted the field to 1. A 1 is cleared only on a record written before 2026-09-10 (its `cron_run_date`, else its `retrieved_timestamp`) whose `eval_library.name` is not `inspect_ai`, the one converter that set the field itself. A record with no readable write date keeps its value and is counted. |
+| `aa_zero_placeholders` | Nothing. It removes from `artificial-analysis-llms` records the 0.0 values the old endpoint served for missing ones: every median output speed, time to first token and time to first answer token of exactly 0.0, and a 0.0 price the vendored table `aa_zero_placeholders.json.gz` lists under the record's `evaluation_id` and model id. | At revision `0337090c` no served model has a 0.0 median speed, and the three performance fields are 0.0 together. The table is a finite correction of the old-endpoint records at datastore revision `0337090c`. A 0.0 price there is listed when the record is dated 2026-07-24 or later and the source's own site shows that price empty or positive in both the last capture on or before the record's date and the first on or after it (from that date the site shows a missing price as empty; reading the record's day between two captures is an inference), when the record is older and that day's site page lists the model with no host row (the evidence is that day's host list only), or when the provider's retail price list shows it charging for the model on that date (`PROVIDER_PRICES`: Phi-4 mini and Phi-4 multimodal on Azure). Every other 0.0 price is kept as the source states it: the site shows 0, the record is older than 2026-07-24 and a host row or no capture leaves it open, or it comes from the current endpoint, where no saved evidence shows a 0 written for a missing value. The old endpoint was retired on 2026-11-04, so the table covers a closed set. |
+| `paperswithcode_name_cut_developer` | Nothing. It clears `model_info.developer` from `paperswithcode` records whose developer the adapter cut from the model's own name, on the evidence below, so the model is published with no developer. | The record shows the cut: its name holds a `/`, its id is the slug of the text before the `/` followed by the slug of the whole name ("I-JEPA ViT-H/14" gives `i-jepa-vit-h/i-jepa-vit-h-14`), and its developer is that first part. The developer is withdrawn when the text before the `/` cannot be a Hugging Face owner name (a space, a bracket), which holds for any record. It is also withdrawn for the records `paperswithcode_cut_records.json` lists by evaluation id and model id: 734 records at revision `0337090c` whose namespace the saved checks of 2026-12-06 show is no public Hub namespace or an account with no public model, with no public Hub repo of the stated name and no registry org ("ViT-B", "SiT-XL", "DRCT"). Each entry carries its check's label. The table is closed: a later record whose cut text can be an owner name keeps the fragment as developer until the adapter stops making the cut, since a repo name may start with a digit ("CausalLM/14B"). |
 
 Doctrine, the same for every fix: fill a value that is missing, change one
 that is present only when a source rule identifies it as an obsolete adapter
-or schema default and the event records the old value, never replace a
-container that is not a dict, and leave anything ambiguous as it arrived and
-counted. The overlay writes only `generation_config.generation_args`;
+or schema default and the event records the old value, remove a result only
+when the source's own records show the value was a placeholder for a missing
+one (the schema has no missing score) and the event records the old value,
+never replace a container that is not a dict, and leave anything
+ambiguous as it arrived and counted. The overlay writes only `generation_config.generation_args`;
 provenance lives in the patch tables, the export manifest and
 `snapshot_meta.datafix`, never as a marker inside the record. A record is validated against the upstream
 contract before the overlay runs (so a fix can never mask malformed input)
@@ -277,6 +282,17 @@ uv run eval-card-backend datafix build-hfopenllm-table \
 uv run eval-card-backend datafix build-arc-agi-table \
     --eee-root .cache/eee_datastore --eee-revision <sha> \
     --runs-root .cache/arc_public_eval --history-root .cache/arc_history
+# --site-pages holds saved artificialanalysis.ai model pages (each embeds the
+# site's model list) and a captures.json naming each page's capture time and
+# URL; the table records the capture days and URLs it read
+uv run eval-card-backend datafix build-aa-zero-price-table \
+    --eee-root .cache/eee_datastore --eee-revision <sha> \
+    --site-pages path/to/aa_site_pages
+# --checks is the JSON of saved namespace checks ({labels, namespaces:
+# {namespace: {evidence, checked_at}}}); the table lists each matching record
+uv run eval-card-backend datafix build-paperswithcode-cut-table \
+    --eee-root .cache/eee_datastore --eee-revision <sha> \
+    --checks path/to/checks.json
 
 # Write patched copies of the affected records, in datastore layout,
 # plus patch_manifest.jsonl listing every field written. --out has to be

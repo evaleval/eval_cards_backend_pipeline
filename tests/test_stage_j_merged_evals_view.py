@@ -61,28 +61,35 @@ _RECORD = {
 }
 
 
-def _record(model: str, score: float) -> str:
+def _record(model: str, score: float, *, declared_max: float = 1.0,
+            se: float | None = None) -> str:
     payload = json.loads(json.dumps(_RECORD))
     payload["evaluation_id"] = f"ev_{model}"
     payload["model_info"]["name"] = model
     payload["model_info"]["id"] = model
-    payload["evaluation_results"][0]["score_details"]["score"] = score
+    result = payload["evaluation_results"][0]
+    result["metric_config"]["max_score"] = declared_max
+    result["score_details"]["score"] = score
+    if se is not None:
+        result["score_details"]["uncertainty"] = {"standard_error": {"value": se}}
     return json.dumps(payload)
 
 
 def _eee_with(tmp_path, extra, config="fixtures_clean", name="eee"):
     """Copy of the fixture EEE tree plus synthetic mmlu rows. Each entry is
-    `(model, score)` under `config`, or `(config, model, score)` to place it
-    in another source."""
+    `(model, score)` under `config`, `(config, model, score)` to place it
+    in another source, or `(config, model, score, record_kwargs)` to set the
+    record's declared max or standard error."""
     from tests.eee_layout import write_eee_datastore
 
     root = tmp_path / name
     if not root.exists():
         shutil.copytree(FIXTURES / "eee", root)
-    rows = [e if len(e) == 3 else (config, *e) for e in extra]
+    rows = [e if len(e) == 4 else (*(e if len(e) == 3 else (config, *e)), {})
+            for e in extra]
     write_eee_datastore(root, [
-        (cfg, f"{model}.json", _record(model, score))
-        for cfg, model, score in rows
+        (cfg, f"{model}.json", _record(model, score, **kw))
+        for cfg, model, score, kw in rows
     ])
     return root
 
@@ -180,6 +187,10 @@ def _materialise_views(out_dir: Path, mutate=None):
     )
     if mutate is not None:
         mutate(con)
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS canonical_models AS SELECT * FROM "
+        f"read_parquet('{FIXTURES}/entity_registry/canonical_models.parquet')"
+    )
     stages.stage_j_eval_results_view(con, "2026-04-30T00:00:00Z")
     stages.stage_j_scoring_mode(con)
     stages.stage_j_reproducibility(con)
@@ -600,6 +611,99 @@ def test_mul100_and_percent_ambiguity_band(tmp_path, monkeypatch):
         "AND score IS NOT NULL"
     ).fetchall()
     assert rows2 and all(c == ("flagged",) for c in map(tuple, rows2))
+
+
+def _mmlu_accuracy_rows(con):
+    return dict(con.execute(
+        "SELECT model_key, (scale_conversion, score_canonical, score_se_canonical) "
+        "FROM eval_results_view "
+        "WHERE benchmark_id = 'mmlu' AND metric_id = 'accuracy' "
+        "AND score IS NOT NULL"
+    ).fetchall())
+
+
+def test_declared_percent_rows_in_a_percent_group_all_divide(tmp_path, monkeypatch):
+    # A source that declares [0, 100] publishes 1.0 and 0.833 next to 91: they
+    # are 1% and 0.833%, which magnitude alone reads as fractions.
+    pct = {"declared_max": 100.0}
+    out = _run_through_stage_i(
+        tmp_path, monkeypatch, "fixtures_clean",
+        eee_root=_eee_with(tmp_path, [
+            ("fixtures_clean", "pct-high", 91.0, pct),
+            ("fixtures_clean", "pct-one", 1.0, pct),
+            ("fixtures_clean", "pct-small", 0.833, pct),
+        ]),
+    )
+    rows = _mmlu_accuracy_rows(_materialise_views(out))
+    assert rows["pct-high"][:2] == ("div100", pytest.approx(0.91))
+    assert rows["pct-one"][:2] == ("div100", pytest.approx(0.01))
+    assert rows["pct-small"][:2] == ("div100", pytest.approx(0.00833))
+    # rows declaring [0, 1] in the same group keep the magnitude reading
+    fractions = [v for k, v in rows.items() if not k.startswith("pct-")]
+    assert fractions and all(c == "none" for c, _s, _se in fractions)
+
+
+def test_declared_percent_standard_error_scales_with_the_value(tmp_path, monkeypatch):
+    pct = {"declared_max": 100.0}
+    out = _run_through_stage_i(
+        tmp_path, monkeypatch, "fixtures_clean",
+        eee_root=_eee_with(tmp_path, [
+            ("fixtures_clean", "pct-high", 91.0, pct),
+            ("fixtures_clean", "pct-se", 0.833, {**pct, "se": 0.546}),
+        ]),
+    )
+    rows = _mmlu_accuracy_rows(_materialise_views(out))
+    assert rows["pct-se"] == ("div100", pytest.approx(0.00833), pytest.approx(0.00546))
+
+
+def test_declared_percent_small_group_under_percent_bounds_stays(tmp_path, monkeypatch):
+    # Under [0, 100] bounds a group of small values reads as fractions to be
+    # multiplied, or as ambiguous above 1.0. Declared as [0, 100] they are
+    # the published percents.
+    pct = {"declared_max": 100.0}
+    out = _run_through_stage_i(
+        tmp_path, monkeypatch, "fixtures_clean",
+        eee_root=_eee_with(tmp_path, [
+            ("fixtures_clean", "pct-half", 0.5, pct),
+            ("fixtures_clean", "pct-onetwo", 1.2, pct),
+        ]),
+        registry_root=_registry_with(tmp_path, bounds={"accuracy": (0.0, 100.0)}),
+    )
+    rows = _mmlu_accuracy_rows(_materialise_views(out))
+    assert rows["pct-half"][:2] == ("none", pytest.approx(0.5))
+    assert rows["pct-onetwo"][:2] == ("none", pytest.approx(1.2))
+
+
+def test_declared_percent_group_at_or_under_one_is_not_multiplied(tmp_path, monkeypatch):
+    # A group whose values all stay at or under 1.0 reads as fractions to be
+    # multiplied by 100 under [0, 100] bounds. Declared as [0, 100], 0.5 is
+    # half a percent, not 50.
+    pct = {"declared_max": 100.0}
+    out = _run_through_stage_i(
+        tmp_path, monkeypatch, "fixtures_clean",
+        eee_root=_eee_with(tmp_path, [
+            ("fixtures_clean", "pct-half", 0.5, pct),
+            ("fixtures_clean", "pct-ninetenths", 0.9, pct),
+        ]),
+        registry_root=_registry_with(tmp_path, bounds={"accuracy": (0.0, 100.0)}),
+    )
+    rows = _mmlu_accuracy_rows(_materialise_views(out))
+    assert rows["pct-half"][:2] == ("none", pytest.approx(0.5))
+    assert rows["pct-ninetenths"][:2] == ("none", pytest.approx(0.9))
+
+
+def test_declared_percent_alone_does_not_convert_a_fraction_group(tmp_path, monkeypatch):
+    # Aggregator records declare a [0, 100] benchmark range over scores they
+    # publish as fractions. In a [0, 1]-bounded group where nothing exceeds
+    # 1.5 the declaration is not enough to divide.
+    out = _run_through_stage_i(
+        tmp_path, monkeypatch, "fixtures_clean",
+        eee_root=_eee_with(tmp_path, [
+            ("fixtures_clean", "agg-fraction", 0.62, {"declared_max": 100.0}),
+        ]),
+    )
+    rows = _mmlu_accuracy_rows(_materialise_views(out))
+    assert rows["agg-fraction"][:2] == ("none", pytest.approx(0.62))
 
 
 # ---------------------------------------------------------------------------

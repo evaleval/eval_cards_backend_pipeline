@@ -50,6 +50,8 @@ HOTFIX_MODULES = {
     "eval_card_backend.canonicalise.hierarchy_hotfixes": PACKAGE / "canonicalise" / "hierarchy_hotfixes.py",
     "eval_card_backend.metric_meta_hotfix": PACKAGE / "metric_meta_hotfix.py",
     "eval_card_backend.datafix.invented_max_attempts": PACKAGE / "datafix" / "invented_max_attempts.py",
+    "eval_card_backend.datafix.aa_zero_placeholders": PACKAGE / "datafix" / "aa_zero_placeholders.py",
+    "eval_card_backend.datafix.paperswithcode_name_cut_developer": PACKAGE / "datafix" / "paperswithcode_name_cut_developer.py",
 }
 
 UPSTREAM_MARK = "TODO(upstream):"
@@ -64,6 +66,13 @@ NOT_HOTFIXES = frozenset({
     "eval_card_backend.metric_meta_hotfix:log_metric_meta_summary",
     # The checksum of the rule's constants that the datafix registry reports.
     "eval_card_backend.datafix.invented_max_attempts:evidence_sha256",
+    "eval_card_backend.datafix.aa_zero_placeholders:evidence_sha256",
+    "eval_card_backend.datafix.paperswithcode_name_cut_developer:evidence_sha256",
+    # Record readers the table builder shares with the applier.
+    "eval_card_backend.datafix.aa_zero_placeholders:metric_scores",
+    "eval_card_backend.datafix.aa_zero_placeholders:is_placeholder",
+    "eval_card_backend.datafix.paperswithcode_name_cut_developer:cut_text",
+    "eval_card_backend.datafix.paperswithcode_name_cut_developer:can_be_owner",
 })
 
 # `module:symbol` -> hash of the assignment's AST, for every override table
@@ -73,8 +82,6 @@ ALLOWED_TABLES_OUTSIDE_HOTFIX_MODULES: dict[str, str] = {
     "eval_card_backend.canonicalise.evalcard_tags:_FALLBACK_RULES": "3ab1403adbac0e56",
     "eval_card_backend.canonicalise.sidecars:_FALLBACK_ACRONYMS": "e137e973f45681bd",
     "eval_card_backend.canonicalise.sidecars:_FAMILY_PRIMARY_OVERRIDE": "5eccffbef645d91e",
-    "eval_card_backend.canonicalise.sidecars:_METRIC_KIND_TO_GROUP": "28d0a39033f4f650",
-    "eval_card_backend.canonicalise.sidecars:_METRIC_NAME_GROUP_RULES": "c055711c8b37ed4d",
 }
 
 NAME_PATTERN = re.compile(r"hotfix|override|_RULES$|_FIX(?:ES)?$|_PATCH", re.IGNORECASE)

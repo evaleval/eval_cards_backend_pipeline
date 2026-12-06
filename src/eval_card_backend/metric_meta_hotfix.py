@@ -116,8 +116,14 @@ _NAME_TO_METRIC_KIND_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\belo\b", re.I),                                          "elo"),
     (re.compile(r"\b(?:refusal|abstain)[\s_]?rate\b", re.I),                "refusal_rate"),
     (re.compile(r"\b(?:cost|usd|dollar|price)\b", re.I),                    "cost"),
-    (re.compile(r"\b(?:latency|elapsed|wall[\s_]?time)\b", re.I),           "latency"),
-    (re.compile(r"\bthroughput\b|tokens?[\s_/]?per[\s_]?sec", re.I),        "throughput"),
+    (re.compile(
+        r"\b(?:throughput|rtfx)\b|tokens?[\s_/-]*per[\s_/-]*sec(?:ond)?s?\b|\btok\s*/\s*s\b",
+        re.I,
+    ),                                                                       "throughput"),
+    (re.compile(
+        r"\b(?:latency|elapsed|wall[\s_-]?time|ttft|ttfa|time[\s_-]+to[\s_-]+first)\b",
+        re.I,
+    ),                                                                       "latency"),
     (re.compile(r"\brank\b", re.I),                                         "rank"),
     (re.compile(r"\b(?:standard[\s_]?deviation|stddev|variance)\b", re.I),  "standard_deviation"),
     (re.compile(r"\b(?:sensitivity|delta)\b", re.I),                        "difference"),
@@ -344,3 +350,71 @@ def derive_metric_meta(
         "metric_kind_provenance": metric_kind_provenance,
         "metric_unit_provenance": metric_unit_provenance,
     }
+
+
+_METRIC_KIND_TO_GROUP: dict[str, str] = {
+    "accuracy":   "capability",
+    "elo":        "capability",
+    "score":      "capability",
+    "pass":       "capability",
+    "f1":         "capability",
+    "win_rate":   "capability",
+    "winrate":    "capability",
+    "cost":       "cost",
+    "throughput": "speed",
+    "speed":      "speed",
+    "latency":    "latency",
+    "time":       "latency",
+    "rank":       "rank",
+    "difference": "robustness",
+}
+
+_METRIC_NAME_GROUP_RULES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("cost",       re.compile(r"\b(?:cost|usd|dollar|price)\b", re.IGNORECASE)),
+    ("speed",      re.compile(
+        r"\b(?:throughput|rtfx)\b|tokens?[\s_/-]*per[\s_/-]*sec(?:ond)?s?\b|\btok\s*/\s*s\b",
+        re.IGNORECASE,
+    )),
+    ("latency",    re.compile(
+        r"\b(?:latency|elapsed|wall[\s_-]?time|ttft|ttfa|time[\s_-]+to[\s_-]+first|"
+        r"p\d{2,3}|percentile)\b",
+        re.IGNORECASE,
+    )),
+    ("rank",       re.compile(r"\brank\b", re.IGNORECASE)),
+    ("robustness", re.compile(
+        r"\b(?:sensitivity|delta|stddev|standard[\s_]?deviation|"
+        r"variance|robustness)\b",
+        re.IGNORECASE,
+    )),
+    ("efficiency", re.compile(r"\b(?:attempts|retries|tries)\b", re.IGNORECASE)),
+    ("capability", re.compile(
+        r"\b(?:accuracy|acc|elo|score|pass@\d+|win[\s_]?rate|f1|"
+        r"exact[\s_]?match|em|bleu|rouge(?:-\d+)?|recall|precision|"
+        r"mrr|ndcg|coverage|correct|harmlessness)\b",
+        re.IGNORECASE,
+    )),
+)
+
+
+def classify_metric_group(metric_kind: str | None, metric_name: str | None) -> str:
+    """Return the tab-strip group for a metric (`capability`, `cost`, `speed`,
+    `latency`, `robustness`, `efficiency`, `rank`, `other`).
+
+    Throughput metrics (e.g. `median-output-tokens-per-second`) classify under
+    `speed` rather than `latency` because higher values are better.
+
+    TODO(upstream): `canonical_metrics` does not yet carry a canonical UI
+    group / `metric_kind` column across all metrics, so the producer infers
+    tab-strip groups here from `metric_kind` and metric name patterns.
+    Remove when: `canonical_metrics` populates `metric_kind` / `metric_group`
+    authoritatively for all metrics in `eval-entity-registry`.
+    """
+    if metric_kind:
+        kind = metric_kind.strip().lower()
+        if kind in _METRIC_KIND_TO_GROUP:
+            return _METRIC_KIND_TO_GROUP[kind]
+    if metric_name:
+        for group, pattern in _METRIC_NAME_GROUP_RULES:
+            if pattern.search(metric_name):
+                return group
+    return "other"

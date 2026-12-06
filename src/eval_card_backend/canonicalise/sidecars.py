@@ -36,6 +36,7 @@ from pathlib import Path
 
 import duckdb
 
+from eval_card_backend import metric_meta_hotfix
 from eval_card_backend.canonicalise import (
     comparison_tables, evalcard_tags, hierarchy_dedup, hierarchy_hotfixes,
 )
@@ -391,18 +392,56 @@ def _comparability_block(con, tag: str | None) -> dict:
 
 
 def _developers_list(con) -> list[dict]:
+    # `aliases`: the developer values a record states and the namespaces of
+    # model page keys that the registry resolves, through the org lookup
+    # Stage G applies to a namespace, to the org this developer names. A
+    # value that is itself a published developer is that developer's own
+    # address and no alias. An address built from an alias,
+    # `/developers/<url_encode(alias)>`, names this developer. A developer the
+    # datafix withdraws is NULL in `model_developer_raw`, so a name cut is
+    # only a candidate through a page key, and only the registry can make it
+    # an alias.
     rows = con.execute(
         """
-        SELECT
-            developer,
-            COUNT(DISTINCT model_key)                                    AS model_count,
-            COUNT(DISTINCT benchmark_id) FILTER (WHERE benchmark_id IS NOT NULL) AS benchmark_count,
-            COUNT(*)                                                     AS evaluation_count
-        FROM models_view
-        LEFT JOIN UNNEST(benchmark_names) b(benchmark_id) ON TRUE
-        WHERE developer IS NOT NULL
-        GROUP BY developer
-        ORDER BY evaluation_count DESC, developer ASC
+        WITH observed AS (
+            SELECT DISTINCT model_developer_raw AS val
+            FROM fact_results
+            WHERE model_developer_raw IS NOT NULL AND model_developer_raw <> ''
+            UNION
+            SELECT DISTINCT split_part(model_key, '/', 1)
+            FROM models_view
+            WHERE model_key LIKE '%/%'
+        ),
+        published AS (
+            SELECT DISTINCT developer FROM models_view WHERE developer IS NOT NULL
+        ),
+        alias_of AS (
+            SELECT o.val, co.display_name AS developer
+            FROM observed o
+            JOIN canonical_orgs co ON co.id = COALESCE(
+                resolve_canonical_id(o.val, 'developer_org', NULL), o.val)
+            WHERE co.display_name IN (SELECT developer FROM published)
+              AND o.val NOT IN (SELECT developer FROM published)
+        ),
+        aliases AS (
+            SELECT developer, list(val ORDER BY val) AS aliases
+            FROM alias_of
+            GROUP BY developer
+        ),
+        counts AS (
+            SELECT
+                developer,
+                COUNT(DISTINCT model_key)                                    AS model_count,
+                COUNT(DISTINCT benchmark_id) FILTER (WHERE benchmark_id IS NOT NULL) AS benchmark_count,
+                COUNT(*)                                                     AS evaluation_count
+            FROM models_view
+            LEFT JOIN UNNEST(benchmark_names) b(benchmark_id) ON TRUE
+            WHERE developer IS NOT NULL
+            GROUP BY developer
+        )
+        SELECT c.*, COALESCE(a.aliases, []::VARCHAR[]) AS aliases
+        FROM counts c LEFT JOIN aliases a ON a.developer = c.developer
+        ORDER BY c.evaluation_count DESC, c.developer ASC
         """
     ).fetchall()
     cols = [d[0] for d in con.description]
@@ -416,6 +455,7 @@ def _developers_list(con) -> list[dict]:
             "benchmark_count":  int(rec["benchmark_count"] or 0),
             "evaluation_count": int(rec["evaluation_count"] or 0),
             "popular_evals":    [],   # placeholder — frontend tolerates empty
+            "aliases":          list(rec["aliases"]),
         })
     return out
 
@@ -2922,6 +2962,7 @@ _METRIC_GROUP_ORDER = (
     "robustness",
     "efficiency",
     "cost",
+    "speed",
     "latency",
     "rank",
     "other",
@@ -2929,70 +2970,10 @@ _METRIC_GROUP_ORDER = (
 _METRIC_GROUP_INDEX = {group: i for i, group in enumerate(_METRIC_GROUP_ORDER)}
 
 
-# Authoritative mapping when `metric_kind` is populated on the fact row
-# (registry preferred, EEE_meta fallback, regex inference last — see
-# `metric_meta_hotfix._infer_metric_kind_from_name`). Mirrors the legacy
-# producer's table so cutover doesn't reshuffle the tab strip.
-_METRIC_KIND_TO_GROUP: dict[str, str] = {
-    "accuracy":   "capability",
-    "elo":        "capability",
-    "score":      "capability",
-    "pass":       "capability",
-    "f1":         "capability",
-    "win_rate":   "capability",
-    "winrate":    "capability",
-    "cost":       "cost",
-    "latency":    "latency",
-    "throughput": "latency",
-    "time":       "latency",
-    "rank":       "rank",
-    "difference": "robustness",
-}
-
-# Order matters: first matching pattern wins, listed most-specific first
-# so e.g. "Latency Standard Deviation" lands in latency rather than
-# robustness. Used when `metric_kind` is absent — covers the long tail of
-# metric names the hotfix UDF couldn't classify upstream.
-_METRIC_NAME_GROUP_RULES: tuple[tuple[str, "re.Pattern[str]"], ...] = (
-    ("cost",       re.compile(r"\b(?:cost|usd|dollar|price)\b", re.IGNORECASE)),
-    ("latency",    re.compile(
-        r"\b(?:latency|throughput|elapsed|wall[\s_]?time|"
-        r"tokens?[\s_/]?(?:per|sec|s)\b|p\d{2,3}|percentile)\b",
-        re.IGNORECASE,
-    )),
-    ("rank",       re.compile(r"\brank\b", re.IGNORECASE)),
-    ("robustness", re.compile(
-        r"\b(?:sensitivity|delta|stddev|standard[\s_]?deviation|"
-        r"variance|robustness)\b",
-        re.IGNORECASE,
-    )),
-    ("efficiency", re.compile(r"\b(?:attempts|retries|tries)\b", re.IGNORECASE)),
-    ("capability", re.compile(
-        r"\b(?:accuracy|acc|elo|score|pass@\d+|win[\s_]?rate|f1|"
-        r"exact[\s_]?match|em|bleu|rouge(?:-\d+)?|recall|precision|"
-        r"mrr|ndcg|coverage|correct|harmlessness)\b",
-        re.IGNORECASE,
-    )),
-)
-
-
 def _classify_metric_group(metric_kind: str | None, metric_name: str | None) -> str:
-    """Return the tab-strip bucket for a metric.
-
-    Precedence: `metric_kind` (registry > EEE > inferred) → name regex →
-    `"other"`. Caller is responsible for passing the metric_kind sourced
-    from `fact_results`, where the hotfix UDF has already applied that
-    precedence at canonicalisation time.
-    """
-    if metric_kind:
-        kind = metric_kind.strip().lower()
-        if kind in _METRIC_KIND_TO_GROUP:
-            return _METRIC_KIND_TO_GROUP[kind]
-    if metric_name:
-        for group, pattern in _METRIC_NAME_GROUP_RULES:
-            if pattern.search(metric_name):
-                return group
-    return "other"
+    """Return the tab-strip bucket for a metric (`speed` for throughput,
+    `latency` for response-time metrics, `cost` for USD/pricing, etc.)."""
+    return metric_meta_hotfix.classify_metric_group(metric_kind, metric_name)
 
 
 def build_comparison_index(con, snapshot_meta: dict) -> dict:
@@ -3016,7 +2997,7 @@ def build_comparison_index(con, snapshot_meta: dict) -> dict:
     Returns the index in its JSON form: non-finite floats are already
     spelled "Infinity" / "-Infinity".
     """
-    # `metric_kind` is per-metric within a benchmark; pre-aggregate from
+    # `metric_kind` is per-metric within a composite's benchmark; pre-aggregate from
     # fact_results once rather than carry it on every cell row. Mirrors the
     # MAX-FILTER pattern stage I uses when packing it into metric_config.
     rows = con.execute(
@@ -3039,12 +3020,13 @@ def build_comparison_index(con, snapshot_meta: dict) -> dict:
         ),
         metric_kinds AS (
             SELECT
+                composite_slug,
                 benchmark_key,
                 metric_key,
                 MAX(metric_kind) FILTER (WHERE metric_kind IS NOT NULL) AS metric_kind
             FROM fact_results
             WHERE benchmark_key IS NOT NULL AND metric_key IS NOT NULL
-            GROUP BY benchmark_key, metric_key
+            GROUP BY composite_slug, benchmark_key, metric_key
         )
         SELECT
             erv.evaluation_id,
@@ -3092,8 +3074,9 @@ def build_comparison_index(con, snapshot_meta: dict) -> dict:
         LEFT JOIN models_view mv
           ON mv.model_key = erv.model_key
         LEFT JOIN metric_kinds mk
-          ON mk.benchmark_key = erv.benchmark_id
-         AND mk.metric_key    = erv.metric_id
+          ON mk.composite_slug = erv.composite_slug
+         AND mk.benchmark_key  = erv.benchmark_id
+         AND mk.metric_key     = erv.metric_id
         LEFT JOIN canonical_metrics cme
           ON cme.id = erv.metric_base_id
         LEFT JOIN protocol_points pp
@@ -3519,8 +3502,11 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
     `parent_benchmark_id` are at the entry level so consumers can fold
     slices into their parent if they want to.
     """
+    has_metrics_count = _column_exists(con, "evals_view", "metrics_count")
+    metrics_count_expr = "COALESCE(ev.metrics_count, 0)" if has_metrics_count else "0"
+
     rows = con.execute(
-        """
+        f"""
         SELECT
             ev.benchmark_id,
             ev.family_id,
@@ -3534,9 +3520,12 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
             ev.metric_config.evaluation_description AS primary_metric_display_name,
             ev.metric_config.lower_is_better        AS lower_is_better,
             ev.metric_config.unit                   AS metric_unit,
+            ev.metric_config.min_score              AS metric_min_score,
+            ev.metric_config.max_score              AS metric_max_score,
             ev.models_count,
             ev.avg_score,
-            ev.top_score
+            ev.top_score,
+            {metrics_count_expr}                    AS metrics_count
         FROM evals_view ev
         WHERE ev.benchmark_id IS NOT NULL
         ORDER BY ev.benchmark_id, ev.composite_slug
@@ -3586,9 +3575,27 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
                 "is_slice":            bool(rec["is_slice"]),
                 "parent_benchmark_id": rec["parent_benchmark_id"],
                 "preferred_metric_id": preferred.get(bid),
+                "metrics_count":       0,
+                "top_score":           None,
                 "appearances":         [],
             }
             benchmarks[bid] = entry
+        app_metrics_count = int(rec["metrics_count"] or 0)
+        if app_metrics_count > entry["metrics_count"]:
+            entry["metrics_count"] = app_metrics_count
+        raw_top = rec["top_score"]
+        min_s, max_s = rec["metric_min_score"], rec["metric_max_score"]
+        if (
+            raw_top is not None
+            and isinstance(raw_top, (int, float))
+            and math.isfinite(raw_top)
+            and min_s == 0
+            and max_s == 1
+            and not bool(rec["lower_is_better"])
+            and 0.0 <= raw_top <= 1.0
+        ):
+            if entry["top_score"] is None or raw_top > entry["top_score"]:
+                entry["top_score"] = float(raw_top)
         entry["appearances"].append({
             "composite_slug":              rec["composite_slug"],
             "composite_display_name":      rec["composite_display_name"]
@@ -3603,6 +3610,7 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
             "avg_score":                   rec["avg_score"],
             "top_score":                   rec["top_score"],
             "models_count":                int(rec["models_count"] or 0),
+            "metrics_count":               app_metrics_count,
             # Modal scale_conversion of this source's rows on the merged
             # default metric; None when the source doesn't report it.
             "preferred_metric_conversion": dominant_conversion.get(

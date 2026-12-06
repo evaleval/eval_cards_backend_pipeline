@@ -653,6 +653,9 @@ def _arrow_table_schema() -> tuple[pa.Schema, pa.Schema]:
         + [
             pa.field("source_config", pa.string(), nullable=False),
             pa.field("_record_path", pa.string(), nullable=False),
+            # The source index of each kept result when the datafix overlay
+            # removed some; NULL when the record keeps every result.
+            pa.field("_result_source_index", pa.list_(pa.int32()), nullable=True),
         ]
     )
     return base_schema, table_schema
@@ -769,6 +772,7 @@ def iter_arrow_tables(
                 )
                 continue
 
+            source_index = None
             if overlay is not None and overlay.covers(cfg):
                 patched, events, _ = overlay.apply_fixes(
                     rec, cfg, summary=accounting
@@ -784,11 +788,13 @@ def iter_arrow_tables(
                             f"patch_invalid: datafix overlay produced an invalid "
                             f"record for {path}: {type(exc).__name__}: {exc}"
                         ) from exc
+                    source_index = overlay.surviving_result_indices(rec, events)
                     rec = patched
 
             padded = pad_record_for_cast(rec, base_schema)
             padded["source_config"] = cfg
             padded["_record_path"] = path
+            padded["_result_source_index"] = source_index
             rows.append(padded)
         kept += len(rows)
         log.info("Stage A: %s done — kept %d / %d", cfg, kept, len(cfg_paths))

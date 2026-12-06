@@ -22,6 +22,7 @@ from eval_card_backend.datafix.core import (
     PatchEvent,
     apply_fixes,
     fingerprint,
+    surviving_result_indices,
 )
 
 
@@ -61,4 +62,5 @@ __all__ = [
     "fingerprint",
     "fixes_for",
     "named_configs",
+    "surviving_result_indices",
 ]
