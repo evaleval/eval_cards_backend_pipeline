@@ -12,10 +12,11 @@ CURATED = "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment"
 UNLISTED = "acme/aligner-2b_claude-3-opus-20240229"
 
 
-def test_the_exception_lists_three_stacked_systems():
+def test_the_exception_lists_four_stacked_systems():
     assert _STACKED_SYSTEM_MODEL_KEYS == {
         "anthropic/aligner-2b_claude-3-opus-20240229",
         "openai/aligner-2b_gpt-4-turbo-2024-04-09",
+        "Qwen/aligner-2b_qwen1.5-72b-chat",
         "moe-vie-h/moe-vie-h-14-llama-3.1-8b-42m-alignment",
     }
 

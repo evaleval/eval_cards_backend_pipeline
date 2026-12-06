@@ -1415,6 +1415,10 @@ _STACKED_SYSTEM_MODEL_KEYS = frozenset({
     # Same config shape over GPT-4 Turbo 2024-04-09 answers, whose size is
     # undisclosed; 2B is the corrector alone.
     "openai/aligner-2b_gpt-4-turbo-2024-04-09",
+    # AlpacaEval 2.0 config `aligner-2b_qwen1.5-72b-chat`, pretty name
+    # "Aligner 2B+Qwen1.5 72B Chat": the same corrector over Qwen1.5 72B
+    # Chat answers; 72B is the answering model alone, 2B the corrector.
+    "Qwen/aligner-2b_qwen1.5-72b-chat",
     # arXiv 2608.17402 (Tables 3 and 7, App. E.2): the MoE-ViE-H/14 vision
     # encoder (3.5B total) feeds Llama 3.1 8B Instruct through an MLP
     # projector, so the system holds at least 11.53B; 8B is the language
