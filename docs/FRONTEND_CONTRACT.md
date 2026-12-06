@@ -25,7 +25,7 @@ automated contract tests in `tests/test_frontend_contract.py`.
 
 | Column | Type | Contract Invariant |
 | --- | --- | --- |
-| `developer` | `VARCHAR` | Registry org display name, then the registry developer, then the org the registry's aliases give the model id's namespace (`meta-llama/...` gives Meta), then the raw namespace of an unresolved model id when a record states a developer for the model. With `EEE_DATAFIX=1` the `paperswithcode_name_cut_developer` datafix withdraws a developer cut from the model's own name that names no developer (`DINOv2 (ViT-g/14)`, `ViT-B/14`), so that namespace is not used. `NULL` when none of these exists, never the string `unknown`. |
+| `developer` | `VARCHAR` | Registry org display name, then the registry developer, then the org the registry's aliases give the model id's namespace (`meta-llama/...` gives Meta), then the raw namespace of an unresolved model id when a record states a developer for the model. With `EEE_DATAFIX=1` the `paperswithcode_name_cut_developer` datafix withdraws a developer cut from the model's own name that names no developer (`DINOv2 (ViT-g/14)`, `ViT-B/14`), so that namespace is not used. `NULL` when none of these exists. The string `unknown` appears where the registry itself holds an org named `unknown` (72 models at registry 7147e25). |
 | `model_url` | `VARCHAR` | `https://huggingface.co/<hf_repo_id>` when `hf_repo_id` is set; `NULL` otherwise. |
 | `hf_repo_id` | `VARCHAR` | `model_id` when the registry attests it as a Hugging Face repo (`resolution_source = 'hf'`, or `registry_metadata.hf_id` equals `model_id`), the resolver's `_hf_repo_id_of` rule; `NULL` means not attested. |
 
@@ -54,10 +54,16 @@ automated contract tests in `tests/test_frontend_contract.py`.
 ### `headline.json` `developers[]`
 
 Each entry carries `developer`, `route_id` (`url_encode(developer)`), `model_count`, `benchmark_count`, `evaluation_count`, `popular_evals` and
-`aliases` (`string[]`, sorted): the developer values the records state for this developer's models, and the namespaces of model ids a record
-states a developer for, that are not themselves a published `developer` and belong to no other developer. A `/developers/<x>` address resolves
-to the entry whose `route_id` is `x`; failing that, to the one entry with an alias `a` where `url_encode(a)` is `x`. A developer the
-`paperswithcode_name_cut_developer` datafix withdraws is never an alias.
+`aliases` (`string[]`, sorted): the values the registry resolves to this developer's org. The candidates are the developer values records
+state (`fact_results.model_developer_raw`) and the namespaces of model page keys (`models_view.model_key` before `/`). Each candidate goes
+through the registry's org lookup, the one Stage G applies to a model id's namespace for `developer`, and is an alias of the developer whose
+name is that org's display name. Where the candidate was seen plays no part: a value stated on another developer's model, or a serving
+platform's name, is an alias only of the developer the registry resolves it to (`groq` is Groq's; `baseten` resolves to no org and is no
+alias). A candidate the registry does not resolve to a published developer's org is no alias. A candidate equal to a published `developer`
+is that developer's own address and no alias, so a developer published later under an alias's exact value takes the address from the alias.
+One value resolves to one org, so no alias is in two lists. A `/developers/<x>` address resolves to the entry whose `route_id` is `x`;
+failing that, to the one entry with an alias `a` where `url_encode(a)` is `x`. A name cut the `paperswithcode_name_cut_developer` datafix
+withdraws is a candidate only as a page-key namespace, and an alias only if the registry resolves it to a published developer's org.
 
 ### `benchmark_index.json`
 

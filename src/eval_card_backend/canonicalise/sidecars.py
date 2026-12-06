@@ -392,40 +392,36 @@ def _comparability_block(con, tag: str | None) -> dict:
 
 
 def _developers_list(con) -> list[dict]:
-    # `aliases`: the developer values the source states for this developer's
-    # models (a record's developer, the namespace of a model id a record
-    # states a developer for) that are not themselves a published developer
-    # and belong to no other developer. An address built from one of them,
+    # `aliases`: the developer values a record states and the namespaces of
+    # model page keys that the registry resolves, through the org lookup
+    # Stage G applies to a namespace, to the org this developer names. A
+    # value that is itself a published developer is that developer's own
+    # address and no alias. An address built from an alias,
     # `/developers/<url_encode(alias)>`, names this developer. A developer the
-    # datafix withdraws is NULL in `model_developer_raw`, so a name cut never
-    # becomes an alias.
+    # datafix withdraws is NULL in `model_developer_raw`, so a name cut is
+    # only a candidate through a page key, and only the registry can make it
+    # an alias.
     rows = con.execute(
         """
-        WITH stated AS (
-            SELECT DISTINCT model_aggregation_key AS model_key, model_developer_raw AS val
+        WITH observed AS (
+            SELECT DISTINCT model_developer_raw AS val
             FROM fact_results
-            WHERE model_developer_raw IS NOT NULL
-        ),
-        observed AS (
-            SELECT mv.developer, s.val
-            FROM models_view mv JOIN stated s ON s.model_key = mv.model_key
+            WHERE model_developer_raw IS NOT NULL AND model_developer_raw <> ''
             UNION
-            SELECT mv.developer, split_part(mv.model_key, '/', 1)
-            FROM models_view mv
-            WHERE mv.model_key LIKE '%/%'
-              AND mv.model_key IN (SELECT model_key FROM stated)
+            SELECT DISTINCT split_part(model_key, '/', 1)
+            FROM models_view
+            WHERE model_key LIKE '%/%'
         ),
         published AS (
             SELECT DISTINCT developer FROM models_view WHERE developer IS NOT NULL
         ),
         alias_of AS (
-            SELECT val, MIN(developer) AS developer
-            FROM observed
-            WHERE developer IS NOT NULL
-              AND val <> ''
-              AND val NOT IN (SELECT developer FROM published)
-            GROUP BY val
-            HAVING COUNT(DISTINCT developer) = 1
+            SELECT o.val, co.display_name AS developer
+            FROM observed o
+            JOIN canonical_orgs co ON co.id = COALESCE(
+                resolve_canonical_id(o.val, 'developer_org', NULL), o.val)
+            WHERE co.display_name IN (SELECT developer FROM published)
+              AND o.val NOT IN (SELECT developer FROM published)
         ),
         aliases AS (
             SELECT developer, list(val ORDER BY val) AS aliases

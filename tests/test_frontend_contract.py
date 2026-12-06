@@ -219,14 +219,15 @@ def test_developer_reads_the_namespace_through_the_registry_org_aliases(
     assert dev == {aliased: "Meta", plain: "jaspionjader"}
 
 
-def test_headline_developer_lists_the_stated_values_that_read_as_it(
+def test_headline_developer_lists_the_values_the_registry_resolves_to_it(
     fixture_corpus_build, tmp_path,
 ):
-    """Each `headline.developers` entry lists, as `aliases`, the developer
-    values the records state for its models that are not themselves a
-    published developer, so an address built from one still finds it. A
-    value two developers share, and a developer the datafix withdrew, is
-    no alias."""
+    """Each `headline.developers` entry lists, as `aliases`, the stated
+    developer values and page-key namespaces that the registry resolves to
+    its org, so an address built from one still finds it. Where the value
+    was seen does not matter: `meta-llama` stated on another developer's
+    model is still Meta's. A value the registry does not resolve, and a
+    developer the datafix withdrew, is no alias."""
     import shutil
 
     registry = tmp_path / "entity_registry"
@@ -253,8 +254,8 @@ def test_headline_developer_lists_the_stated_values_that_read_as_it(
 
     def state(con):
         con.execute("INSERT INTO canonical_orgs BY NAME SELECT 'meta' AS id, 'Meta' AS display_name")
-        for key, raw in ((aliased, "meta-llama"), (second, "Meta Llama"),
-                         (plain, "Meta Llama"), (withdrawn, None)):
+        for key, raw in ((aliased, "meta-llama"), (second, "Llama Community Lab"),
+                         (plain, "meta-llama"), (withdrawn, None)):
             con.execute(
                 "UPDATE fact_results SET model_developer_raw = ? WHERE model_aggregation_key = ?",
                 [raw, key],
@@ -268,7 +269,7 @@ def test_headline_developer_lists_the_stated_values_that_read_as_it(
     assert developers["Meta"]["aliases"] == ["meta-llama"]
     assert developers["jaspionjader"]["aliases"] == []
     assert all(
-        "Meta Llama" not in d["aliases"] and "dinov2-vit-g" not in d["aliases"]
+        "Llama Community Lab" not in d["aliases"] and "dinov2-vit-g" not in d["aliases"]
         for d in developers.values()
     )
 
