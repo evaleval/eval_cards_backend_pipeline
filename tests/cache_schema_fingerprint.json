@@ -1,5 +1,5 @@
 {
-  "cache_schema_version": 34,
+  "cache_schema_version": 35,
   "tables": {
     "aliases": [
       ["raw_value", "VARCHAR"],
@@ -324,7 +324,7 @@
       ["scores_by_organization", "MAP(VARCHAR, DOUBLE)"],
       ["is_summary_score", "BOOLEAN"],
       ["summary_score_for", "VARCHAR"],
-      ["aggregate_components", "STRUCT(evaluation_id VARCHAR, composite_slug VARCHAR, composite_display_name VARCHAR, score DOUBLE, normalized_score DOUBLE, evaluation_timestamp TIMESTAMP, source_name VARCHAR, source_type VARCHAR, source_organization_name VARCHAR, evaluator_relationship VARCHAR)[]"],
+      ["aggregate_components", "STRUCT(evaluation_id VARCHAR, composite_slug VARCHAR, composite_display_name VARCHAR, score DOUBLE, normalized_score DOUBLE, evaluation_timestamp TIMESTAMP, source_name VARCHAR, source_type VARCHAR, source_organization_name VARCHAR, evaluator_relationship VARCHAR, model_id VARCHAR, model_display_name VARCHAR, model_raw VARCHAR, inference_platform VARCHAR)[]"],
       ["has_reproducibility_gap", "BOOLEAN"],
       ["completeness_score", "DOUBLE"],
       ["is_multi_source", "BOOLEAN"],

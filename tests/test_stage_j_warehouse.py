@@ -429,6 +429,10 @@ def test_lower_is_better_flips_ranking_direction(tmp_path, monkeypatch):
         )
     con.execute("UPDATE fact_results SET lower_is_better = TRUE")
     con.execute("UPDATE canonical_metrics SET lower_is_better = TRUE WHERE id = 'accuracy'")
+    con.execute(
+        "CREATE TABLE canonical_models AS SELECT * FROM "
+        f"read_parquet('{tmp_path / 'reg' / 'canonical_models' / 'part-0.parquet'}')"
+    )
 
     stages.stage_j_eval_results_view(con, "2026-04-30T00:00:00Z")
 

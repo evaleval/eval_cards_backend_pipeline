@@ -80,6 +80,10 @@ def _materialise_view(out_dir: Path, mutate=None):
     )
     if mutate is not None:
         mutate(con)
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS canonical_models AS SELECT * FROM "
+        f"read_parquet('{FIXTURES}/entity_registry/canonical_models.parquet')"
+    )
     stages.stage_j_eval_results_view(con, "2026-04-30T00:00:00Z")
     return con
 
@@ -326,6 +330,42 @@ def test_several_wholes_are_repeated_measurements_and_pool(tmp_path, monkeypatch
     assert level == "whole"
     assert n_inputs == 3
     assert len(components) == 3
+
+
+def test_each_pooled_reading_names_the_model_it_measured(tmp_path, monkeypatch):
+    """Readings of several registry leaves pool under one base model; each
+    component says which leaf it read, by the registry's id and name, with
+    the raw name and the serving platform the record states."""
+    pytest.importorskip("duckdb")
+    out = _run_through_stage_i(tmp_path, monkeypatch, "fixtures_clean")
+
+    def mutate(con):
+        _wipe_mmlu(con)
+        for s_ in (0.50, 0.78):
+            _clone_fact(con, level="leaf", is_part=False, score=s_, slice_key=None)
+        _clone_fact(con, level="leaf", is_part=False, score=0.85, slice_key=None)
+        con.execute(
+            "UPDATE fact_results SET model_id = 'openai/gpt-4o-2024-05-13', "
+            "model_raw = 'gpt-4o-2024-05-13', inference_platform = 'azure' "
+            "WHERE benchmark_key = 'mmlu' AND score = 0.78"
+        )
+        con.execute(
+            "UPDATE fact_results SET model_id = NULL, model_raw = 'gpt-4o-unlisted', "
+            "inference_platform = NULL WHERE benchmark_key = 'mmlu' AND score = 0.85"
+        )
+
+    con = _materialise_view(out, mutate=mutate)
+    template = con.execute(
+        "SELECT model_id, model_raw FROM fact_results "
+        "WHERE benchmark_key = 'mmlu' AND score = 0.50"
+    ).fetchone()
+    components = _cell(con)[0][3]
+    leaf = {c["score"]: (c["model_id"], c["model_display_name"], c["model_raw"],
+                         c["inference_platform"]) for c in components}
+    assert leaf[0.78] == ("openai/gpt-4o-2024-05-13", "GPT-4o (2024-05-13)",
+                          "gpt-4o-2024-05-13", "azure")
+    assert leaf[0.85] == (None, None, "gpt-4o-unlisted", None)
+    assert leaf[0.50][0] == template[0] and leaf[0.50][2] == template[1]
 
 
 def test_wholes_on_different_splits_never_pool(tmp_path, monkeypatch):

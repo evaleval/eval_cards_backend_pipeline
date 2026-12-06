@@ -5672,7 +5672,11 @@ def stage_j_eval_results_view(
         "source_name VARCHAR,"
         "source_type VARCHAR,"
         "source_organization_name VARCHAR,"
-        "evaluator_relationship VARCHAR"
+        "evaluator_relationship VARCHAR,"
+        "model_id VARCHAR,"
+        "model_display_name VARCHAR,"
+        "model_raw VARCHAR,"
+        "inference_platform VARCHAR"
         ")[]"
     )
 
@@ -5748,8 +5752,11 @@ def stage_j_eval_results_view(
             -- into each `*_key`. `fact_results.org_display` carries the
             -- de-aliased eval-provider name (canonical when registered,
             -- raw otherwise — see Stage D's `joined` CTE).
-            SELECT *
-            FROM fact_results
+            -- `_leaf_display_name` is the registry's name for the fact's own
+            -- model id, which `aggregate_components` lists per reading.
+            SELECT fr.*, leaf_cm.display_name AS _leaf_display_name
+            FROM fact_results fr
+            LEFT JOIN canonical_models leaf_cm ON leaf_cm.id = fr.model_id
             WHERE fact_id NOT IN (SELECT fact_id FROM _erv_scale_copies)
               AND model_aggregation_key IS NOT NULL
               AND benchmark_key         IS NOT NULL
@@ -5927,7 +5934,11 @@ def stage_j_eval_results_view(
                     source_name            := org_display,
                     source_type            := source_type,
                     source_organization_name := org_raw,
-                    evaluator_relationship := evaluator_relationship
+                    evaluator_relationship := evaluator_relationship,
+                    model_id               := model_id,
+                    model_display_name     := _leaf_display_name,
+                    model_raw              := model_raw,
+                    inference_platform     := inference_platform
                 ) ORDER BY fact_id)
                     FILTER (WHERE _is_value_row AND score IS NOT NULL)
                                                          AS _value_components,
@@ -7276,7 +7287,11 @@ def _build_slice_parent_candidates(con) -> None:
                     source_name            := evaluator_display_name,
                     source_type            := source_metadata.source_type,
                     source_organization_name := source_metadata.source_organization_name,
-                    evaluator_relationship := source_metadata.evaluator_relationship
+                    evaluator_relationship := source_metadata.evaluator_relationship,
+                    model_id               := CAST(NULL AS VARCHAR),
+                    model_display_name     := CAST(NULL AS VARCHAR),
+                    model_raw              := CAST(NULL AS VARCHAR),
+                    inference_platform     := CAST(NULL AS VARCHAR)
                 ) ORDER BY benchmark_id) AS aggregate_components
             FROM child_cells
             GROUP BY 1, 2, 3, 4, 5, 6, 7
