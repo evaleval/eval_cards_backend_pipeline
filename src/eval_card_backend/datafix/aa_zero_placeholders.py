@@ -18,9 +18,13 @@ placeholders from stated values:
   listing the model on or before the record's date and the first one on
   or after it both show that price empty or positive. From that date the
   site shows a missing price as empty, so a 0 there is a stated free price
-  and the record's 0.0 is kept. A record dated before it, or one no capture
-  brackets, is kept as the source states it. It also lists a 0.0 price
-  that `PROVIDER_PRICES` shows the provider charging for on that date.
+  and the record's 0.0 is kept. Before that date the site wrote 0 for a
+  missing price too, so a record dated earlier is listed only when a
+  capture of the same day lists the model with no host row: no provider
+  offered it, so there was no price to state. Any other earlier record, or
+  one no capture brackets, is kept as the source states it. It also lists
+  a 0.0 price that `PROVIDER_PRICES` shows the provider charging for on
+  that date.
 
 The old endpoint produces no more records, so the old-endpoint part of the
 table covers a closed set. A rebuild at a later datastore revision lists
@@ -47,8 +51,8 @@ SOURCE_REVISION = "0337090c95406ef3eaaf376c689887d38de2b9b0"
 
 OLD_ENDPOINT = "https://artificialanalysis.ai/api/v2/data/llms/models"
 # The first site capture that shows a missing price as empty. Every
-# capture before it shows 0 for a missing price, so it cannot tell a
-# missing price from a free one.
+# capture before it shows 0 for a missing price, so its price fields cannot
+# tell a missing price from a free one; only its host rows can.
 SITE_STATES_MISSING_FROM = "2026-07-24"
 
 PERFORMANCE_METRICS = (

@@ -909,6 +909,26 @@ _AA_SITE_PRICE_KEYS = {
     ),
 }
 _AA_MODEL_OBJECT = re.compile(r'\{"id":"([0-9a-f-]{36})","slug":"')
+_AA_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+_AA_HOST_ROW_KEY = re.compile(r'"host_id":')
+
+
+def _aa_enclosing_object(decoder: json.JSONDecoder, text: str, at: int) -> dict | None:
+    """The host row (an object with `host_id`, `model_id` and an input
+    price) holding the key at `at`, trying each `{` before it, nearest first."""
+    start = at
+    for _ in range(60):
+        start = text.rfind("{", 0, start)
+        if start < 0:
+            return None
+        try:
+            obj, _ = decoder.raw_decode(text, start)
+        except ValueError:
+            continue
+        if (isinstance(obj, dict) and "host_id" in obj and "model_id" in obj
+                and "price_1m_input_tokens" in obj):
+            return obj
+    return None
 
 
 def _aa_page_text(path: Path) -> str:
@@ -930,13 +950,16 @@ def _aa_price_state(value: Any) -> str:
 
 
 def read_aa_site_captures(pages_dir: Path) -> list[dict[str, Any]]:
-    """Model-level prices per capture day from saved artificialanalysis.ai pages.
+    """Model-level prices and host rows per capture day from saved
+    artificialanalysis.ai pages.
 
     `pages_dir/captures.json` lists each saved page as `{file, captured_at,
-    url}`. Every page embeds the site's model list; a model object is one
-    with a `deprecated` flag and an input price. Pages of the same UTC day
-    are one capture, the first object seen for a model wins, and days
-    before `SITE_STATES_MISSING_FROM` are left out.
+    url}`. Pages of the same UTC day are one capture. From
+    `SITE_STATES_MISSING_FROM` on, a capture holds each model's prices: a
+    model object is one with a `deprecated` flag and an input price, and the
+    first object seen for a model wins. Before that day the site writes 0 for
+    a missing price, so a capture holds only the host rows a page embeds
+    (`hosts`: model uuid -> live host rows) and the model uuids it mentions.
     """
     fix = aa_zero_placeholders
     decoder = json.JSONDecoder()
@@ -944,11 +967,19 @@ def read_aa_site_captures(pages_dir: Path) -> list[dict[str, Any]]:
     by_day: dict[str, dict[str, Any]] = {}
     for page in sorted(manifest, key=lambda p: (p["captured_at"], p["file"])):
         day = page["captured_at"][:10]
-        if day < fix.SITE_STATES_MISSING_FROM:
-            continue
-        capture = by_day.setdefault(day, {"day": day, "urls": [], "models": {}, "slugs": {}})
+        capture = by_day.setdefault(day, {
+            "day": day, "urls": [], "models": {}, "slugs": {}, "hosts": {}, "mentioned": set(),
+        })
         capture["urls"].append(page["url"])
         text = _aa_page_text(Path(pages_dir) / page["file"])
+        if day < fix.SITE_STATES_MISSING_FROM:
+            capture["mentioned"].update(_AA_UUID.findall(text))
+            for match in _AA_HOST_ROW_KEY.finditer(text):
+                row = _aa_enclosing_object(decoder, text, match.start())
+                if row is not None and not row.get("deleted"):
+                    hosts = capture["hosts"].setdefault(row["model_id"], set())
+                    hosts.add(row.get("id") or row.get("slug"))
+            continue
         for match in _AA_MODEL_OBJECT.finditer(text):
             try:
                 obj, _ = decoder.raw_decode(text, match.start())
@@ -989,7 +1020,11 @@ def build_aa_zero_price_table(
     `SITE_STATES_MISSING_FROM`, where the last capture listing the model on
     or before that day and the first on or after it both show the price
     empty or positive. A model is found in a capture by its uuid, or by its
-    slug when the source gave it a new uuid. Also lists a 0.0 price of a
+    slug when the source gave it a new uuid. An old-endpoint record dated
+    before that day is listed when a capture of the same day embeds the
+    site's host rows, mentions the model, and has no host row for it
+    (`site_lists_no_host`): no provider offered the model, so its price is
+    the 0 the site then wrote for missing. Also lists a 0.0 price of a
     model in `PROVIDER_PRICES` dated on or after the day the provider
     started charging (`provider_charges`). Every other 0.0 price is kept,
     and the diagnostics count it by why.
@@ -1019,8 +1054,17 @@ def build_aa_zero_price_table(
         if endpoint != fix.OLD_ENDPOINT:
             kept["current_endpoint"] += len(zeros)
             continue
-        if day is None or day < fix.SITE_STATES_MISSING_FROM:
-            kept["dated_before_the_site_shows_missing"] += len(zeros)
+        if day is None:
+            kept["undated"] += len(zeros)
+            continue
+        if day < fix.SITE_STATES_MISSING_FROM:
+            same_day = next((c for c in captures if c["day"] == day and c["hosts"]), None)
+            if (same_day is not None and uuid in same_day["mentioned"]
+                    and not same_day["hosts"].get(uuid)):
+                for metric_id in zeros:
+                    patches[evaluation_id][metric_id] = "site_lists_no_host"
+            else:
+                kept["dated_before_the_site_shows_missing"] += len(zeros)
             continue
 
         def listing(capture: dict[str, Any]) -> dict[str, str] | None:

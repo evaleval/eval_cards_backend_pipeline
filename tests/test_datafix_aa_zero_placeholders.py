@@ -146,8 +146,10 @@ def test_a_lone_zero_performance_field_is_removed_and_its_prices_are_not():
     }
 
 
-def _site(tmp_path, captures: dict[str, dict[str, tuple[str, float | None]]]):
-    """Saved site pages, one per day: uuid -> (slug, input price)."""
+def _site(tmp_path, captures: dict[str, dict[str, tuple[str, float | None]]],
+          host_rows: dict[str, list[tuple[str, float]]] | None = None):
+    """Saved site pages, one per day: uuid -> (slug, input price), plus the
+    host rows a page embeds: day -> [(model uuid, input price)]."""
     pages = tmp_path / "site"
     pages.mkdir()
     manifest = []
@@ -156,6 +158,11 @@ def _site(tmp_path, captures: dict[str, dict[str, tuple[str, float | None]]]):
             json.dumps({"id": uuid, "slug": slug, "deprecated": False, "price1mInputTokens": price},
                        separators=(",", ":"))
             for uuid, (slug, price) in models.items()
+        ) + "".join(
+            json.dumps({"id": _uuid(100 + i), "deleted": False, "host_id": _uuid(200),
+                        "model_id": model, "price_1m_input_tokens": price},
+                       separators=(",", ":"))
+            for i, (model, price) in enumerate((host_rows or {}).get(day, []))
         )
         name = f"{day}.html.gz"
         (pages / name).write_bytes(gzip.compress(f"<html>{body}</html>".encode()))
@@ -169,13 +176,16 @@ def _uuid(n: int) -> str:
 
 
 def test_the_table_lists_the_zero_prices_the_site_shows_were_not_zero(tmp_path):
-    empty, priced, free, renamed, late = (_uuid(n) for n in range(1, 6))
+    empty, priced, free, renamed, late, hosted, unhosted = (_uuid(n) for n in range(1, 8))
     captures = _site(tmp_path, {
-        "2026-06-30": {empty: ("e", 0)},  # before the site shows a missing price
+        # Before the site shows a missing price: a 0 says nothing, but the
+        # host rows show which models anyone offered.
+        "2026-04-11": {empty: ("e", 0), hosted: ("h", 0), unhosted: ("u", 0)},
+        "2026-06-30": {empty: ("e", 0)},
         "2026-08-01": {empty: ("e", None), priced: ("p", 0.3), free: ("f", 0), renamed: ("r", None)},
         "2026-08-20": {empty: ("e", None), priced: ("p", None), free: ("f", 0),
                        _uuid(9): ("r", None), late: ("l", None)},
-    })
+    }, host_rows={"2026-04-11": [(hosted, 0), (free, 0.1)]})
 
     def zero(eid, mid, uuid, day="2026-08-10", endpoint=OLD):
         return _record([(INPUT, 0.0), (SPEED, 0.0), (TTFT, 0.0), (TTFA, 0.0)], eid, mid,
@@ -187,7 +197,10 @@ def test_the_table_lists_the_zero_prices_the_site_shows_were_not_zero(tmp_path):
         zero("aa/f/1", "acme/f", free),           # the site states 0: kept
         zero("aa/r/1", "acme/r", renamed),        # found by slug after a new uuid: listed
         zero("aa/l/1", "acme/l", late),           # no capture before the record: kept
-        zero("aa/e/0", "acme/e", empty, day="2026-04-11"),  # before 07-24: kept
+        zero("aa/u/0", "acme/u", unhosted, day="2026-04-11"),  # listed with no host that day: listed
+        zero("aa/h/0", "acme/h", hosted, day="2026-04-11"),    # a host row states 0: kept
+        zero("aa/e/0", "acme/e", empty, day="2026-06-09"),     # before 07-24, no host list that day: kept
+        zero("aa/l/0", "acme/l", late, day="2026-04-11"),      # not on the page that day: kept
         zero("aa/e/2", "acme/e", empty, endpoint=NEW),      # current endpoint: kept
     ]
     write_eee_datastore(tmp_path / "eee", [
@@ -200,10 +213,13 @@ def test_the_table_lists_the_zero_prices_the_site_shows_were_not_zero(tmp_path):
         "aa/e/1": {INPUT: "site_shows_no_zero"},
         "aa/p/1": {INPUT: "site_shows_no_zero"},
         "aa/r/1": {INPUT: "site_shows_no_zero"},
+        "aa/u/0": {INPUT: "site_lists_no_host"},
     }
-    assert [c["day"] for c in table["site_captures"]] == ["2026-08-01", "2026-08-20"]
+    assert [c["day"] for c in table["site_captures"]] == [
+        "2026-04-11", "2026-06-30", "2026-08-01", "2026-08-20",
+    ]
     assert diagnostics["kept_zero_prices"] == {
-        "current_endpoint": 1, "dated_before_the_site_shows_missing": 1,
+        "current_endpoint": 1, "dated_before_the_site_shows_missing": 3,
         "no_capture_on_both_sides": 1, "site_shows_zero": 1,
     }
     assert builders.build_aa_zero_price_table(tmp_path / "eee", "deadbeef", captures)[0] == table

@@ -26,7 +26,7 @@ from eval_card_backend.datafix.core import fingerprint, load_table
 VALS_TABLE_SHA = "9a7db160a1d790342b152368b28d59cbf38f463fffdee7af8594ed01f8adb889"
 HARNESS_TABLE_SHA = "078fea2ac53b27c29a0929e0ada70c34c9b27f53d399b8cebc3d870757d8cfd0"
 ARC_TABLE_SHA = "3a8361696b78989930897c47c293fd8ff11532317711ff2d6802cd544b23a29f"
-AA_ZERO_TABLE_SHA = "c74df8ca0c6a1472f1f1b4a5b00684513c1cc06f46d361f92dd874f52fe5f6b8"
+AA_ZERO_TABLE_SHA = "c367e184487ce5949e77ba49836277349f2640661cd8c8be87fb239f101a23e1"
 PLAN_RULE_SHA = "5cdb3e44e3dd84b027b2b3814c3386898f39e7bfc71777c53c3cd2e3e4c613aa"
 
 
@@ -180,19 +180,21 @@ def test_the_aa_zero_price_table_is_the_reviewed_one():
 
     assert table["_table_sha256"] == AA_ZERO_TABLE_SHA
     assert table["fix_id"] == aa_zero_placeholders.FIX_ID
-    # 53,824 zero prices in 17,942 records: 53,478 the site shows were not
-    # 0, and 346 of three models a provider charges for.
-    assert len(table["patches"]) == 17942
+    # 54,247 zero prices in 18,083 records: 53,478 the site shows were not
+    # 0, 423 of models the site listed with no host on the record's date,
+    # and 346 of three models a provider charges for.
+    assert len(table["patches"]) == 18083
     labels = [label for by_metric in table["patches"].values() for label in by_metric.values()]
-    assert len(labels) == 53824
+    assert len(labels) == 54247
     assert labels.count("provider_charges") == 346
-    assert set(labels) == {"site_shows_no_zero", "provider_charges"}
+    assert labels.count("site_lists_no_host") == 423
+    assert set(labels) == {"site_shows_no_zero", "site_lists_no_host", "provider_charges"}
     listed = {m for by_metric in table["patches"].values() for m in by_metric}
     assert listed <= set(aa_zero_placeholders.PRICE_METRICS)
     assert table["provider_prices"] == aa_zero_placeholders.PROVIDER_PRICES
-    assert all(
-        c["day"] >= aa_zero_placeholders.SITE_STATES_MISSING_FROM for c in table["site_captures"]
-    )
+    early = [c["day"] for c in table["site_captures"]
+             if c["day"] < aa_zero_placeholders.SITE_STATES_MISSING_FROM]
+    assert early == ["2026-04-11"]
 
 
 # --- inspect_plan_config ----------------------------------------------------
@@ -216,7 +218,7 @@ def test_the_in_record_rule_is_the_reviewed_one():
 
 def test_the_overlay_fingerprint_follows_the_tables():
     assert fingerprint() == (
-        "558915b6fb090f54f85683c9dfa77de313c99e7f8343100f25769aac55bbe18d"
+        "cd39a0f4823aa9d30bf21022fa6c11fab8415cb7541df5806d72fdaf384cf29a"
     )
 
 
