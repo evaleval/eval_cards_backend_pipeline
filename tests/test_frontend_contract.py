@@ -401,6 +401,7 @@ _PARAMS_READ = [
     ("google/mt5-small-300M", 0.3),
     ("minishlab/potion-base-2M", 0.002),
     ("paris-noah/Mantis-8M", 0.008),
+    ("empero-ai/PiVo-1.4M", 0.0014),
     # A size set apart by hyphens outranks one joined by an underscore:
     # `_2b` names the preference model.
     ("yfzp/Llama-3-8B-Instruct-SPPO-Iter1_bt_2b-table", 8.0),
@@ -426,7 +427,6 @@ _PARAMS_NONE = [
     "Model-v2-2025-int4",
     "claude-fable-5-1m-max",
     "Quazim0t0/Heretic1.5b",
-    "tiiuae/falcon-1.3130m",
     "1024m/PHI-4-Hindi",
     "EleutherAI/pythia12-0b",
     "Mixtral 8x7B",
@@ -434,6 +434,7 @@ _PARAMS_NONE = [
     "metaclip-vit-l-14-2.5b-data",
     "cappa-l-14-lit-12b-pairs",
     "claude-opus-5-10m-token-budget",
+    "fused-mirror-sit-xl-2-repa-0.35m-fine-tuning",
     # A number glued to a word before the `_` may be the integer part.
     "Marsouuu/lareneg1_78B-ECE-PRYMMAL-Martial",
     "iFaz/llama31_8B_en_emo_v4",

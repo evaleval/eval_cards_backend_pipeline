@@ -779,9 +779,12 @@ _PARAM_RE = re.compile(
     re.IGNORECASE,
 )
 _PARAM_MULTIPLIERS = {"t": 1000, "b": 1, "m": 0.001}
-# A count followed by what it counts is a data size (`50b-tokens`,
-# `2.5b-data`), never the model's size.
-_DATA_COUNT_RE = re.compile(r"[\s_-]*(?:tokens?|toks|data|pairs|samples|images|words)\b", re.IGNORECASE)
+# A count followed by what it counts is a data size or a training length
+# (`50b-tokens`, `2.5b-data`, `0.35M fine-tuning`), never the model's size.
+_DATA_COUNT_RE = re.compile(
+    r"[\s_-]*(?:tokens?|toks|data|pairs|samples|images|words|steps?|iters?|iterations|fine[\s_-]?tuning)\b",
+    re.IGNORECASE,
+)
 # A number glued to a word other than a `v` version, just before the `_`
 # that precedes a size token: `lareneg1_78B` is 1.78B and `llama31_8B` is 8B,
 # so the name does not say which.
@@ -795,9 +798,9 @@ def extract_params_billions_py(model_name: str | None) -> float | None:
     (`1024m/PHI-4-Hindi`). A `B`/`T` token wins over an `M` token (`7B ...
     1M` is a 7B model with a 1M-token context), and a token set off by
     spaces or hyphens wins over one touching a `_` (`8B-...-Iter1_bt_2b` is
-    8B). An `M` token is a size only as a whole number other than 1: `1M`
-    is the context tag and `1.3130m` is not a count of parameters. A
-    count followed by `tokens`, `data`, `pairs` and the like is a data size.
+    8B). An `M` token of exactly 1 is the context tag (`1M`), not a size. A
+    count followed by `tokens`, `data`, `pairs`, `steps`, `fine-tuning`
+    and the like is a data size or a training length.
     A token after `<word><number>_` is not read: the number may be its
     integer part (`lareneg1_78B`) or a version (`llama31_8B`).
     """
@@ -815,7 +818,7 @@ def extract_params_billions_py(model_name: str | None) -> float | None:
             value = float(match.group(2) if match.group(1) is not None else match.group(3))
             touches_underscore = match.group(1) is not None or follows_underscore
         touches_underscore = touches_underscore or name[match.end():match.end() + 1] == "_"
-        if value == 0 or (unit == "m" and (value == 1 or value != int(value))):
+        if value == 0 or (unit == "m" and value == 1):
             continue
         if _DATA_COUNT_RE.match(name, match.end()):
             continue
