@@ -5613,6 +5613,8 @@ def stage_j_eval_results_view(
     metric, model) cell. Every page-level rollup, here and in the sidecars,
     filters on it.
     """
+    from eval_card_backend.canonicalise import resolution_hotfixes
+
     sid = snapshot_id_to_sql(snapshot_id)
     _ensure_merged_view_inputs(con)
 
@@ -6393,11 +6395,12 @@ def stage_j_eval_results_view(
                     CASE WHEN m_params_billions IS NOT NULL
                          THEN CAST(m_params_billions AS VARCHAR) || 'B'
                          ELSE NULL END,
-                    NULLIF(upper(regexp_extract(
+                    CASE WHEN NOT {resolution_hotfixes.stacked_system_size_unknown_sql("model_aggregation_key")}
+                    THEN NULLIF(upper(regexp_extract(
                         rep_model_raw,
                         '(?:^|[/_\\- ])((?:\\d+x)?\\d+(?:\\.\\d+)?[BbMm])(?:[/_\\- ]|$)',
                         1
-                    )), '')
+                    )), '') END
                 ),
                 -- release_date: prefer the canonical's date, else
                 -- best-effort regex on the raw HF id's snapshot suffix.
@@ -8029,6 +8032,8 @@ def stage_j_models_view(con, snapshot_id: str) -> None:
     registry doesn't carry the variant metadata (qualifier/version_date)
     that would let us populate other family members usefully.
     """
+    from eval_card_backend.canonicalise import resolution_hotfixes
+
     sid = snapshot_id_to_sql(snapshot_id)
 
     con.execute(
@@ -8318,8 +8323,10 @@ def stage_j_models_view(con, snapshot_id: str) -> None:
             CAST(NULL AS VARCHAR)                       AS params,
             COALESCE(
                 m.params_billions,
-                extract_params_billions_udf(m.display_name),
-                extract_params_billions_udf(m.model_id)
+                CASE WHEN NOT {resolution_hotfixes.stacked_system_size_unknown_sql("m.model_key")} THEN COALESCE(
+                    extract_params_billions_udf(m.display_name),
+                    extract_params_billions_udf(m.model_id)
+                ) END
             )                                           AS params_billions,
             m.open_weights                              AS open_weights,
             -- Modalities pulled through from canonical_models. NULL when
