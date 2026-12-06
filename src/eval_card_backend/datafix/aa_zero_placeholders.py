@@ -19,12 +19,13 @@ values:
   captures dated `SITE_STATES_MISSING_FROM` or later, the last capture
   listing the model on or before the record's date and the first one on
   or after it both show that price empty or positive. From that date the
-  site shows a missing price as empty, so a 0 there is a stated free price
-  and the record's 0.0 is kept. Before that date the site wrote 0 for a
+  site shows a missing price as empty, so a 0 there is a price the source
+  states as 0 and the record's 0.0 is kept. Before that date the site wrote 0 for a
   missing price too, so a record dated earlier is listed only when a
-  capture of the same day lists the model with no host row: no provider
-  offered it, so there was no price to state. Any other earlier record, or
-  one no capture brackets, is kept as the source states it. It also lists
+  capture of the same day lists the model with no host row: no host was
+  listed on that day's AA page, so the 0 is the value the site then wrote
+  for a missing price. Any other earlier record, or one no capture
+  brackets, is kept as the source states it. It also lists
   an old-endpoint 0.0 price that `PROVIDER_PRICES` shows the provider
   charging for on that date.
 

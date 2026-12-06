@@ -1008,3 +1008,43 @@ def test_the_export_writes_only_affected_records_with_a_stable_manifest(
         encoding="utf-8"
     ) == manifest
     assert all(row["concurring_fix_ids"] == [] for row in manifest_rows)
+
+
+# --- Papers with Code name cuts --------------------------------------------
+
+
+def _pwc_tree(tmp_path: Path) -> Path:
+    rows = [
+        ("pwc/vit", "ViT-B/14", "vit-b/vit-b-14", "vit-b"),
+        ("pwc/dino", "DINOv2 (ViT-g/14)", "dinov2-vit-g/dinov2-vit-g-14", "dinov2-vit-g"),
+        ("pwc/causal", "CausalLM/14B", "causallm/causallm-14b", "causallm"),
+        ("pwc/meta", "ViT-B/16", "vit-b/vit-b-16", "Meta"),
+    ]
+    for evaluation_id, name, model_id, developer in rows:
+        path = tmp_path / "data" / "paperswithcode" / f"{evaluation_id.split('/')[1]}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({
+            "evaluation_id": evaluation_id,
+            "model_info": {"name": name, "id": model_id, "developer": developer},
+        }))
+    return tmp_path
+
+
+def test_the_cut_table_lists_only_checked_records_with_their_model(tmp_path):
+    checks = {
+        "labels": {"hub_no_user_no_org": "both 404"},
+        "namespaces": {"vit-b": {"evidence": "hub_no_user_no_org", "checked_at": "2026-12-06"}},
+    }
+
+    table, diagnostics = builders.build_paperswithcode_cut_table(
+        _pwc_tree(tmp_path), "rev", checks
+    )
+
+    assert table["records"] == {
+        "pwc/vit": {"model_id": "vit-b/vit-b-14", "evidence": "hub_no_user_no_org"},
+    }
+    assert table["checks"] == checks
+    assert diagnostics["cut_records"] == {
+        "listed": 1, "kept": 1, "text_cannot_be_an_owner": 1,
+    }
+    assert diagnostics["kept_model_ids"] == ["causallm/causallm-14b"]

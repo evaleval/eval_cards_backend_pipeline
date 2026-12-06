@@ -27,7 +27,7 @@ VALS_TABLE_SHA = "9a7db160a1d790342b152368b28d59cbf38f463fffdee7af8594ed01f8adb8
 HARNESS_TABLE_SHA = "078fea2ac53b27c29a0929e0ada70c34c9b27f53d399b8cebc3d870757d8cfd0"
 ARC_TABLE_SHA = "3a8361696b78989930897c47c293fd8ff11532317711ff2d6802cd544b23a29f"
 AA_ZERO_TABLE_SHA = "ff862a1c3ba845292e4a0b1a3fe8c2ea7dd92ba83cce9e8341b588f33a845aaa"
-PWC_NAMESPACE_TABLE_SHA = "6e78679b59500f619bae69b47fb943fee46e142257b5ab7975f334ef4c095acf"
+PWC_RECORD_TABLE_SHA = "0c73c051f760af006e2a9b2f23c646f65d5a50ac3a27e775393474d8a8dd479d"
 PLAN_RULE_SHA = "5cdb3e44e3dd84b027b2b3814c3386898f39e7bfc71777c53c3cd2e3e4c613aa"
 
 
@@ -201,15 +201,27 @@ def test_the_aa_zero_price_table_is_the_reviewed_one():
 # --- paperswithcode_name_cut_developer -------------------------------------
 
 
-def test_the_cut_namespace_table_is_the_reviewed_one():
+def test_the_cut_record_table_is_the_reviewed_one():
     table = load_table(paperswithcode_name_cut_developer.TABLE_NAME)
 
-    assert table["_table_sha256"] == PWC_NAMESPACE_TABLE_SHA
+    assert table["_table_sha256"] == PWC_RECORD_TABLE_SHA
     assert table["fix_id"] == paperswithcode_name_cut_developer.FIX_ID
-    # 73 namespaces the adapter cut from 103 model names whose text before
-    # the `/` can be an owner name.
-    assert len(table["namespaces"]) == 73
-    assert table["namespaces"] == sorted(set(table["namespaces"]))
+    # 734 records of 103 model ids, under 73 namespaces whose text can be an
+    # owner name and that the saved checks of 2026-12-06 found unowned.
+    records = table["records"]
+    assert len(records) == 734
+    assert len({e["model_id"] for e in records.values()}) == 103
+    namespaces = table["checks"]["namespaces"]
+    assert len(namespaces) == 73
+    assert {e["model_id"].split("/", 1)[0] for e in records.values()} == set(namespaces)
+    assert all(
+        e["evidence"] == namespaces[e["model_id"].split("/", 1)[0]]["evidence"]
+        for e in records.values()
+    )
+    assert Counter(c["evidence"] for c in namespaces.values()) == {
+        "hub_no_user_no_org": 69, "hub_user_no_public_model": 3, "hub_org_no_public_model": 1,
+    }
+    assert set(table["checks"]["labels"]) == {c["evidence"] for c in namespaces.values()}
 
 
 # --- inspect_plan_config ----------------------------------------------------
@@ -233,7 +245,7 @@ def test_the_in_record_rule_is_the_reviewed_one():
 
 def test_the_overlay_fingerprint_follows_the_tables():
     assert fingerprint() == (
-        "52c289a098ddba86bdcb79af71c96acf70ce54529709aabe3bf1fbd5c140fecb"
+        "aa8f73fdf7761878af62e02d5eef7d22f8aba36b7d97b24e6e3ce7a2136edaa2"
     )
 
 

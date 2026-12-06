@@ -71,6 +71,8 @@ NOT_HOTFIXES = frozenset({
     # Record readers the table builder shares with the applier.
     "eval_card_backend.datafix.aa_zero_placeholders:metric_scores",
     "eval_card_backend.datafix.aa_zero_placeholders:is_placeholder",
+    "eval_card_backend.datafix.paperswithcode_name_cut_developer:cut_text",
+    "eval_card_backend.datafix.paperswithcode_name_cut_developer:can_be_owner",
 })
 
 # `module:symbol` -> hash of the assignment's AST, for every override table

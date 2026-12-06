@@ -290,6 +290,34 @@ def _cmd_datafix_build_aa_zero_price(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_datafix_build_paperswithcode_cut(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from eval_card_backend.datafix import builders, paperswithcode_name_cut_developer
+    from eval_card_backend.datafix.core import atomic_write_text, canonical_json
+    from eval_card_backend.datafix.table_io import read_json
+
+    table, diagnostics = builders.build_paperswithcode_cut_table(
+        Path(args.eee_root), args.eee_revision, read_json(Path(args.checks)),
+    )
+    diag_path = _datafix_diagnostics_path(args, paperswithcode_name_cut_developer.FIX_ID)
+    atomic_write_text(diag_path, canonical_json(diagnostics))
+
+    status = _publish_table(
+        paperswithcode_name_cut_developer.TABLE_NAME, table,
+        builders.paperswithcode_cut_table_changes, args.accept_changes,
+    )
+    if status != 0:
+        return status
+
+    print(f"  records listed: {len(table['records'])}, "
+          f"model ids: {diagnostics['listed_model_ids']}")
+    for reason, count in diagnostics["cut_records"].items():
+        print(f"  cut records, {reason}: {count}")
+    print(f"diagnostics: {diag_path}")
+    return 0
+
+
 def _cmd_datafix_export(args: argparse.Namespace) -> int:
     from pathlib import Path
 
@@ -424,6 +452,33 @@ def _add_datafix_parser(subs) -> None:
              "exits non-zero, leaving the shipped table alone.",
     )
     aa.set_defaults(func=_cmd_datafix_build_aa_zero_price)
+
+    pwc = ops.add_parser(
+        "build-paperswithcode-cut-table",
+        help="Rebuild the Papers with Code name-cut record table from an EEE snapshot.",
+    )
+    pwc.add_argument("--eee-root", required=True, help="Local EEE snapshot directory.")
+    pwc.add_argument(
+        "--eee-revision", required=True,
+        help="Dataset commit sha the snapshot was taken at; recorded in the table.",
+    )
+    pwc.add_argument(
+        "--checks", required=True,
+        help="JSON of the saved namespace checks: {labels: {label: what it "
+             "shows}, namespaces: {namespace: {evidence, checked_at}}}.",
+    )
+    pwc.add_argument(
+        "--diagnostics",
+        help="Where to write the builder's triage output (default: "
+             ".cache/datafix/<fix_id>_diagnostics.json). Not vendored.",
+    )
+    pwc.add_argument(
+        "--accept-changes", action="store_true",
+        help="Write the rebuilt table even though it differs from the "
+             "vendored one. Without it the build prints the differences and "
+             "exits non-zero, leaving the shipped table alone.",
+    )
+    pwc.set_defaults(func=_cmd_datafix_build_paperswithcode_cut)
 
     export = ops.add_parser(
         "export",

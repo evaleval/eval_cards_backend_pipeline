@@ -30,7 +30,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
-from eval_card_backend.datafix import aa_zero_placeholders, arc_agi, hfopenllm_v2, vals_ai
+from eval_card_backend.datafix import (
+    aa_zero_placeholders,
+    arc_agi,
+    hfopenllm_v2,
+    paperswithcode_name_cut_developer,
+    vals_ai,
+)
 from eval_card_backend.datafix.core import (
     DATA_DIR,
     apply_fixes,
@@ -1023,8 +1029,8 @@ def build_aa_zero_price_table(
     slug when the source gave it a new uuid. An old-endpoint record dated
     before that day is listed when a capture of the same day embeds the
     site's host rows, mentions the model, and has no host row for it
-    (`site_lists_no_host`): no provider offered the model, so its price is
-    the 0 the site then wrote for missing. Also lists a 0.0 price of an
+    (`site_lists_no_host`): no host was listed on that day's AA page, so
+    its price is the 0 the site then wrote for missing. Also lists a 0.0 price of an
     old-endpoint record of a model in `PROVIDER_PRICES` dated on or after
     the day the provider started charging (`provider_charges`). Every other
     0.0 price, and every one from the current endpoint, is kept, and the
@@ -1132,6 +1138,78 @@ def aa_zero_price_table_changes(old: dict[str, Any], new: dict[str, Any]) -> lis
         lines.append(f"  site captures: {old_days} -> {new_days}")
     if old.get("provider_prices") != new.get("provider_prices"):
         lines.append("  provider prices changed")
+    return lines
+
+
+def build_paperswithcode_cut_table(
+    eee_root: Path, eee_revision: str, checks: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Table + diagnostics for the Papers with Code name cuts withdrawn on a
+    dated check of their namespace.
+
+    `checks` holds `labels` (evidence label -> what the saved check shows)
+    and `namespaces` (cut namespace -> {"evidence": label, "checked_at":
+    time}), read from saved Hugging Face users and organizations API
+    responses and the registry's orgs. Lists, per evaluation id with the
+    record's model id, every record in the adapter's cut shape whose text
+    before the `/` can be an owner name and whose namespace `checks` holds.
+    A cut whose text cannot be an owner name needs no entry, and every other
+    cut is kept; the diagnostics count both.
+    """
+    fix = paperswithcode_name_cut_developer
+    namespaces = checks["namespaces"]
+    records: dict[str, dict[str, str]] = {}
+    counts: Counter = Counter()
+    kept_ids: set[str] = set()
+    for _, record in iter_config_records(Path(eee_root), fix.SOURCE_CONFIG):
+        model_info = record.get("model_info")
+        before = fix.cut_text(model_info)
+        if before is None:
+            continue
+        if not fix.can_be_owner(before):
+            counts["text_cannot_be_an_owner"] += 1
+            continue
+        namespace = model_info["id"].split("/", 1)[0].lower()
+        check = namespaces.get(namespace)
+        if check is None:
+            counts["kept"] += 1
+            kept_ids.add(model_info["id"])
+            continue
+        records[record["evaluation_id"]] = {
+            "model_id": model_info["id"], "evidence": check["evidence"],
+        }
+    table = {
+        "fix_id": fix.FIX_ID,
+        "source": {"dataset": EEE_DATASET, "revision": eee_revision},
+        "checks": {
+            "labels": checks["labels"],
+            "namespaces": {ns: namespaces[ns] for ns in sorted(namespaces)},
+        },
+        "records": dict(sorted(records.items())),
+    }
+    diagnostics = {
+        "fix_id": fix.FIX_ID,
+        "source": {"dataset": EEE_DATASET, "revision": eee_revision},
+        "cut_records": dict(sorted(counts.items())) | {"listed": len(records)},
+        "listed_model_ids": len({e["model_id"] for e in records.values()}),
+        "kept_model_ids": sorted(kept_ids),
+    }
+    return table, diagnostics
+
+
+def paperswithcode_cut_table_changes(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+    """What a rebuild of the Papers with Code cut table would change."""
+    lines = _source_revision_line(old, new)
+    before, after = old.get("records") or {}, new.get("records") or {}
+    lines.append(f"  records listed: {len(before)} -> {len(after)}")
+    lines += _capped([f"  + {e}" for e in sorted(set(after) - set(before))])
+    lines += _capped([f"  - {e}" for e in sorted(set(before) - set(after))])
+    lines += _capped([
+        f"  ~ {e}: {before[e]} -> {after[e]}"
+        for e in sorted(set(before) & set(after)) if before[e] != after[e]
+    ])
+    if old.get("checks") != new.get("checks"):
+        lines.append("  namespace checks changed")
     return lines
 
 

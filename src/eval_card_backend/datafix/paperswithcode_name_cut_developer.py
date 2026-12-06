@@ -14,23 +14,29 @@ is `slug(text before the first '/')` + `/` + `slug(whole name)`, where
 digits and `.` into one `-`, and `model_info.developer` equals that
 namespace, ignoring case. The cut text is a developer only when it names
 one, as it does in a repo id ("nvidia/canary-1b-flash") or a leaderboard's
-`org/model` ("sophea/asr-k1 (preview)"). It is withdrawn when it is shown
-to name none:
+`org/model` ("sophea/asr-k1 (preview)"). It is withdrawn on evidence:
 
 - the text before the `/` holds a character a Hugging Face owner name
-  cannot (a space, a bracket): the record alone shows it is no account;
-- or its namespace is in `TABLE_NAME`, the namespaces that at
-  `SOURCE_REVISION` were no Hub account or an account with no public model,
-  held no Hub repo of the stated name and were no registry org ("ViT-B",
-  "SiT-XL", "DRCT", "Branching").
+  cannot (a space, a bracket). The record alone shows it is no account, so
+  this holds for any record, now or later;
+- or the record is listed in `TABLE_NAME` under its evaluation id with its
+  model id. The table lists the records at `SOURCE_REVISION` whose cut text
+  can be an owner name but whose namespace the saved checks of 2026-12-06
+  show is no public Hub namespace, or an account with no public model, and
+  no registry org ("ViT-B", "SiT-XL", "DRCT", "Branching"). Each entry
+  carries the label of that check.
 
-A repo id may begin with a digit ("CausalLM/14B"), so nothing in a name
-whose text before the `/` can be an owner tells a cut from a repo id; such
-a name not in the table keeps its developer. A name with no `/` is never
-touched, whatever its namespace looks like (`ICT-TIME-and-Querit/...`).
-Clearing removes the key, which the typed `eee_raw` struct stores exactly as
-a record that never stated a developer, so the model is published with no
-developer.
+The table is closed: it names source records, so a record it does not list
+is outside it. A later record whose cut text can be an owner name keeps the
+fragment as its developer, whatever its namespace, because a dated check of
+an account says nothing about what the account publishes later and the
+record cannot tell a cut ("ViT-B/14") from a repo id ("CausalLM/14B"). The
+fix for such a record is in the adapter that makes the cut (see `build`);
+until it lands, the record is published with the fragment as developer. A
+name with no `/` is never touched, whatever its namespace looks like
+(`ICT-TIME-and-Querit/...`). Clearing removes the key, which the typed
+`eee_raw` struct stores exactly as a record that never stated a developer,
+so the model is published with no developer.
 """
 from __future__ import annotations
 
@@ -48,20 +54,19 @@ from eval_card_backend.datafix.core import (
 
 FIX_ID = "paperswithcode_name_cut_developer"
 SOURCE_CONFIG = "paperswithcode"
-TABLE_NAME = "paperswithcode_cut_namespaces.json"
+TABLE_NAME = "paperswithcode_cut_records.json"
 
-# The evaleval/EEE_datastore revision the namespaces were read at.
+# The evaleval/EEE_datastore revision the listed records were read at.
 SOURCE_REVISION = "0337090c95406ef3eaaf376c689887d38de2b9b0"
 
 POINTER = "/model_info/developer"
 EVIDENCE_NOT_AN_OWNER = "developer_cut_from_model_name"
-EVIDENCE_NO_DEVELOPER = "cut_namespace_names_no_developer"
 _SLUG_RUN = re.compile(r"[^a-z0-9.]+")
 _OWNER = re.compile(r"[A-Za-z0-9._-]+")
 
 
 def evidence_sha256() -> str:
-    """Checksum of the vendored namespace table."""
+    """Checksum of the vendored record table."""
     return vendored_sha256(TABLE_NAME)
 
 
@@ -69,7 +74,9 @@ def _slug(text: str) -> str:
     return _SLUG_RUN.sub("-", text.lower()).strip("-")
 
 
-def _cut_evidence(model_info: Any, namespaces: frozenset[str]) -> str | None:
+def cut_text(model_info: Any) -> str | None:
+    """The text before the first `/` of the name, when the record has the
+    adapter's cut shape; otherwise None."""
     if not isinstance(model_info, dict):
         return None
     name, model_id, developer = (
@@ -88,10 +95,24 @@ def _cut_evidence(model_info: Any, namespaces: frozenset[str]) -> str | None:
         and developer.lower() == cut
     ):
         return None
-    if not _OWNER.fullmatch(before):
+    return before
+
+
+def can_be_owner(text: str) -> bool:
+    """Whether `text` is spelled as a Hugging Face owner name can be."""
+    return _OWNER.fullmatch(text) is not None
+
+
+def _cut_evidence(record: dict[str, Any], listed: dict[str, Any]) -> str | None:
+    model_info = record.get("model_info")
+    before = cut_text(model_info)
+    if before is None:
+        return None
+    if not can_be_owner(before):
         return EVIDENCE_NOT_AN_OWNER
-    if cut in namespaces:
-        return EVIDENCE_NO_DEVELOPER
+    entry = listed.get(record.get("evaluation_id"))
+    if entry is not None and entry["model_id"] == model_info["id"]:
+        return entry["evidence"]
     return None
 
 
@@ -101,15 +122,14 @@ class PaperswithcodeNameCutDeveloper:
     source_config_revision = SOURCE_REVISION
 
     def __init__(self, table: dict[str, Any]) -> None:
-        self._namespaces = frozenset(table["namespaces"])
+        self._listed = table["records"]
         self.table_sha256 = table["_table_sha256"]
 
     def apply(
         self, record: dict[str, Any]
     ) -> tuple[dict[str, Any] | None, list[PatchEvent], Counter]:
         counters: Counter = Counter()
-        model_info = record.get("model_info")
-        evidence = _cut_evidence(model_info, self._namespaces)
+        evidence = _cut_evidence(record, self._listed)
         if evidence is None:
             return None, [], counters
         counters[f"{FIX_ID}:withdrawn"] += 1
@@ -119,7 +139,7 @@ class PaperswithcodeNameCutDeveloper:
             result_index=-1,
             evaluation_result_id=None,
             pointer=POINTER,
-            old=model_info["developer"],
+            old=record["model_info"]["developer"],
             new=None,
             evidence=evidence,
         )
@@ -139,8 +159,8 @@ def build() -> PaperswithcodeNameCutDeveloper:
     first `/` of its name when the source names no organisation, so
     "DINOv2 (ViT-g/14)" is filed under developer `dinov2-vit-g`. It should
     leave the developer empty when the source gives none; until it does, a
-    cut whose text can be an owner name and whose namespace the table does
-    not hold keeps its developer.
+    cut whose text can be an owner name in a record the table does not list
+    keeps its developer.
     Remove when: the pinned datastore holds no `paperswithcode` record whose
     developer this rule withdraws, so a run reports `withdrawn: 0`.
     """
