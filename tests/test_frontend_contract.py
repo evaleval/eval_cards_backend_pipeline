@@ -219,6 +219,60 @@ def test_developer_reads_the_namespace_through_the_registry_org_aliases(
     assert dev == {aliased: "Meta", plain: "jaspionjader"}
 
 
+def test_headline_developer_lists_the_stated_values_that_read_as_it(
+    fixture_corpus_build, tmp_path,
+):
+    """Each `headline.developers` entry lists, as `aliases`, the developer
+    values the records state for its models that are not themselves a
+    published developer, so an address built from one still finds it. A
+    value two developers share, and a developer the datafix withdrew, is
+    no alias."""
+    import shutil
+
+    registry = tmp_path / "entity_registry"
+    shutil.copytree(fixture_corpus_build.registry_dir, registry)
+    con0 = duckdb.connect()
+    aliases = registry / "aliases.parquet"
+    con0.execute(
+        f"COPY (SELECT * FROM read_parquet('{aliases}') UNION ALL BY NAME "
+        f"SELECT 'org-meta-llama' AS id, 'meta-llama' AS raw_value, 'org' AS entity_type, "
+        f"'meta' AS canonical_id, 'confirmed' AS status, 'seed' AS strategy) "
+        f"TO '{tmp_path}/aliases.parquet'"
+    )
+    aliases.unlink()
+    shutil.move(tmp_path / "aliases.parquet", aliases)
+
+    aliased, second, plain, withdrawn = (
+        "meta-llama/community-finetune", "meta-llama/other-finetune",
+        "jaspionjader/llama-merged", "dinov2-vit-g/dinov2-vit-g-14",
+    )
+    new_keys = [aliased, second, plain, withdrawn]
+    keys = [r[0] for r in con0.execute(
+        f"SELECT DISTINCT model_aggregation_key FROM read_parquet('{fixture_corpus_build.cache_dir}/fact_results.parquet') ORDER BY 1 LIMIT 4"
+    ).fetchall()]
+
+    def state(con):
+        con.execute("INSERT INTO canonical_orgs BY NAME SELECT 'meta' AS id, 'Meta' AS display_name")
+        for key, raw in ((aliased, "meta-llama"), (second, "Meta Llama"),
+                         (plain, "Meta Llama"), (withdrawn, None)):
+            con.execute(
+                "UPDATE fact_results SET model_developer_raw = ? WHERE model_aggregation_key = ?",
+                [raw, key],
+            )
+
+    con = _stage_g_and_models_view_over_cache(
+        fixture_corpus_build.cache_dir, dict(zip(keys, new_keys)),
+        registry_dir=registry, before_stage_g=state,
+    )
+    developers = {d["developer"]: d for d in sidecars._developers_list(con)}
+    assert developers["Meta"]["aliases"] == ["meta-llama"]
+    assert developers["jaspionjader"]["aliases"] == []
+    assert all(
+        "Meta Llama" not in d["aliases"] and "dinov2-vit-g" not in d["aliases"]
+        for d in developers.values()
+    )
+
+
 def test_model_url_and_hf_repo_id_sql_helpers():
     con = duckdb.connect()
     hf_sql = stages._model_hf_repo_id_sql("meta", "res_src", "mid")

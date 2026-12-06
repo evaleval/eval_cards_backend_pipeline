@@ -392,18 +392,60 @@ def _comparability_block(con, tag: str | None) -> dict:
 
 
 def _developers_list(con) -> list[dict]:
+    # `aliases`: the developer values the source states for this developer's
+    # models (a record's developer, the namespace of a model id a record
+    # states a developer for) that are not themselves a published developer
+    # and belong to no other developer. An address built from one of them,
+    # `/developers/<url_encode(alias)>`, names this developer. A developer the
+    # datafix withdraws is NULL in `model_developer_raw`, so a name cut never
+    # becomes an alias.
     rows = con.execute(
         """
-        SELECT
-            developer,
-            COUNT(DISTINCT model_key)                                    AS model_count,
-            COUNT(DISTINCT benchmark_id) FILTER (WHERE benchmark_id IS NOT NULL) AS benchmark_count,
-            COUNT(*)                                                     AS evaluation_count
-        FROM models_view
-        LEFT JOIN UNNEST(benchmark_names) b(benchmark_id) ON TRUE
-        WHERE developer IS NOT NULL
-        GROUP BY developer
-        ORDER BY evaluation_count DESC, developer ASC
+        WITH stated AS (
+            SELECT DISTINCT model_aggregation_key AS model_key, model_developer_raw AS val
+            FROM fact_results
+            WHERE model_developer_raw IS NOT NULL
+        ),
+        observed AS (
+            SELECT mv.developer, s.val
+            FROM models_view mv JOIN stated s ON s.model_key = mv.model_key
+            UNION
+            SELECT mv.developer, split_part(mv.model_key, '/', 1)
+            FROM models_view mv
+            WHERE mv.model_key LIKE '%/%'
+              AND mv.model_key IN (SELECT model_key FROM stated)
+        ),
+        published AS (
+            SELECT DISTINCT developer FROM models_view WHERE developer IS NOT NULL
+        ),
+        alias_of AS (
+            SELECT val, MIN(developer) AS developer
+            FROM observed
+            WHERE developer IS NOT NULL
+              AND val <> ''
+              AND val NOT IN (SELECT developer FROM published)
+            GROUP BY val
+            HAVING COUNT(DISTINCT developer) = 1
+        ),
+        aliases AS (
+            SELECT developer, list(val ORDER BY val) AS aliases
+            FROM alias_of
+            GROUP BY developer
+        ),
+        counts AS (
+            SELECT
+                developer,
+                COUNT(DISTINCT model_key)                                    AS model_count,
+                COUNT(DISTINCT benchmark_id) FILTER (WHERE benchmark_id IS NOT NULL) AS benchmark_count,
+                COUNT(*)                                                     AS evaluation_count
+            FROM models_view
+            LEFT JOIN UNNEST(benchmark_names) b(benchmark_id) ON TRUE
+            WHERE developer IS NOT NULL
+            GROUP BY developer
+        )
+        SELECT c.*, COALESCE(a.aliases, []::VARCHAR[]) AS aliases
+        FROM counts c LEFT JOIN aliases a ON a.developer = c.developer
+        ORDER BY c.evaluation_count DESC, c.developer ASC
         """
     ).fetchall()
     cols = [d[0] for d in con.description]
@@ -417,6 +459,7 @@ def _developers_list(con) -> list[dict]:
             "benchmark_count":  int(rec["benchmark_count"] or 0),
             "evaluation_count": int(rec["evaluation_count"] or 0),
             "popular_evals":    [],   # placeholder — frontend tolerates empty
+            "aliases":          list(rec["aliases"]),
         })
     return out
 

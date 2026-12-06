@@ -50,6 +50,14 @@ automated contract tests in `tests/test_frontend_contract.py`.
 
 ## 2. Sidecar JSON & Comparison Table Invariants
 
+### `headline.json` `developers[]`
+
+Each entry carries `developer`, `route_id` (`url_encode(developer)`), `model_count`, `benchmark_count`, `evaluation_count`, `popular_evals` and
+`aliases` (`string[]`, sorted): the developer values the records state for this developer's models, and the namespaces of model ids a record
+states a developer for, that are not themselves a published `developer` and belong to no other developer. A `/developers/<x>` address resolves
+to the entry whose `route_id` is `x`; failing that, to the one entry with an alias `a` where `url_encode(a)` is `x`. A developer the
+`paperswithcode_name_cut_developer` datafix withdraws is never an alias.
+
 ### `benchmark_index.json`
 
 Each `benchmarks[benchmark_id]` entry and each item in `appearances[]` exposes:
