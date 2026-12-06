@@ -415,6 +415,11 @@ _PARAMS_READ = [
     ("Llama 2 Chat 7B Nectar 3.8m.json", 7.0),
     # A count of training tokens is a data size.
     ("gdn-1.3b-single-fa-layer-12-24-50b-tokens", 1.3),
+    # A `.` on either side of `<word><number>_<size>` rules out `_` as the
+    # decimal point.
+    ("minima-ai/mnma_qwen3.8_27b_nvfp4", 27.0),
+    ("Fanbin/ARPO_UITARS1.5_7B", 7.0),
+    ("NCP_ArchPreview_dolma3_8.9B_Stage1", 8.9),
 ]
 # No size: active-only tags, context lengths, version digits, an org
 # prefix, a zero, a data size, a size the name does not spell out, and one
@@ -438,6 +443,7 @@ _PARAMS_NONE = [
     # A number glued to a word before the `_` may be the integer part.
     "Marsouuu/lareneg1_78B-ECE-PRYMMAL-Martial",
     "iFaz/llama31_8B_en_emo_v4",
+    "allenai/open_instruct_dev-rm_tulu3_70b_1__8__1742924455",
 ]
 
 

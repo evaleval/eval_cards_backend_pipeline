@@ -785,10 +785,11 @@ _DATA_COUNT_RE = re.compile(
     r"[\s_-]*(?:tokens?|toks|data|pairs|samples|images|words|steps?|iters?|iterations|fine[\s_-]?tuning)\b",
     re.IGNORECASE,
 )
-# A number glued to a word other than a `v` version, just before the `_`
-# that precedes a size token: `lareneg1_78B` is 1.78B and `llama31_8B` is 8B,
-# so the name does not say which.
-_GLUED_NUMBER_BEFORE_RE = re.compile(r"(?<![vV\d.])(?<=[A-Za-z])[\d.]+_$")
+# A whole number glued to a word other than a `v` version, just before the
+# `_` that precedes a whole size token: `lareneg1_78B` is 1.78B and
+# `llama31_8B` is 8B, so the name does not say which. A `.` on either side
+# rules out the decimal reading (`qwen3.8_27b`, `dolma3_8.9B`).
+_GLUED_NUMBER_BEFORE_RE = re.compile(r"(?<![vV\d.])(?<=[A-Za-z])\d+_$")
 
 
 def extract_params_billions_py(model_name: str | None) -> float | None:
@@ -801,8 +802,8 @@ def extract_params_billions_py(model_name: str | None) -> float | None:
     8B). An `M` token of exactly 1 is the context tag (`1M`), not a size. A
     count followed by `tokens`, `data`, `pairs`, `steps`, `fine-tuning`
     and the like is a data size or a training length.
-    A token after `<word><number>_` is not read: the number may be its
-    integer part (`lareneg1_78B`) or a version (`llama31_8B`).
+    A whole token after `<word><whole number>_` is not read: the number may
+    be its integer part (`lareneg1_78B`) or a version (`llama31_8B`).
     """
     if not model_name:
         return None
@@ -822,7 +823,8 @@ def extract_params_billions_py(model_name: str | None) -> float | None:
             continue
         if _DATA_COUNT_RE.match(name, match.end()):
             continue
-        if follows_underscore and _GLUED_NUMBER_BEFORE_RE.search(name, 0, match.start()):
+        if (follows_underscore and "." not in match.group(0)
+                and _GLUED_NUMBER_BEFORE_RE.search(name, 0, match.start())):
             continue
         ranked.setdefault((unit != "m", not touches_underscore), []).append(
             value * _PARAM_MULTIPLIERS[unit]
