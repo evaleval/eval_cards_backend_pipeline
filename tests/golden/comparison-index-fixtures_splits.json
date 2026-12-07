@@ -129,7 +129,9 @@
       "benchmark_id": "cnn-dailymail",
       "composite_display_name": null,
       "composite_slug": null,
-      "derived_tags": [],
+      "derived_tags": [
+        "linguistic_core"
+      ],
       "display_name": "CNN/DailyMail",
       "evaluation_id": "cnn-dailymail",
       "family_display_name": "CNN/DailyMail",
@@ -175,7 +177,9 @@
       "benchmark_id": "disinfo-bench",
       "composite_display_name": null,
       "composite_slug": null,
-      "derived_tags": [],
+      "derived_tags": [
+        "general"
+      ],
       "display_name": "Disinfo Bench",
       "evaluation_id": "disinfo-bench",
       "family_display_name": "Disinfo Bench",
@@ -415,7 +419,8 @@
       "composite_display_name": "Splits Inc",
       "composite_slug": "fixtures-splits",
       "derived_tags": [
-        "general"
+        "applied_reasoning",
+        "linguistic_core"
       ],
       "display_name": "WildBench",
       "evaluation_id": "fixtures-splits%2Fwildbench",
@@ -462,7 +467,10 @@
       "benchmark_id": "lexam",
       "composite_display_name": null,
       "composite_slug": null,
-      "derived_tags": [],
+      "derived_tags": [
+        "law",
+        "applied_reasoning"
+      ],
       "display_name": "LEXam",
       "evaluation_id": "lexam",
       "family_display_name": "LEXam",
@@ -508,7 +516,9 @@
       "benchmark_id": "omni-math",
       "composite_display_name": null,
       "composite_slug": null,
-      "derived_tags": [],
+      "derived_tags": [
+        "mathematics"
+      ],
       "display_name": "Omni-MATH",
       "evaluation_id": "omni-math",
       "family_display_name": "Omni-MATH",
@@ -554,7 +564,10 @@
       "benchmark_id": "wildbench",
       "composite_display_name": null,
       "composite_slug": null,
-      "derived_tags": [],
+      "derived_tags": [
+        "applied_reasoning",
+        "linguistic_core"
+      ],
       "display_name": "WildBench",
       "evaluation_id": "wildbench",
       "family_display_name": "WildBench",

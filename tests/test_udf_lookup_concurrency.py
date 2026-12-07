@@ -67,7 +67,7 @@ _LOOKUPS = {
         "eval_card_backend.canonicalise.udfs", "lookup_known_issues_py", ["mmlu", "MMLU"],
     ),
     "derived_tags": (
-        "eval_card_backend.canonicalise.evalcard_tags", "resolve_benchmark_tags_json", ["MMLU", "mmlu"],
+        "eval_card_backend.canonicalise.evalcard_tags", "resolve_benchmark_tags", ["MMLU", "mmlu"],
     ),
 }
 

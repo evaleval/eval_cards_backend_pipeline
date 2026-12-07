@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 # cache. Bump whenever a stage's cached output gains, loses, or re-types a
 # column, or changes table semantics in a way that makes pre-bump caches unsafe
 # to resume into downstream stages.
-CACHE_SCHEMA_VERSION = 36
+CACHE_SCHEMA_VERSION = 37
 
 _SCHEMA_MARKER = "_cache_schema.json"
 # Which EEE sources the cached tables were built from (private-source toggle
@@ -86,7 +86,9 @@ STAGE_OUTPUTS: dict[str, tuple[str, ...]] = {
     "I": (),  # Stage I writes the warehouse parquets; nothing in-memory to cache.
     "J": ("eval_results_view", "models_view", "evals_view", "merged_evals_view",
           # fact-grain headline map; the sidecars read it after Stage J
-          "fact_headline"),
+          "fact_headline",
+          # saturation index per pool; the sidecars read the benchmark grains
+          "saturation_values"),
 }
 
 

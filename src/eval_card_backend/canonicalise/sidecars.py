@@ -604,6 +604,7 @@ def write_headline(con, out_dir: Path, snapshot_meta: dict) -> Path:
         "completeness":    _stratified(_completeness_block),
         "provenance":      _stratified(_provenance_block),
         "comparability":   _stratified(_comparability_block),
+        "saturation":      _saturation_block(con),
         "reporting_org_count": _reporting_org_count(con),
         "total_benchmarks":   _total_benchmarks(con),
         "developers":      _developers_list(con),
@@ -1542,6 +1543,13 @@ def write_hierarchy(con, out_dir: Path, snapshot_meta: dict) -> Path:
         )
         hierarchy_dedup.set_curated_families(curated_ids)
 
+    # A benchmark node's key is its benchmark id until the hot fixes re-key
+    # the copies they merge; tags are looked up by the id.
+    node_benchmark_ids = {
+        id(bench): bench.get("benchmark_id") or bench["key"]
+        for fam in family_records for bench in _walk_family_benchmarks(fam)
+    }
+
     # Hot fixes (temporary, clearly separated)
     hierarchy_hotfixes.consolidate_air_bench(family_records)
     hierarchy_hotfixes.dedup_vals_ai_aliases(family_records)
@@ -1563,7 +1571,12 @@ def write_hierarchy(con, out_dir: Path, snapshot_meta: dict) -> Path:
     hierarchy_dedup.dedup_aggregator_benchmarks(family_records, con)
 
     # Tag decoration runs after structural changes, before stats
-    evalcard_tags.decorate_hierarchy_tags(family_records)
+    evalcard_tags.decorate_hierarchy_tags(
+        family_records,
+        evalcard_tags.benchmark_tags_by_id(con)
+        if _table_exists(con, evalcard_tags.BENCHMARK_CATEGORIES_TABLE) else {},
+        node_benchmark_ids,
+    )
 
     surviving_families = {id(fam) for fam in family_records}
     benchmark_index = _hierarchy_benchmark_index(con, [
@@ -3324,13 +3337,15 @@ def build_comparison_index(con, snapshot_meta: dict) -> dict:
                 r.generation_config.generation_args.max_tokens  AS max_tokens,
                 mv.model_group_id                    AS model_family_id,
                 mv.model_family_name,
-                mv.developer
+                mv.developer,
+                bcat.derived_tags
             FROM merged_evals_view m
             JOIN eval_results_view r
               ON r.benchmark_id = m.benchmark_id
              AND NOT r.is_slice
              AND r.metric_id_effective = m.preferred_metric_id
             LEFT JOIN models_view mv ON mv.model_key = r.model_key
+            LEFT JOIN benchmark_categories bcat ON bcat.benchmark_id = m.benchmark_id
             -- On the ROW's base id, not the merged page's qualified default:
             -- `preferred_metric_id` is `metric_id_effective`, so a qualified
             -- default (`accuracy::strict`) matches no `canonical_metrics.id`
@@ -3427,7 +3442,7 @@ def build_comparison_index(con, snapshot_meta: dict) -> dict:
             "is_slice":               False,
             "is_merged":              True,
             "display_name":           first["display_name"],
-            "derived_tags":           [],
+            "derived_tags":           json.loads(first["derived_tags"] or "[]"),
             "is_summary_score":       False,
             "summary_score_for":      None,
             "metrics": [{
@@ -3617,6 +3632,13 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
                 (bid, rec["composite_slug"])),
         })
 
+    # Saturation of the benchmark on its lead metric, all sources pooled,
+    # and of each reporting org's own evaluations of it (Stage J).
+    lead_saturation, org_saturation = _benchmark_saturation(con)
+    for bid, entry in benchmarks.items():
+        entry["saturation"] = lead_saturation.get(bid)
+        entry["saturation_by_evaluator"] = org_saturation.get(bid, {})
+
     payload = {
         "generated_at":    snapshot_meta["snapshot_id"],
         "config_version":  CONFIG_VERSION,
@@ -3626,6 +3648,62 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
     path = out_dir / "benchmark_index.json"
     path.write_text(json.dumps(_json_finite(payload), indent=2, default=_json_default))
     return path
+
+
+def _benchmark_saturation(con) -> tuple[dict[str, dict], dict[str, dict[str, dict]]]:
+    """`saturation_values` at the two benchmark grains, by benchmark id:
+    the lead-metric value, and each org's value by evaluator name."""
+    if not _table_exists(con, "saturation_values"):
+        return {}, {}
+    rows = con.execute(
+        """
+        SELECT grain, scope_id, evaluator, saturation
+        FROM saturation_values
+        WHERE is_lead AND grain IN ('benchmark', 'benchmark_evaluator')
+        ORDER BY grain, scope_id, evaluator
+        """
+    ).to_arrow_table().to_pylist()
+    lead: dict[str, dict] = {}
+    by_org: dict[str, dict[str, dict]] = {}
+    for row in rows:
+        if row["grain"] == "benchmark":
+            lead[row["scope_id"]] = row["saturation"]
+        else:
+            by_org.setdefault(row["scope_id"], {})[row["evaluator"]] = row["saturation"]
+    return lead, by_org
+
+
+def _saturation_block(con) -> dict:
+    """Corpus counts over root benchmarks' lead-metric saturation."""
+    from eval_card_backend.signals.saturation import (
+        CATEGORIES, REASONS, SATURATED_CATEGORIES,
+    )
+
+    by_category = dict.fromkeys(CATEGORIES, 0)
+    by_reason = dict.fromkeys(REASONS, 0)
+    if _table_exists(con, "saturation_values"):
+        for category, reason, n in con.execute(
+            """
+            SELECT v.saturation.category, v.saturation.reason, COUNT(*)
+            FROM saturation_values v
+            WHERE v.is_lead AND v.grain = 'benchmark'
+              AND v.scope_id IN (SELECT benchmark_id FROM evals_view
+                                 WHERE NOT is_slice)
+            GROUP BY ALL
+            """
+        ).fetchall():
+            if category is not None:
+                by_category[category] += int(n)
+            else:
+                by_reason[reason] += int(n)
+    computed = sum(by_category.values())
+    return {
+        "benchmarks_count":  computed + sum(by_reason.values()),
+        "computed_count":    computed,
+        "saturated_count":   sum(by_category[c] for c in SATURATED_CATEGORIES),
+        "by_category":       by_category,
+        "by_reason":         by_reason,
+    }
 
 
 # ---------------------------------------------------------------------------

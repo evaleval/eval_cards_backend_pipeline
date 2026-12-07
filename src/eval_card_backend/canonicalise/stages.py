@@ -29,7 +29,7 @@ import duckdb
 import pyarrow as pa
 
 from eval_card_backend.signals import reproducibility
-from eval_card_backend.canonicalise import taxonomy, udfs
+from eval_card_backend.canonicalise import evalcard_tags, taxonomy, udfs
 from eval_card_backend.config import EEE_DATASET_REPO
 from eval_card_backend.sources import collections as collections_src
 from eval_card_backend.sources.benchmark_cards import LoadedCard
@@ -42,6 +42,79 @@ from eval_card_backend.sources.scoring_modes import (
 
 # DuckDB's duplicate-column suffix: `a` selected twice becomes `a`, `a_1`.
 _AUTO_RENAME_RE = re.compile(r"(.+)_\d+")
+
+
+def stated_items_sql(score_details: str, source_data: str) -> str:
+    """SQL for `n_items_min` and `n_items_max`: the fewest and the most items
+    the row's score can have been computed on, from every count its record
+    states for that item set.
+
+    The counts read: the typed `uncertainty.num_samples`,
+    `source_data.samples_number` and the distinct `source_data.sample_ids`;
+    the same count where a non-dataset source states it,
+    `source_data.additional_details.samples_number`; HAL's
+    `additional_details.tasks_evaluated` (the evaluated subset, beside a
+    `full_benchmark_size` the score was not run on); and HELM's
+    `score_details.details["<name> - # eval"]`, whose description
+    `min=a, mean=b, max=c, sum=d (k)` covers k runs. One run states c items;
+    k runs of up to c items each state between c and d, since the runs may
+    share items or not. The two bounds are equal when every count agrees;
+    both are NULL when the record states none. A dataset's total
+    (`full_benchmark_size`, `dataset_total_questions`) is not a count of the
+    items scored and is not read.
+
+    A record whose `score_details.details` states a trial count (`n_trials`
+    or `trials`) counts trials, not items: several trials may run on one
+    item. Its items are between 1 and the most it states, so it states no
+    single size.
+
+    `score_details` and `source_data` are SQL expressions: the EEE
+    `score_details` struct and the `source_data` JSON text.
+    """
+    def count(expr: str) -> str:
+        return f"CASE WHEN ({expr}) > 0 THEN ({expr}) END"
+
+    counts = [
+        count(f"{score_details}.uncertainty.num_samples"),
+        *(
+            count(f"TRY_CAST(json_extract_string({source_data}, '$.{path}') AS BIGINT)")
+            for path in (
+                "samples_number",
+                "additional_details.samples_number",
+                "additional_details.tasks_evaluated",
+            )
+        ),
+        count(
+            f"len(list_distinct(TRY_CAST(json_extract({source_data}, '$.sample_ids') "
+            f"AS VARCHAR[])))"
+        ),
+    ]
+    runs = (
+        f"list_transform("
+        f"list_filter(map_entries({score_details}.details), e -> e.key LIKE '% - # eval'), "
+        f"e -> {{'per_run': TRY_CAST(regexp_extract(json_extract_string(e.value, '$.description'), "
+        f"'max=([0-9]+)', 1) AS BIGINT), "
+        f"'all_runs': TRY_CAST(regexp_extract(json_extract_string(e.value, '$.description'), "
+        f"'sum=([0-9]+) \\(([0-9]+)\\)', 1) AS BIGINT), "
+        f"'runs': TRY_CAST(regexp_extract(json_extract_string(e.value, '$.description'), "
+        f"'sum=[0-9]+ \\(([0-9]+)\\)', 1) AS INTEGER)}})"
+    )
+    helm_min = f"list_min(list_transform({runs}, r -> {count('r.per_run')}))"
+    helm_max = (
+        f"list_max(list_transform({runs}, r -> CASE WHEN r.runs = 1 THEN {count('r.per_run')} "
+        f"ELSE {count('r.all_runs')} END))"
+    )
+    trials = [
+        count(f"TRY_CAST({score_details}.details['{key}'] AS BIGINT)")
+        for key in ("n_trials", "trials")
+    ]
+    lo = ", ".join([*counts, helm_min])
+    hi = ", ".join([*counts, helm_max, *trials])
+    return (
+        f"CAST(CASE WHEN COALESCE({', '.join(trials)}) IS NOT NULL THEN 1 "
+        f"ELSE LEAST({lo}) END AS INTEGER) AS n_items_min,\n"
+        f"            CAST(GREATEST({hi}) AS INTEGER) AS n_items_max"
+    )
 
 
 def instance_file_path_sql(file_path: str, record_path: str) -> str:
@@ -1831,12 +1904,11 @@ def stage_c_resolve_identities(con) -> None:
             -- carries the serving platform / how this id was minted / what
             -- granularity it resolved at, surfaced per warehouse row.
             resolve_inference_platform(_model_raw,     'model', source_config) AS inference_platform,
-            -- The effort tier and thinking-token budget a source welds onto
-            -- the model name (`o1-2024-12-17-low`, `…-thinking-16k`). The
-            -- resolver reads them off the raw id; Stage D records them as
-            -- the row's protocol point.
-            resolve_reasoning_effort(_model_raw,       'model', source_config) AS model_reasoning_effort,
-            resolve_reasoning_tokens(_model_raw,       'model', source_config) AS model_reasoning_tokens,
+            -- The effort tier, thinking-token budget and evaluation setup a
+            -- source welds onto the model name (`o1-2024-12-17-low`,
+            -- `…-thinking-16k`, `…-w-tools`). The resolver reads them off the
+            -- raw id; Stage D records them as the row's protocol point.
+            resolve_protocol_condition(_model_raw,     'model', source_config) AS model_protocol_condition,
             resolve_resolution_source(_model_raw,      'model', source_config) AS resolution_source,
             resolve_resolution_granularity(_model_raw, 'model', source_config) AS resolution_granularity,
             -- The row's own stated dataset (`source_data.dataset_name`) scopes
@@ -2681,6 +2753,7 @@ def stage_d_join_dims_and_flatten(
             j.score_details.uncertainty.confidence_interval.upper                       AS score_ci_upper,
             j.score_details.uncertainty.confidence_interval.confidence_level            AS score_ci_level,
             CAST(j.score_details.uncertainty.num_samples AS INTEGER)                    AS n_samples,
+            {stated_items_sql("j.score_details", "j.source_data")},
 
             -- source / provenance
             -- The submitter's own declaration is the answer. Every EEE record
@@ -2806,28 +2879,10 @@ def stage_d_join_dims_and_flatten(
             -- Protocol point: canonical sorted-key JSON for
             -- collection-adapter synthetic rows.
             -- An ordinary row whose model name states a reasoning-effort
-            -- tier or a thinking-token budget is a run under that
-            -- condition, in the same canonical form (keys sorted, absent
-            -- keys left out).
-            COALESCE(
-                cpm.protocol_condition,
-                CASE
-                    WHEN j.model_reasoning_effort IS NOT NULL
-                     AND j.model_reasoning_tokens IS NOT NULL
-                    THEN CAST(json_object(
-                        'reasoning_effort', j.model_reasoning_effort,
-                        'reasoning_tokens', j.model_reasoning_tokens
-                    ) AS VARCHAR)
-                    WHEN j.model_reasoning_effort IS NOT NULL
-                    THEN CAST(json_object(
-                        'reasoning_effort', j.model_reasoning_effort
-                    ) AS VARCHAR)
-                    WHEN j.model_reasoning_tokens IS NOT NULL
-                    THEN CAST(json_object(
-                        'reasoning_tokens', j.model_reasoning_tokens
-                    ) AS VARCHAR)
-                END
-            )                                                                            AS protocol_condition,
+            -- tier, a thinking-token budget or an evaluation setup is a run
+            -- under that condition, in the same canonical form (keys
+            -- sorted, absent keys left out).
+            COALESCE(cpm.protocol_condition, j.model_protocol_condition)                 AS protocol_condition,
 
             -- LLM-judge identity for this published number (D2): canonical
             -- JSON with a fixed key order and the judge list sorted and
@@ -5644,6 +5699,9 @@ def stage_j_eval_results_view(
 
     sid = snapshot_id_to_sql(snapshot_id)
     _ensure_merged_view_inputs(con)
+    # One categorisation per benchmark; every view, aggregate and sidecar
+    # reads this table.
+    evalcard_tags.build_benchmark_categories(con)
 
     # Repo + revision for building eee_record_url deep-links back to the
     # raw EEE source records. `main` is a safe default — records are
@@ -5913,6 +5971,24 @@ def stage_j_eval_results_view(
                 CAST(COUNT(*) FILTER (
                     WHERE _is_value_row AND score IS NOT NULL
                 ) AS INTEGER) AS _n_value_rows,
+                -- The item counts the value's facts state, over the same
+                -- rows and first-party preference as the value.
+                MIN(n_items_min) FILTER (
+                    WHERE _is_value_row
+                      AND evaluator_relationship = 'first_party'
+                      AND score IS NOT NULL
+                ) AS _n_items_min_fp,
+                MIN(n_items_min) FILTER (
+                    WHERE _is_value_row AND score IS NOT NULL
+                ) AS _n_items_min_all,
+                MAX(n_items_max) FILTER (
+                    WHERE _is_value_row
+                      AND evaluator_relationship = 'first_party'
+                      AND score IS NOT NULL
+                ) AS _n_items_max_fp,
+                MAX(n_items_max) FILTER (
+                    WHERE _is_value_row AND score IS NOT NULL
+                ) AS _n_items_max_all,
                 -- Pooled statistics over the value rows, on the PUBLISHED
                 -- scale. Only meaningful when every value row is on the same
                 -- scale — see `_n_value_scale_classes` below and the
@@ -6114,6 +6190,14 @@ def stage_j_eval_results_view(
                      THEN ta._n_value_first_party
                      ELSE ta._n_value_rows
                 END                           AS fact_row_count,
+                CASE WHEN ta._n_value_first_party > 0
+                     THEN ta._n_items_min_fp
+                     ELSE ta._n_items_min_all
+                END                           AS _n_items_min,
+                CASE WHEN ta._n_value_first_party > 0
+                     THEN ta._n_items_max_fp
+                     ELSE ta._n_items_max_all
+                END                           AS _n_items_max,
                 (CASE WHEN ta._n_value_first_party > 0
                       THEN ta._n_value_first_party
                       ELSE ta._n_value_rows
@@ -6202,13 +6286,7 @@ def stage_j_eval_results_view(
     con.execute(
         f"""
         CREATE OR REPLACE TEMP TABLE _erv_cells AS
-        WITH benchmark_tags AS (
-            SELECT
-                composite_slug, benchmark_id,
-                resolve_benchmark_tags_udf(display_name, benchmark_id) AS derived_tags
-            FROM benchmarks
-        ),
-        joined AS (
+        WITH joined AS (
             SELECT
                 ta.*,
                 m.model_id                    AS m_model_id,
@@ -6261,8 +6339,7 @@ def stage_j_eval_results_view(
             LEFT JOIN models m              ON m.model_key    = ta.model_aggregation_key
             LEFT JOIN benchmarks b          ON b.composite_slug = ta.composite_slug
                                             AND b.benchmark_id  = ta.benchmark_key
-            LEFT JOIN benchmark_tags bt ON bt.composite_slug = ta.composite_slug
-                                      AND bt.benchmark_id  = ta.benchmark_key
+            LEFT JOIN benchmark_categories bt ON bt.benchmark_id = b.benchmark_id
             -- Self-join the benchmarks dim on the row's parent so slice
             -- rows can surface the parent's actual display name (the dim
             -- already carries the parent row per composite — phantom
@@ -6580,6 +6657,12 @@ def stage_j_eval_results_view(
                 )
             )) AS score_details,
             fact_row_count,
+            -- The fewest and most items the value's facts were scored on, as
+            -- their records state them (`stated_items_sql`); equal when the
+            -- statements agree, NULL when none states a count. A suite row
+            -- this pipeline derives from its children states none.
+            _n_items_min                                          AS n_items_min,
+            _n_items_max                                          AS n_items_max,
 
             -- Rank columns, in the place they hold on the view. The rank is
             -- over headline rows, so the values are written where the view
@@ -7449,7 +7532,7 @@ def _insert_slice_parent_rows(
             r.metric_unit,
             r.lower_is_better,
             r.lower_is_better_source,
-            resolve_benchmark_tags_udf(b.display_name, b.benchmark_id) AS derived_tags,
+            bcat.derived_tags                           AS derived_tags,
             r.min_score, r.max_score,
             r.score_normalized,
             regexp_replace(
@@ -7522,6 +7605,7 @@ def _insert_slice_parent_rows(
         FROM _erv_parent_rows r
         LEFT JOIN benchmarks b ON b.composite_slug = r.composite_slug
                               AND b.benchmark_id   = r.parent_benchmark_id
+        LEFT JOIN benchmark_categories bcat ON bcat.benchmark_id = b.benchmark_id
         """
     )
     log.info(
@@ -9040,7 +9124,11 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
 
             b.display_name                              AS evaluation_name,
             b.display_name                              AS canonical_display_name,
-            resolve_benchmark_tags_udf(b.display_name, b.benchmark_id) AS derived_tags,
+            bcat.derived_tags                           AS derived_tags,
+            -- How the tags were decided (evalcard_tags.BASES) and the tag
+            -- the benchmark is filed under.
+            bcat.tags_basis                             AS tags_basis,
+            bcat.primary_category                       AS primary_category,
             lookup_known_issues_udf(b.benchmark_id, b.display_name)  AS known_issues,
 
             CAST(struct_pack(
@@ -9241,6 +9329,7 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
         -- parent row per composite — phantom roots included).
         LEFT JOIN benchmarks pb         ON pb.composite_slug = b.composite_slug
                                         AND pb.benchmark_id  = b.parent_benchmark_id
+        LEFT JOIN benchmark_categories bcat ON bcat.benchmark_id = b.benchmark_id
         LEFT JOIN primary_metric pm     ON pm.composite_slug = b.composite_slug
                                         AND pm.benchmark_id  = b.benchmark_id
         LEFT JOIN canonical_metrics cmet ON cmet.id = pm.metric_base_id
@@ -9622,6 +9711,352 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
         "stage J: merged_evals_view — %d merged benchmark row(s), %d slice-grain",
         n, n_slice,
     )
+
+
+_SATURATION_POOL_KEYS = ("grain", "scope_id", "evaluator", "metric_id")
+
+
+def stage_j_saturation(con) -> None:
+    """The saturation index at every grain a page shows it, in one table.
+
+    `saturation_values` holds one row per pool: `grain` is `evaluation`
+    (one evaluation's rows on a `metric_id`), `benchmark` (every source's
+    rows of a benchmark on a `metric_id_effective`) or
+    `benchmark_evaluator` (one reporting org's evaluations of a benchmark,
+    on that org's lead metric only). `is_lead` marks the metric a scope
+    shows by default: an evaluation's primary metric; a benchmark's merged
+    default metric, else the primary metric of its evaluation with the most
+    models; for an org, that same rule over the org's own evaluations.
+    `evals_view` and `merged_evals_view` gain `saturation` (the default
+    metric) and `saturation_by_metric`; the sidecars read the rest.
+
+    A pool counts headline rows with a canonical reading, outside
+    answer-feedback arms, placed on 0 to 1 by `score_normalized`. Each
+    model contributes its best observation (a best-observed reading across
+    sources); the test-set size comes from the observations of the five
+    models used. A row states one size when its records' counts agree
+    (`n_items_min` = `n_items_max`); a row whose counts disagree, or whose
+    value pools parts of the benchmark (`pooled_parts`, `derived`), has no
+    one size (`n_conflict`). Rows aggregate per pool and per model on narrow
+    columns; the formula and the reason codes live in `signals.saturation`.
+    """
+    from eval_card_backend.signals import saturation as sat
+
+    con.execute(
+        f"""
+        CREATE OR REPLACE TEMP TABLE _saturation_rows AS
+        SELECT r.evaluation_id, r.benchmark_id, r.is_slice, r.metric_id,
+               r.metric_id_effective,
+               COALESCE(r.model_route_id, r.model_key) AS model,
+               r.score_canonical AS reading,
+               r.score_normalized AS fraction,
+               r.min_score, r.max_score, r.lower_is_better,
+               CASE WHEN r.n_items_min = r.n_items_max THEN r.n_items_min END AS n,
+               r.value_level IN ('pooled_parts', 'derived')
+                   OR r.n_items_min IS DISTINCT FROM r.n_items_max AS n_conflict,
+               {_diagnostic_role_sql("cm.metadata")} = 1 AS diagnostic
+        FROM eval_results_view r
+        LEFT JOIN canonical_metrics cm ON cm.id = r.metric_base_id
+        WHERE r.is_headline
+          AND r.score IS NOT NULL
+          AND r.score_canonical IS NOT NULL
+          AND COALESCE(json_extract_string(r.protocol_condition, '$.feedback'),
+                       'none') <> 'answer_feedback'
+        """
+    )
+    con.execute(
+        """
+        CREATE OR REPLACE TEMP TABLE _saturation_leads AS
+        WITH bench AS (
+            SELECT e.benchmark_id,
+                   COALESCE(any_value(m.preferred_metric_id),
+                            first(e.primary_metric_id
+                                  ORDER BY e.models_count DESC, e.evaluation_id))
+                       AS metric_id
+            FROM evals_view e
+            LEFT JOIN merged_evals_view m ON m.benchmark_id = e.benchmark_id
+            WHERE e.benchmark_id IS NOT NULL
+            GROUP BY 1
+        ),
+        org AS (
+            SELECT benchmark_id, evaluator,
+                   first(primary_metric_id
+                         ORDER BY models_count DESC, evaluation_id) AS metric_id
+            FROM (SELECT benchmark_id, primary_metric_id, models_count,
+                         evaluation_id, unnest(evaluator_names) AS evaluator
+                  FROM evals_view WHERE benchmark_id IS NOT NULL)
+            GROUP BY 1, 2
+        )
+        SELECT 'evaluation' AS grain, evaluation_id AS scope_id,
+               CAST(NULL AS VARCHAR) AS evaluator, primary_metric_id AS metric_id
+        FROM evals_view
+        UNION ALL
+        SELECT 'benchmark', benchmark_id, NULL, metric_id FROM bench
+        UNION ALL
+        SELECT 'benchmark_evaluator', benchmark_id, evaluator, metric_id FROM org
+        """
+    )
+    con.execute(
+        """
+        CREATE OR REPLACE TEMP TABLE _saturation_scoped AS
+        SELECT 'evaluation' AS grain, evaluation_id AS scope_id,
+               CAST(NULL AS VARCHAR) AS evaluator, metric_id,
+               evaluation_id, benchmark_id, is_slice, model, reading, fraction,
+               min_score, max_score, lower_is_better, n, n_conflict, diagnostic
+        FROM _saturation_rows
+        UNION ALL
+        SELECT 'benchmark', benchmark_id, NULL, metric_id_effective,
+               evaluation_id, benchmark_id, is_slice, model, reading, fraction,
+               min_score, max_score, lower_is_better, n, n_conflict, diagnostic
+        FROM _saturation_rows
+        UNION ALL
+        SELECT 'benchmark_evaluator', s.benchmark_id, o.evaluator,
+               s.metric_id_effective, s.evaluation_id, s.benchmark_id,
+               s.is_slice, s.model,
+               s.reading, s.fraction, s.min_score, s.max_score,
+               s.lower_is_better, s.n, s.n_conflict, s.diagnostic
+        FROM _saturation_rows s
+        JOIN (SELECT evaluation_id, unnest(evaluator_names) AS evaluator
+              FROM evals_view) o ON o.evaluation_id = s.evaluation_id
+        JOIN _saturation_leads l
+          ON l.grain = 'benchmark_evaluator' AND l.scope_id = s.benchmark_id
+         AND l.evaluator = o.evaluator AND l.metric_id = s.metric_id_effective
+        """
+    )
+    keys = ", ".join(_SATURATION_POOL_KEYS)
+    joined = " AND ".join(
+        f"p.{k} IS NOT DISTINCT FROM {{t}}.{k}" for k in _SATURATION_POOL_KEYS
+    )
+    pools = con.execute(
+        f"""
+        WITH pool AS (
+            SELECT {keys},
+                   any_value(benchmark_id) AS benchmark_id,
+                   bool_or(is_slice) AS is_slice,
+                   COUNT(DISTINCT model) AS models_count,
+                   bool_or(fraction IS NULL) AS any_unbounded,
+                   bool_or(fraction IS NOT NULL
+                           AND (reading < min_score - {sat.BOUNDS_TOLERANCE}
+                                OR reading > max_score + {sat.BOUNDS_TOLERANCE}))
+                       AS any_outside,
+                   bool_or(lower_is_better IS NULL) AS any_undirected,
+                   bool_or(diagnostic) AS diagnostic,
+                   -- `min_score` / `max_score` fall back to 0 and 1 where the
+                   -- registry states no bounds; only a row with a
+                   -- normalised score carries the registry's own.
+                   CASE WHEN bool_and(fraction IS NOT NULL)
+                         AND MIN(min_score) = MAX(min_score)
+                        THEN MIN(min_score) END AS scale_min,
+                   CASE WHEN bool_and(fraction IS NOT NULL)
+                         AND MIN(max_score) = MAX(max_score)
+                        THEN MIN(max_score) END AS scale_max,
+                   CASE WHEN COUNT(lower_is_better) = COUNT(*)
+                         AND COUNT(DISTINCT lower_is_better) = 1
+                        THEN bool_and(lower_is_better) END AS lower_is_better
+            FROM _saturation_scoped
+            GROUP BY ALL
+        ),
+        per_model AS (
+            -- The model's best observation; equal scores resolve by
+            -- evaluation_id, then the smaller recorded size, then a row
+            -- with one size before one without. Bounded aggregates keep one
+            -- candidate per model and five per pool.
+            SELECT {keys}, model,
+                   arg_min({{'fraction': fraction, 'reading': reading, 'n': n,
+                             'n_conflict': n_conflict}},
+                           create_sort_key(fraction, 'DESC NULLS LAST',
+                                           reading, 'DESC NULLS LAST',
+                                           evaluation_id, 'ASC NULLS LAST',
+                                           n, 'ASC NULLS LAST',
+                                           n_conflict, 'ASC NULLS LAST')) AS best
+            FROM _saturation_scoped
+            GROUP BY ALL
+        ),
+        top AS (
+            SELECT {keys},
+                   arg_min(best, create_sort_key(best.fraction, 'DESC NULLS LAST',
+                                                 model, 'ASC NULLS LAST'),
+                           {sat.TOP_N}) AS top
+            FROM per_model
+            GROUP BY ALL
+        )
+        SELECT p.*, t.top
+        FROM pool p
+        LEFT JOIN top t ON {joined.format(t="t")}
+        ORDER BY p.grain, p.scope_id, p.evaluator NULLS FIRST, p.metric_id NULLS FIRST
+        """
+    ).to_arrow_table().to_pylist()
+
+    card_sizes: dict[str, float] = {}
+    for bid, breakdown in con.execute(
+        """
+        SELECT benchmark_id,
+               json_extract(to_json(card), '$.data.size_breakdown')
+        FROM cards_raw
+        WHERE benchmark_id IS NOT NULL
+        """
+    ).fetchall():
+        n = sat.card_test_set_size(json.loads(breakdown) if breakdown else None)
+        if n is not None:
+            card_sizes[bid] = n
+    scope_benchmark = dict(con.execute(
+        "SELECT evaluation_id, benchmark_id FROM evals_view"
+    ).fetchall())
+    slice_ids = {
+        r[0] for r in con.execute(
+            "SELECT DISTINCT benchmark_id FROM evals_view WHERE is_slice"
+        ).fetchall()
+    }
+
+    leads = {
+        tuple(r): True for r in con.execute(
+            f"SELECT {keys} FROM _saturation_leads"
+        ).fetchall()
+    }
+    seen: set[tuple] = set()
+    out_rows: list[dict] = []
+
+    def _slice_of(grain: str, scope_id: str) -> str | None:
+        bid = scope_benchmark.get(scope_id) if grain == "evaluation" else scope_id
+        return bid if bid in slice_ids else None
+
+    for pool in pools:
+        key = tuple(pool[k] for k in _SATURATION_POOL_KEYS)
+        seen.add(key)
+        bid = pool["benchmark_id"]
+        value = sat.assess_pool({
+            **pool,
+            "slice_id": _slice_of(pool["grain"], pool["scope_id"]),
+            "card_size": card_sizes.get(bid),
+        })
+        out_rows.append({
+            **dict(zip(_SATURATION_POOL_KEYS, key)),
+            "is_lead": key in leads,
+            "saturation": value,
+        })
+    # A default metric with no counted row still publishes its reason.
+    for key in sorted(set(leads) - seen, key=lambda k: tuple("" if v is None else v for v in k)):
+        grain, scope_id, _evaluator, metric_id = key
+        out_rows.append({
+            **dict(zip(_SATURATION_POOL_KEYS, key)),
+            "is_lead": True,
+            "saturation": sat.empty_saturation(metric_id, _slice_of(grain, scope_id)),
+        })
+
+    struct_type = sat.SATURATION_STRUCT_SQL
+    con.execute(
+        f"""
+        CREATE OR REPLACE TABLE saturation_values (
+            grain VARCHAR, scope_id VARCHAR, evaluator VARCHAR,
+            metric_id VARCHAR, is_lead BOOLEAN, saturation {struct_type}
+        )
+        """
+    )
+    if out_rows:
+        arrow = pa.Table.from_pylist(out_rows)
+        con.register("_saturation_arrow", arrow)
+        try:
+            con.execute(
+                f"""
+                INSERT INTO saturation_values
+                SELECT grain, scope_id, evaluator, metric_id, is_lead,
+                       CAST(saturation AS {struct_type})
+                FROM _saturation_arrow
+                ORDER BY grain, scope_id, evaluator NULLS FIRST, metric_id NULLS FIRST
+                """
+            )
+        finally:
+            con.unregister("_saturation_arrow")
+    for tmp in ("_saturation_rows", "_saturation_scoped", "_saturation_leads"):
+        con.execute(f"DROP TABLE IF EXISTS {tmp}")
+
+    # Per-source page: the eval's own pools, default metric first.
+    con.execute(
+        f"""
+        CREATE OR REPLACE TABLE evals_view AS
+        SELECT {explicit_projection_sql(con, "evals_view", "e")},
+               d.saturation,
+               COALESCE(b.saturation_by_metric, []) AS saturation_by_metric
+        FROM evals_view e
+        LEFT JOIN saturation_values d
+               ON d.grain = 'evaluation' AND d.scope_id = e.evaluation_id
+              AND d.is_lead
+        LEFT JOIN (
+            SELECT scope_id,
+                   list(saturation ORDER BY metric_id NULLS FIRST)
+                       AS saturation_by_metric
+            FROM saturation_values
+            WHERE grain = 'evaluation' AND metric_id IS NOT NULL
+            GROUP BY 1
+        ) b ON b.scope_id = e.evaluation_id
+        """
+    )
+    # Merged page: a benchmark-grain row reads its own pools; a slice-grain
+    # row reads each slice's, in `slices[]` order, the first slice being
+    # the page's default.
+    con.execute(
+        f"""
+        CREATE OR REPLACE TABLE merged_evals_view AS
+        WITH targets AS (
+            SELECT m.benchmark_id, 0 AS slice_pos, m.benchmark_id AS scope_id
+            FROM merged_evals_view m WHERE m.grain <> 'slice'
+            UNION ALL
+            SELECT m.benchmark_id, s.pos, s.slice.slice_id
+            FROM merged_evals_view m,
+                 (SELECT unnest(COALESCE(m.slices, [])) AS slice,
+                         generate_subscripts(COALESCE(m.slices, []), 1) AS pos) s
+            WHERE m.grain = 'slice'
+        ),
+        metric_order AS (
+            SELECT m.benchmark_id, mt.metric.metric_id AS metric_id, mt.pos
+            FROM merged_evals_view m,
+                 (SELECT unnest(COALESCE(m.metrics, [])) AS metric,
+                         generate_subscripts(COALESCE(m.metrics, []), 1) AS pos) mt
+        ),
+        by_metric AS (
+            SELECT t.benchmark_id,
+                   list(COALESCE(v.saturation, CAST({{
+                       'metric_id': mo.metric_id,
+                       'slice_id': CASE WHEN t.scope_id <> t.benchmark_id
+                                        THEN t.scope_id END,
+                       'reason': 'no_scores', 'models_count': 0,
+                       'top_n': {sat.TOP_N}
+                   }} AS {struct_type}))
+                        ORDER BY t.slice_pos, mo.pos) AS saturation_by_metric
+            FROM targets t
+            JOIN metric_order mo ON mo.benchmark_id = t.benchmark_id
+            LEFT JOIN saturation_values v
+                   ON v.grain = 'benchmark' AND v.scope_id = t.scope_id
+                  AND v.metric_id = mo.metric_id
+            GROUP BY 1
+        ),
+        default_scope AS (
+            SELECT benchmark_id, arg_min(scope_id, slice_pos) AS scope_id
+            FROM targets GROUP BY 1
+        )
+        SELECT {explicit_projection_sql(con, "merged_evals_view", "m")},
+               COALESCE(v.saturation, CAST({{
+                   'metric_id': m.preferred_metric_id,
+                   'slice_id': CASE WHEN ds.scope_id <> m.benchmark_id
+                                    THEN ds.scope_id END,
+                   'reason': 'no_scores', 'models_count': 0,
+                   'top_n': {sat.TOP_N}
+               }} AS {struct_type})) AS saturation,
+               COALESCE(bm.saturation_by_metric, []) AS saturation_by_metric
+        FROM merged_evals_view m
+        LEFT JOIN default_scope ds ON ds.benchmark_id = m.benchmark_id
+        LEFT JOIN saturation_values v
+               ON v.grain = 'benchmark' AND v.scope_id = ds.scope_id
+              AND v.metric_id = m.preferred_metric_id
+        LEFT JOIN by_metric bm ON bm.benchmark_id = m.benchmark_id
+        ORDER BY m.benchmark_id
+        """
+    )
+    counts = con.execute(
+        "SELECT grain, COUNT(*), COUNT(saturation.index) FROM saturation_values "
+        "GROUP BY 1 ORDER BY 1"
+    ).fetchall()
+    log.info("stage J: saturation_values %s", counts)
 
 
 def stage_j_emit_view_parquets(con, out_dir: Path, snapshot_id: str) -> None:

@@ -16,9 +16,29 @@ import duckdb
 import pytest
 
 from eval_card_backend import metric_meta_hotfix
-from eval_card_backend.canonicalise import sidecars, stages
+from eval_card_backend.canonicalise import evalcard_tags, sidecars, stages
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+# The saturation value the frontend reads: its fields and types, and the
+# reason codes a value without an index carries.
+SATURATION_FIELDS = (
+    ("metric_id", "VARCHAR"), ("slice_id", "VARCHAR"), ("index", "DOUBLE"),
+    ("category", "VARCHAR"), ("is_saturated", "BOOLEAN"), ("reason", "VARCHAR"),
+    ("models_count", "INTEGER"), ("top_n", "INTEGER"), ("s1", "DOUBLE"),
+    ("s_n", "DOUBLE"), ("score_range", "DOUBLE"), ("s1_reading", "DOUBLE"),
+    ("s_n_reading", "DOUBLE"), ("mean_top", "DOUBLE"), ("scale_min", "DOUBLE"),
+    ("scale_max", "DOUBLE"), ("lower_is_better", "BOOLEAN"),
+    ("test_set_size", "DOUBLE"), ("test_set_size_source", "VARCHAR"),
+    ("n_eff", "DOUBLE"), ("se_delta", "DOUBLE"), ("r_norm", "DOUBLE"),
+    ("statistically_similar", "BOOLEAN"),
+)
+SATURATION_STRUCT = "STRUCT(" + ", ".join(f'"{n}" {t}' for n, t in SATURATION_FIELDS) + ")"
+SATURATION_REASONS = (
+    "no_scores", "diagnostic_metric", "too_few_models", "scale_unknown",
+    "scores_outside_bounds", "direction_unknown", "test_set_size_not_agreed",
+    "no_test_set_size", "zero_standard_error",
+)
 
 
 def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
@@ -70,8 +90,14 @@ def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
                     violations.append(
                         f"evals_view has {null_counts} row(s) with NULL metrics_count"
                     )
+            violations.extend(_category_violations(con, evals_pq, cols))
         else:
             violations.append("missing evals_view.parquet")
+
+        for view in ("evals_view", "merged_evals_view"):
+            pq = snapshot_dir / f"{view}.parquet"
+            if pq.exists():
+                violations += _saturation_column_violations(con, view, pq)
 
         if bidx_path.exists():
             bidx = json.loads(bidx_path.read_text())
@@ -85,11 +111,106 @@ def validate_snapshot_frontend_contract(snapshot_dir: Path) -> list[str]:
                             f"benchmark_index.json[{bid}] missing required key {key}"
                         )
                         break
+            for bid, entry in (bidx.get("benchmarks") or {}).items():
+                sat_value = entry.get("saturation")
+                by_org = entry.get("saturation_by_evaluator")
+                if not isinstance(sat_value, dict) or not isinstance(by_org, dict):
+                    violations.append(
+                        f"benchmark_index.json[{bid}] missing saturation or saturation_by_evaluator"
+                    )
+                    continue
+                for value in [sat_value, *by_org.values()]:
+                    violations += _saturation_value_violations(f"benchmark_index.json[{bid}]", value)
         else:
             violations.append("missing benchmark_index.json")
+
+        headline_path = snapshot_dir / "headline.json"
+        if headline_path.exists():
+            block = json.loads(headline_path.read_text()).get("saturation")
+            from eval_card_backend.signals.saturation import CATEGORIES
+            if not isinstance(block, dict) or (
+                set(block.get("by_category") or {}) != set(CATEGORIES)
+                or set(block.get("by_reason") or {}) != set(SATURATION_REASONS)
+                or block.get("benchmarks_count")
+                != block.get("computed_count", 0) + sum((block.get("by_reason") or {}).values())
+            ):
+                violations.append("headline.json saturation block missing or inconsistent")
     finally:
         con.close()
     return violations
+
+
+def _saturation_value_violations(where: str, value: dict) -> list[str]:
+    from eval_card_backend.signals.saturation import CATEGORIES, SATURATED_CATEGORIES
+
+    out = []
+    computed = value.get("index") is not None
+    if computed == (value.get("reason") is not None):
+        out.append(f"{where} saturation: index and reason must be exactly one of set")
+    if value.get("reason") is not None and value["reason"] not in SATURATION_REASONS:
+        out.append(f"{where} saturation: unknown reason {value['reason']!r}")
+    if computed and (value.get("category") not in CATEGORIES or not 0 <= value["index"] <= 1):
+        out.append(f"{where} saturation: index/category out of contract")
+    if value.get("is_saturated") != (
+        value.get("category") in SATURATED_CATEGORIES if computed else None
+    ):
+        out.append(f"{where} saturation: is_saturated disagrees with category")
+    if not isinstance(value.get("models_count"), int):
+        out.append(f"{where} saturation: models_count must be an integer")
+    return out
+
+
+def _saturation_column_violations(con, view: str, pq: Path) -> list[str]:
+    types = {
+        r[0]: r[1]
+        for r in con.execute(f"DESCRIBE SELECT * FROM read_parquet('{pq}')").fetchall()
+    }
+    want = con.execute(f"SELECT typeof(CAST(NULL AS {SATURATION_STRUCT}))").fetchone()[0]
+    out = []
+    if types.get("saturation") != want:
+        out.append(f"{view} missing column: saturation of type {want}")
+    if types.get("saturation_by_metric") != f"{want}[]":
+        out.append(f"{view} missing column: saturation_by_metric of type {want}[]")
+    if out:
+        return out
+    rows = con.execute(
+        f"SELECT saturation, saturation_by_metric FROM read_parquet('{pq}')"
+    ).to_arrow_table().to_pylist()
+    for row in rows:
+        if row["saturation"] is None:
+            out.append(f"{view} has a NULL saturation")
+            break
+        for value in [row["saturation"], *row["saturation_by_metric"]]:
+            out += _saturation_value_violations(view, value)
+    return out
+
+
+def _category_violations(con, evals_pq: Path, cols: set[str]) -> list[str]:
+    """`derived_tags` is a non-empty display-ordered tag list ("general" only
+    alone, "agentic" last); `tags_basis` names how it was decided;
+    `primary_category` is its first subject tag. One value per benchmark."""
+    out = [f"evals_view missing column: {c}"
+           for c in ("derived_tags", "tags_basis", "primary_category") if c not in cols]
+    if out:
+        return out
+    rows = con.execute(
+        f"SELECT benchmark_id, derived_tags, tags_basis, primary_category "
+        f"FROM read_parquet('{evals_pq}')"
+    ).fetchall()
+    seen: dict[str, tuple] = {}
+    for bid, raw, basis, primary in rows:
+        tags = tuple(json.loads(raw or "[]"))
+        if not tags or tags != evalcard_tags.display_order(tags):
+            out.append(f"evals_view[{bid}] derived_tags not in display order: {raw}")
+        if not set(tags) <= evalcard_tags.VALID_TAGS:
+            out.append(f"evals_view[{bid}] derived_tags outside the vocabulary: {raw}")
+        if basis not in evalcard_tags.BASES:
+            out.append(f"evals_view[{bid}] tags_basis {basis!r} unknown")
+        if primary != evalcard_tags.primary_category(tags):
+            out.append(f"evals_view[{bid}] primary_category {primary!r} is not that of {raw}")
+        if seen.setdefault(bid, (raw, basis, primary)) != (raw, basis, primary):
+            out.append(f"evals_view[{bid}] categories differ between rows")
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -372,6 +493,7 @@ def test_metric_kind_of_another_composite_never_decides_a_page(fixture_corpus_bu
         "FROM fact_results WHERE composite_slug = ? AND benchmark_key = ? "
         "AND metric_key = ? LIMIT 1", [composite, benchmark, metric],
     )
+    evalcard_tags.build_benchmark_categories(con)
     stages.stage_j_evals_view(con, "2026-04-30T00:00:00Z")
 
     index = sidecars.build_comparison_index(con, {"snapshot_id": "2026-04-30T00:00:00Z"})
@@ -423,7 +545,9 @@ def test_frontend_contract_gate_refuses_missing_columns_and_counts(tmp_path):
         f"""
         COPY (
             SELECT NULL::INTEGER AS metrics_count, 0.5::DOUBLE AS top_score,
-                   FALSE AS is_slice, NULL::VARCHAR AS parent_benchmark_id
+                   FALSE AS is_slice, NULL::VARCHAR AS parent_benchmark_id,
+                   'mmlu' AS benchmark_id, '["agentic", "knowledge"]' AS derived_tags,
+                   'guessed' AS tags_basis, 'agentic' AS primary_category
         ) TO '{tmp_path}/evals_view.parquet' (FORMAT PARQUET)
         """
     )
@@ -435,6 +559,43 @@ def test_frontend_contract_gate_refuses_missing_columns_and_counts(tmp_path):
     assert any("models_view missing column: hf_repo_id" in v for v in violations)
     assert any("NULL metrics_count" in v for v in violations)
     assert any("benchmark_index.json[mmlu]" in v for v in violations)
+    assert any("evals_view missing column: saturation of type" in v for v in violations)
+    assert any("benchmark_index.json[mmlu] missing saturation" in v for v in violations)
+    assert any("not in display order" in v for v in violations)
+    assert any("tags_basis 'guessed' unknown" in v for v in violations)
+    assert any("primary_category 'agentic'" in v for v in violations)
+
+
+def test_frontend_contract_gate_refuses_a_saturation_value_that_breaks_its_rules(tmp_path):
+    from eval_card_backend.signals.saturation import empty_saturation
+
+    con = duckdb.connect()
+    for view in ("evals_view", "merged_evals_view"):
+        con.execute(
+            f"""
+            COPY (
+                SELECT 1::INTEGER AS metrics_count, 0.5::DOUBLE AS top_score,
+                       FALSE AS is_slice, NULL::VARCHAR AS parent_benchmark_id,
+                       CAST({{'metric_id': 'accuracy', 'index': 0.4,
+                              'reason': 'too_few_models', 'models_count': 3}}
+                            AS {SATURATION_STRUCT}) AS saturation,
+                       CAST([] AS {SATURATION_STRUCT}[]) AS saturation_by_metric
+            ) TO '{tmp_path}/{view}.parquet' (FORMAT PARQUET)
+            """
+        )
+    bad = dict(empty_saturation("accuracy"), reason="saturated")
+    (tmp_path / "benchmark_index.json").write_text(json.dumps({"benchmarks": {"mmlu": {
+        "metrics_count": 1, "top_score": None,
+        "saturation": bad, "saturation_by_evaluator": {},
+    }}}))
+    (tmp_path / "headline.json").write_text(json.dumps({"saturation": {"computed_count": 1}}))
+
+    violations = validate_snapshot_frontend_contract(tmp_path)
+    assert any("evals_view saturation: index and reason" in v for v in violations)
+    assert any("merged_evals_view saturation: index and reason" in v for v in violations)
+    assert any("unknown reason 'saturated'" in v for v in violations)
+    assert any("is_saturated disagrees" in v for v in violations)
+    assert any("headline.json saturation block" in v for v in violations)
 
 
 # ---------------------------------------------------------------------------

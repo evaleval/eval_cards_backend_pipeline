@@ -60,7 +60,6 @@
       "composite_display_name": "OpenAI",
       "composite_slug": "fixtures-clean",
       "derived_tags": [
-        "general",
         "knowledge"
       ],
       "display_name": "MMLU",
@@ -124,7 +123,9 @@
       "benchmark_id": "mmlu",
       "composite_display_name": null,
       "composite_slug": null,
-      "derived_tags": [],
+      "derived_tags": [
+        "knowledge"
+      ],
       "display_name": "MMLU",
       "evaluation_id": "mmlu",
       "family_display_name": "MMLU",
