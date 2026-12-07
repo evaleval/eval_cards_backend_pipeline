@@ -145,38 +145,50 @@ def test_null_registry_direction_falls_through_to_the_row():
 
 
 @pytest.mark.parametrize(
-    "source_config,raw_verified,developer,submitted,expected",
+    "source_config,primary_url,secondary_url,developer,submitted,expected",
     [
-        # every source but llm-stats and aiXamine: the submitter's own declaration
-        ("swissai_apertus_evals", None, "swiss-ai", "first_party", "first_party"),
-        ("swissai_apertus_evals", None, "swiss-ai", "third_party", "third_party"),
-        ("swissai_apertus_evals", None, "swiss-ai", "collaborative", "collaborative"),
-        ("swissai_apertus_evals", None, "swiss-ai", "  ", None),
-        # llm-stats carries the field from the aggregator's perspective, so
-        # the row-level flag decides there and only there
-        ("llm-stats", "false", "openai", "third_party", "first_party"),
-        ("llm-stats", "true", "openai", "third_party", "third_party"),
-        ("llm-stats", "true", "openai", "first_party", "third_party"),
+        # non-aggregator sources (other than aiXamine): the submitter's own declaration
+        ("swissai_apertus_evals", None, None, "swiss-ai", "first_party", "first_party"),
+        ("swissai_apertus_evals", None, None, "swiss-ai", "third_party", "third_party"),
+        ("swissai_apertus_evals", None, None, "swiss-ai", "collaborative", "collaborative"),
+        ("swissai_apertus_evals", None, None, "swiss-ai", "  ", None),
+        # llm-stats and paperswithcode derive relationship from cited publisher URLs,
+        # falling back to 'other' when no original publisher URL exists
+        ("llm-stats", "https://openai.com/index/gpt-5/", None, "openai", "third_party", "first_party"),
+        ("llm-stats", "https://artificialanalysis.ai/evaluations/gdpval-aa", None, "openai", "first_party", "third_party"),
+        ("llm-stats", None, "https://llm-stats.com/models/gpt-5", "openai", "first_party", "other"),
+        ("paperswithcode", "https://www.anthropic.com/claude-haiku-5-5", None, "anthropic", "third_party", "first_party"),
+        ("paperswithcode", "https://www.tbench.ai/news/terminal-bench-4-0", None, "anthropic", "third_party", "third_party"),
+        ("paperswithcode", "https://arxiv.org/abs/2510.04374", "https://paperswithcode.co/paper/1", "anthropic", "third_party", "other"),
         # aiXamine declares first_party on every record; the model's
         # developer decides
-        ("aixamine_jailbreak", None, "meta-llama", "first_party", "third_party"),
-        ("aixamine_safety_alignment", None, "QCRI", "first_party", "first_party"),
-        ("aixamine_hallucination", None, None, "first_party", "third_party"),
-        ("aixaminer", None, "QCRI", "first_party", "first_party"),  # prefix match is intended: every aiXamine config starts with aixamine
+        ("aixamine_jailbreak", None, None, "meta-llama", "first_party", "third_party"),
+        ("aixamine_safety_alignment", None, None, "QCRI", "first_party", "first_party"),
+        ("aixamine_hallucination", None, None, None, "first_party", "third_party"),
+        ("aixaminer", None, None, "QCRI", "first_party", "first_party"),  # prefix match is intended: every aiXamine config starts with aixamine
     ],
 )
-def test_evaluator_relationship(source_config, raw_verified, developer, submitted, expected):
+def test_evaluator_relationship(source_config, primary_url, secondary_url, developer, submitted, expected):
+    from eval_card_backend.canonicalise.resolution_hotfixes import aggregator_relationship
+
     con = duckdb.connect()
+    con.create_function(
+        "aggregator_relationship_udf",
+        aggregator_relationship,
+        ["VARCHAR", "VARCHAR", "VARCHAR", "VARCHAR"],
+        "VARCHAR",
+        null_handling="special",
+    )
     got = con.execute(
         r"""
         SELECT CASE
-            WHEN ? = 'llm-stats'
-            THEN CASE WHEN ? = 'false' THEN 'first_party' ELSE 'third_party' END
+            WHEN ? IN ('llm-stats', 'paperswithcode')
+            THEN COALESCE(aggregator_relationship_udf(?, ?, ?, NULL), 'other')
             WHEN ? LIKE 'aixamine%'
             THEN CASE WHEN lower(TRIM(?)) = 'qcri' THEN 'first_party' ELSE 'third_party' END
             ELSE NULLIF(TRIM(?), '')
         END
         """,
-        [source_config, raw_verified, source_config, developer, submitted],
+        [source_config, developer, primary_url, secondary_url, source_config, developer, submitted],
     ).fetchone()[0]
     assert got == expected
