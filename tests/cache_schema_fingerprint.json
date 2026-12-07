@@ -1,5 +1,5 @@
 {
-  "cache_schema_version": 36,
+  "cache_schema_version": 37,
   "tables": {
     "aliases": [
       ["raw_value", "VARCHAR"],
@@ -303,6 +303,8 @@
       ["score_published", "DOUBLE"],
       ["score_details", "STRUCT(score DOUBLE, standard_error DOUBLE, standard_deviation DOUBLE, sample_size INTEGER, confidence_interval STRUCT(lower DOUBLE, upper DOUBLE, confidence_level DOUBLE))"],
       ["fact_row_count", "INTEGER"],
+      ["n_items_min", "INTEGER"],
+      ["n_items_max", "INTEGER"],
       ["position", "INTEGER"],
       ["total", "INTEGER"],
       ["percentile", "DOUBLE"],
@@ -368,6 +370,8 @@
       ["evaluation_name", "VARCHAR"],
       ["canonical_display_name", "VARCHAR"],
       ["derived_tags", "VARCHAR"],
+      ["tags_basis", "VARCHAR"],
+      ["primary_category", "VARCHAR"],
       ["known_issues", "VARCHAR"],
       ["metric_config", "STRUCT(evaluation_description VARCHAR, lower_is_better BOOLEAN, score_type VARCHAR, min_score DOUBLE, max_score DOUBLE, unit VARCHAR)"],
       ["models_count", "BIGINT"],
@@ -401,7 +405,9 @@
       ["leaderboard_rows", "STRUCT(model_info STRUCT(\"name\" VARCHAR, id VARCHAR, developer VARCHAR, inference_platform VARCHAR, inference_engine VARCHAR, model_version VARCHAR, architecture VARCHAR, parameter_count VARCHAR, release_date VARCHAR, model_url VARCHAR, open_weights BOOLEAN, modalities STRUCT(\"input\" VARCHAR[], output VARCHAR[])), model_route_id VARCHAR, evaluation_timestamp TIMESTAMP, source_metadata STRUCT(source_name VARCHAR, source_type VARCHAR, source_organization_name VARCHAR, source_organization_url VARCHAR, evaluator_relationship VARCHAR, source_url VARCHAR, publication_date DATE), source_data STRUCT(dataset_name VARCHAR, source_type VARCHAR, hf_repo VARCHAR, hf_split VARCHAR, samples_number INTEGER, url VARCHAR[], dataset_url VARCHAR, dataset_version VARCHAR), \"values\" MAP(VARCHAR, DOUBLE), metrics_present INTEGER)[]"],
       ["root_metrics", "STRUCT(metric_summary_id VARCHAR, metric_name VARCHAR, display_name VARCHAR, canonical_display_name VARCHAR, metric_key VARCHAR, lower_is_better BOOLEAN, models_count INTEGER, top_score DOUBLE, unit VARCHAR)[]"],
       ["subtasks", "STRUCT(subtask_key VARCHAR, subtask_name VARCHAR, display_name VARCHAR, canonical_display_name VARCHAR, metrics STRUCT(metric_summary_id VARCHAR, metric_name VARCHAR, display_name VARCHAR, canonical_display_name VARCHAR, metric_key VARCHAR, lower_is_better BOOLEAN, models_count INTEGER, top_score DOUBLE, unit VARCHAR)[])[]"],
-      ["subtasks_count", "INTEGER"]
+      ["subtasks_count", "INTEGER"],
+      ["saturation", "STRUCT(metric_id VARCHAR, slice_id VARCHAR, \"index\" DOUBLE, category VARCHAR, is_saturated BOOLEAN, reason VARCHAR, models_count INTEGER, top_n INTEGER, s1 DOUBLE, s_n DOUBLE, score_range DOUBLE, s1_reading DOUBLE, s_n_reading DOUBLE, mean_top DOUBLE, scale_min DOUBLE, scale_max DOUBLE, lower_is_better BOOLEAN, test_set_size DOUBLE, test_set_size_source VARCHAR, n_eff DOUBLE, se_delta DOUBLE, r_norm DOUBLE, statistically_similar BOOLEAN)"],
+      ["saturation_by_metric", "STRUCT(metric_id VARCHAR, slice_id VARCHAR, \"index\" DOUBLE, category VARCHAR, is_saturated BOOLEAN, reason VARCHAR, models_count INTEGER, top_n INTEGER, s1 DOUBLE, s_n DOUBLE, score_range DOUBLE, s1_reading DOUBLE, s_n_reading DOUBLE, mean_top DOUBLE, scale_min DOUBLE, scale_max DOUBLE, lower_is_better BOOLEAN, test_set_size DOUBLE, test_set_size_source VARCHAR, n_eff DOUBLE, se_delta DOUBLE, r_norm DOUBLE, statistically_similar BOOLEAN)[]"]
     ],
     "fact_headline": [
       ["fact_id", "VARCHAR"],
@@ -466,6 +472,8 @@
       ["score_ci_upper", "DOUBLE"],
       ["score_ci_level", "DOUBLE"],
       ["n_samples", "INTEGER"],
+      ["n_items_min", "INTEGER"],
+      ["n_items_max", "INTEGER"],
       ["evaluator_relationship", "VARCHAR"],
       ["is_verified_evaluator", "BOOLEAN"],
       ["source_type", "VARCHAR"],
@@ -606,6 +614,8 @@
       ["score_ci_upper", "DOUBLE"],
       ["score_ci_level", "DOUBLE"],
       ["n_samples", "INTEGER"],
+      ["n_items_min", "INTEGER"],
+      ["n_items_max", "INTEGER"],
       ["evaluator_relationship", "VARCHAR"],
       ["is_verified_evaluator", "BOOLEAN"],
       ["source_type", "VARCHAR"],
@@ -734,6 +744,8 @@
       ["score_ci_upper", "DOUBLE"],
       ["score_ci_level", "DOUBLE"],
       ["n_samples", "INTEGER"],
+      ["n_items_min", "INTEGER"],
+      ["n_items_max", "INTEGER"],
       ["evaluator_relationship", "VARCHAR"],
       ["is_verified_evaluator", "BOOLEAN"],
       ["source_type", "VARCHAR"],
@@ -812,7 +824,9 @@
       ["best_result", "STRUCT(model_name VARCHAR, model_key VARCHAR, score DOUBLE, score_canonical DOUBLE, composite_slug VARCHAR, evaluation_id VARCHAR)"],
       ["aggregate_sources", "STRUCT(evaluation_id VARCHAR, composite_slug VARCHAR, composite_display_name VARCHAR, models_count INTEGER, results_count INTEGER, reports_preferred BOOLEAN, slice_only BOOLEAN)[]"],
       ["metrics", "STRUCT(metric_id VARCHAR, display_name VARCHAR, results_count INTEGER, models_count INTEGER, sources_count INTEGER, lower_is_better BOOLEAN)[]"],
-      ["slices", "STRUCT(slice_id VARCHAR, display_name VARCHAR)[]"]
+      ["slices", "STRUCT(slice_id VARCHAR, display_name VARCHAR)[]"],
+      ["saturation", "STRUCT(metric_id VARCHAR, slice_id VARCHAR, \"index\" DOUBLE, category VARCHAR, is_saturated BOOLEAN, reason VARCHAR, models_count INTEGER, top_n INTEGER, s1 DOUBLE, s_n DOUBLE, score_range DOUBLE, s1_reading DOUBLE, s_n_reading DOUBLE, mean_top DOUBLE, scale_min DOUBLE, scale_max DOUBLE, lower_is_better BOOLEAN, test_set_size DOUBLE, test_set_size_source VARCHAR, n_eff DOUBLE, se_delta DOUBLE, r_norm DOUBLE, statistically_similar BOOLEAN)"],
+      ["saturation_by_metric", "STRUCT(metric_id VARCHAR, slice_id VARCHAR, \"index\" DOUBLE, category VARCHAR, is_saturated BOOLEAN, reason VARCHAR, models_count INTEGER, top_n INTEGER, s1 DOUBLE, s_n DOUBLE, score_range DOUBLE, s1_reading DOUBLE, s_n_reading DOUBLE, mean_top DOUBLE, scale_min DOUBLE, scale_max DOUBLE, lower_is_better BOOLEAN, test_set_size DOUBLE, test_set_size_source VARCHAR, n_eff DOUBLE, se_delta DOUBLE, r_norm DOUBLE, statistically_similar BOOLEAN)[]"]
     ],
     "models": [
       ["snapshot_id", "TIMESTAMP"],
@@ -974,8 +988,7 @@
       ["model_id", "VARCHAR"],
       ["model_leaf_id", "VARCHAR"],
       ["inference_platform", "VARCHAR"],
-      ["model_reasoning_effort", "VARCHAR"],
-      ["model_reasoning_tokens", "BIGINT"],
+      ["model_protocol_condition", "VARCHAR"],
       ["resolution_source", "VARCHAR"],
       ["resolution_granularity", "VARCHAR"],
       ["benchmark_id", "VARCHAR"],
@@ -990,6 +1003,14 @@
       ["metric_id_effective", "VARCHAR"],
       ["slice_key", "VARCHAR"],
       ["slice_name", "VARCHAR"]
+    ],
+    "saturation_values": [
+      ["grain", "VARCHAR"],
+      ["scope_id", "VARCHAR"],
+      ["evaluator", "VARCHAR"],
+      ["metric_id", "VARCHAR"],
+      ["is_lead", "BOOLEAN"],
+      ["saturation", "STRUCT(metric_id VARCHAR, slice_id VARCHAR, \"index\" DOUBLE, category VARCHAR, is_saturated BOOLEAN, reason VARCHAR, models_count INTEGER, top_n INTEGER, s1 DOUBLE, s_n DOUBLE, score_range DOUBLE, s1_reading DOUBLE, s_n_reading DOUBLE, mean_top DOUBLE, scale_min DOUBLE, scale_max DOUBLE, lower_is_better BOOLEAN, test_set_size DOUBLE, test_set_size_source VARCHAR, n_eff DOUBLE, se_delta DOUBLE, r_norm DOUBLE, statistically_similar BOOLEAN)"]
     ],
     "slice_promotions": [
       ["benchmark_id", "VARCHAR"]

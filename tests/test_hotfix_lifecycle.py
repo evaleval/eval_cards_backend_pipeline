@@ -79,7 +79,6 @@ NOT_HOTFIXES = frozenset({
 # that predates this gate and still lives outside the hotfix modules. Shrink
 # only; never add. A changed hash means the table's content changed.
 ALLOWED_TABLES_OUTSIDE_HOTFIX_MODULES: dict[str, str] = {
-    "eval_card_backend.canonicalise.evalcard_tags:_FALLBACK_RULES": "3ab1403adbac0e56",
     "eval_card_backend.canonicalise.sidecars:_FALLBACK_ACRONYMS": "e137e973f45681bd",
     "eval_card_backend.canonicalise.sidecars:_FAMILY_PRIMARY_OVERRIDE": "5eccffbef645d91e",
 }

@@ -1,138 +1,218 @@
-"""Unit tests for benchmark tag resolution (replaces old categorisation)."""
+"""Benchmark categorisation: the rules of `evalcard_tags.categorise` and the
+one-table contract every view, aggregate and the hierarchy read."""
 from __future__ import annotations
 
+import json
+
+import duckdb
+import pytest
+
 from eval_card_backend.canonicalise import evalcard_tags
+from eval_card_backend.canonicalise.evalcard_tags import (
+    Categorisation, Evidence, categorise, primary_category,
+)
 
 
-def test_valid_tags_count() -> None:
+def _names(*names: str) -> Categorisation:
+    return categorise(Evidence(names=names))
+
+
+def test_vocabulary_has_17_tags() -> None:
     assert len(evalcard_tags.VALID_TAGS) == 17
 
 
-def test_resolve_mmlu() -> None:
-    tags = evalcard_tags.resolve_benchmark_tags("MMLU", "mmlu")
-    assert "knowledge" in tags
-
-
-def test_resolve_swe_bench() -> None:
-    tags = evalcard_tags.resolve_benchmark_tags("SWE-bench Verified", "swe-bench-verified")
-    assert "software_engineering" in tags
-
-
-def test_resolve_unknown_falls_back_to_general() -> None:
-    tags = evalcard_tags.resolve_benchmark_tags("Unknown Benchmark XYZ", "unknown-xyz")
-    assert tags == ["general"]
-
-
-def test_resolve_safety_regex_fallback() -> None:
-    tags = evalcard_tags.resolve_benchmark_tags("ToxicTest Safety", "toxic-test-safety")
-    assert "safety" in tags
-
-
-def test_parent_inheritance() -> None:
-    tags = evalcard_tags.resolve_benchmark_tags(
-        "UnknownSlice", "unknown-slice", parent_tags=["mathematics"]
-    )
-    assert tags == ["mathematics"]
-
-
-def test_json_wrapper() -> None:
-    result = evalcard_tags.resolve_benchmark_tags_json("MMLU", "mmlu")
-    assert isinstance(result, str)
-    import json
-    parsed = json.loads(result)
-    assert isinstance(parsed, list)
-    assert "knowledge" in parsed
-
-
-def test_all_tags_in_vocabulary() -> None:
-    """Spot-check that resolved tags are always from the 17-tag vocabulary."""
-    test_cases = [
-        ("MMLU", "mmlu"),
-        ("GSM8K", "gsm8k"),
-        ("HumanEval", "humaneval"),
-        ("SWE-bench", "swe-bench"),
-        ("GPQA", "gpqa"),
-        ("HellaSwag", "hellaswag"),
-    ]
-    for display, key in test_cases:
-        tags = evalcard_tags.resolve_benchmark_tags(display, key)
-        for t in tags:
-            assert t in evalcard_tags.VALID_TAGS, f"Tag '{t}' not in vocabulary for {display}"
-
-
-def test_decorate_hierarchy_tags() -> None:
-    families = [
-        {
-            "key": "test-family",
-            "display_name": "Test Family",
-            "benchmarks": [
-                {
-                    "key": "mmlu",
-                    "display_name": "MMLU",
-                    "slices": [
-                        {"key": "mmlu-math", "display_name": "MMLU Math"},
-                    ],
-                },
-            ],
-        },
-    ]
-    evalcard_tags.decorate_hierarchy_tags(families)
-    fam = families[0]
-    assert "derivedTags" in fam
-    assert len(fam["derivedTags"]) > 0
-    bench = fam["benchmarks"][0]
-    assert "derivedTags" in bench
-    sl = bench["slices"][0]
-    assert "derivedTags" in sl
-
-
-def test_paren_suffix_stripping() -> None:
-    """Stripping '(accuracy)' should still match GPQA Diamond."""
-    tags = evalcard_tags.resolve_benchmark_tags(
-        "GPQA Diamond (accuracy)", "gpqa-diamond-accuracy"
-    )
-    assert len(tags) > 0
-    assert tags != ["general"], "Should resolve via paren-stripping, not fall to default"
-
-
-def test_curated_table_uses_only_the_tag_vocabulary() -> None:
-    """Every tag list in registry/evalcard_tags.json draws from VALID_TAGS.
-    A stray spelling ("security") is silently dropped by the headline
+def test_tables_use_only_the_vocabulary() -> None:
+    """A stray spelling ("security") is silently dropped by the headline
     aggregation and rendered as an unknown pill by the frontend."""
-    import json
+    curated = json.loads(evalcard_tags.TAGS_PATH.read_text())
+    bad = {n: t for n, t in curated.items() if not t or set(t) - evalcard_tags.VALID_TAGS}
+    assert bad == {}
+    rules = json.loads(evalcard_tags.RULES_PATH.read_text())
+    for table in ("name_tokens", "metric_tokens"):
+        assert set(rules[table]) <= evalcard_tags.VALID_TAGS, table
+    assert {t for tags in rules["source_tags"].values() for t in tags} <= evalcard_tags.VALID_TAGS
 
-    table = json.loads(evalcard_tags.TAGS_PATH.read_text())
-    bad = {name: sorted(set(tags) - evalcard_tags.VALID_TAGS)
-           for name, tags in table.items() if set(tags) - evalcard_tags.VALID_TAGS}
-    assert bad == {}, f"tags outside the vocabulary: {bad}"
-    empty = [name for name, tags in table.items() if not tags]
-    assert empty == [], f"entries with no tags: {empty}"
+
+def test_slugs_match_on_whole_tokens() -> None:
+    """`_` separates words like any other punctuation: a slug and its
+    spaced name get the same tags."""
+    slug = _names("mmlu_clinical_knowledge_am")
+    assert slug.tags == ("knowledge", "natural_sciences")
+    assert slug.basis == "name"
+    assert _names("mmlu clinical knowledge am").tags == slug.tags
+    assert _names("healthbench-professional").tags == ("natural_sciences",)
 
 
-def test_fallback_stems_match_inside_compound_names() -> None:
-    """The stems must match the forms benchmarks actually use, including
-    suffix position inside a compound name; a stray word boundary after or
-    before a stem made these fall to `general` for a long time."""
-    cases = {
-        "WildHallucinations": "hallucination",
-        "aiXamine Hallucination": "hallucination",
-        "MMRobustness": "robustness",
-        "Out-of-Distribution Robustness": "robustness",
-        "Agentic Foo": "agentic",
-        "AgentDojo": "agentic",
+def test_compound_names_must_split_completely() -> None:
+    assert _names("posttrainbench").tags == ("software_engineering",)
+    assert _names("AgentDojo").tags == ("agentic",)
+    # "reagents" contains "agents" and "barcode" contains "code"; neither counts
+    assert "agentic" not in _names("Reagents Chemistry QA").tags
+    assert _names("barcodes").tags == ("general",)
+
+
+def test_curated_entry_wins_and_general_entry_is_decisive() -> None:
+    mmlu = _names("mmlu", "MMLU")
+    assert mmlu == Categorisation(("knowledge",), "curated")
+    # An all-general curated entry states a multi-domain aggregate; the
+    # inference must not file it under a subject.
+    assert _names("vals-index", "Vals Index") == Categorisation(("general",), "curated")
+
+
+def test_curated_lookup_ignores_case_spacing_punctuation_and_trailing_groups() -> None:
+    expected = _names("GPQA Diamond").tags
+    assert expected != ("general",)
+    assert _names("gpqa-diamond").tags == expected
+    assert _names("GPQA Diamond (accuracy)").tags == expected
+
+
+def test_display_order_puts_agentic_last_and_drops_general() -> None:
+    assert evalcard_tags.display_order(["agentic", "general", "finance"]) == ("finance", "agentic")
+    assert evalcard_tags.display_order(["general"]) == ("general",)
+    assert evalcard_tags.display_order([]) == ("general",)
+
+
+def test_primary_category() -> None:
+    assert primary_category(("finance", "agentic")) == "finance"
+    assert primary_category(("finance", "knowledge", "agentic")) == "finance"
+    assert primary_category(("agentic",)) == "agentic"
+    assert primary_category(("general",)) == "general"
+
+
+def test_evidence_order_names_then_metric_then_card_then_dataset_then_prose_then_source() -> None:
+    metric = categorise(Evidence(names=("xq-17",), metrics=("PSNR",), domains=("mathematics",)))
+    assert metric == Categorisation(("multimodal",), "metric")
+    card = categorise(Evidence(names=("xq-17",), metrics=("Accuracy",), domains=("mathematics",)))
+    assert card == Categorisation(("mathematics",), "card")
+    dataset = categorise(Evidence(names=("xq-17",), datasets=("chemistry set",)))
+    assert dataset == Categorisation(("natural_sciences",), "dataset")
+    source = categorise(Evidence(names=("xq-17",), source_slugs=("weatherbench2",)))
+    assert source == Categorisation(("natural_sciences",), "source")
+
+
+def test_metric_evidence_reads_every_metric() -> None:
+    result = categorise(Evidence(names=("xq-17",), metrics=("Accuracy", "mIoU")))
+    assert result == Categorisation(("multimodal",), "metric")
+
+
+def test_prose_needs_a_word_twice() -> None:
+    once = categorise(Evidence(names=("xq-17",), prose=("Unlike code benchmarks, it asks riddles.",)))
+    assert once.basis == "none"
+    twice = categorise(Evidence(names=("xq-17",), prose=("Code tasks.", "Write code.")))
+    assert twice == Categorisation(("software_engineering",), "description")
+
+
+def test_source_needs_every_source_single_subject() -> None:
+    mixed = categorise(Evidence(names=("xq-17",), source_slugs=("weatherbench2", "helm-lite")))
+    assert mixed.basis == "none"
+
+
+def test_parent_tags_come_before_own_inference() -> None:
+    parent = Categorisation(("finance", "agentic"), "curated")
+    child = categorise(Evidence(names=("finance agent v1 adjustments",)), parent)
+    assert child == Categorisation(("finance", "agentic"), "parent")
+    # an own curated entry still wins
+    assert categorise(Evidence(names=("MMLU",)), parent).basis == "curated"
+
+
+def _con_with_dims() -> duckdb.DuckDBPyConnection:
+    con = duckdb.connect()
+    con.execute(
+        """
+        CREATE TABLE benchmarks AS SELECT * FROM (VALUES
+            ('src-a', 'xq-17', 'XQ 17', 'xq-17', FALSE, NULL, NULL::VARCHAR[], NULL::VARCHAR[], NULL, NULL),
+            ('src-b', 'xq-17', 'XQ 17', 'xq-17', FALSE, NULL, NULL::VARCHAR[], NULL::VARCHAR[], NULL, NULL),
+            ('src-a', 'xq-17 part', 'XQ 17 part', 'xq-17 part', TRUE, 'xq-17', NULL::VARCHAR[], NULL::VARCHAR[], NULL, NULL),
+            ('src-a', 'zz-9', 'ZZ 9', 'zz-9', FALSE, NULL, ['mathematics'], NULL::VARCHAR[], NULL, NULL)
+        ) t(composite_slug, benchmark_id, display_name, benchmark_display_name, is_slice,
+            parent_benchmark_id, domains, tasks, overview, goal)
+        """
+    )
+    con.execute(
+        """
+        CREATE TABLE canonical_metrics AS SELECT * FROM (VALUES
+            ('acc', 'Accuracy'), ('miou', 'mIoU')) t(id, display_name)
+        """
+    )
+    con.execute(
+        """
+        CREATE TABLE fact_results AS SELECT * FROM (VALUES
+            ('xq-17', 'acc', 'm1'), ('xq-17', 'acc', 'm2'), ('xq-17', 'miou', 'm1'),
+            ('zz-9', 'acc', 'm1')
+        ) t(benchmark_key, metric_base_key, model_key)
+        """
+    )
+    return con
+
+
+def test_table_has_one_row_per_benchmark_and_slices_inherit() -> None:
+    con = _con_with_dims()
+    evalcard_tags.build_benchmark_categories(con)
+    rows = {
+        r[0]: r[1:]
+        for r in con.execute("SELECT * FROM benchmark_categories").fetchall()
     }
-    for name, tag in cases.items():
-        assert tag in evalcard_tags.resolve_benchmark_tags(name, name.lower()), name
-    # Word-level alternatives stay anchored so ordinary words do not match.
-    assert evalcard_tags.resolve_benchmark_tags("Anti-Corruption Law QA", "x") == ["law"]
-    assert "agentic" not in evalcard_tags.resolve_benchmark_tags("Reagents Chemistry QA", "x")
+    # mIoU is a secondary metric; it is still evidence
+    assert rows["xq-17"] == ('["multimodal"]', "metric", "multimodal")
+    assert rows["xq-17 part"] == ('["multimodal"]', "parent", "multimodal")
+    assert rows["zz-9"] == ('["mathematics"]', "card", "mathematics")
+    assert set(rows) == {"xq-17", "xq-17 part", "zz-9"}
 
 
-def test_fallback_word_stems_also_match_their_derivations() -> None:
-    """faithful / factual / corrupted anchor at the word start only, so
-    Factuality, FactualBench and corrupted_visual_genome still tag."""
-    assert "hallucination" in evalcard_tags.resolve_benchmark_tags("T2I-FactualBench", "x")
-    assert "hallucination" in evalcard_tags.resolve_benchmark_tags("RewardBench 2 Factuality", "x")
-    # First matching rule wins, so pick a name no earlier rule claims.
-    assert "robustness" in evalcard_tags.resolve_benchmark_tags("Corrupted Weather Records", "corrupted_weather_records")
-    assert "safety" in evalcard_tags.resolve_benchmark_tags("civil_comments", "civil_comments")
+def test_hierarchy_benchmark_nodes_read_the_table() -> None:
+    families = [{
+        "key": "fam",
+        "benchmarks": [{
+            "key": "node-key", "benchmark_id": "xq-17", "display_name": "MMLU",
+            "slices": [{"key": "sub", "display_name": "sub"}],
+        }],
+    }]
+    evalcard_tags.decorate_hierarchy_tags(families, {"xq-17": ["finance", "agentic"]})
+    bench = families[0]["benchmarks"][0]
+    assert bench["derivedTags"] == ["finance", "agentic"]
+    assert bench["slices"][0]["derivedTags"] == ["finance", "agentic"]
+    assert families[0]["derivedTags"] == ["agentic", "finance"]
+
+
+def test_a_hierarchy_slice_that_is_a_benchmark_reads_the_table() -> None:
+    """A slice whose key is a benchmark carries that benchmark's row, whatever
+    its own name or its parent's tags would give; a slice without a row
+    still takes its parent's tags."""
+    families = [{
+        "key": "fam",
+        "benchmarks": [{
+            "key": "mmlu", "benchmark_id": "mmlu", "display_name": "MMLU",
+            "slices": [
+                {"key": "mmlu-abstract-algebra", "display_name": "Abstract Algebra"},
+                {"key": "xq-17 part", "display_name": "xq-17 part"},
+            ],
+        }],
+    }]
+    evalcard_tags.decorate_hierarchy_tags(families, {
+        "mmlu": ["knowledge"],
+        "mmlu-abstract-algebra": ["knowledge", "mathematics"],
+    })
+    slices = families[0]["benchmarks"][0]["slices"]
+    assert slices[0]["derivedTags"] == ["knowledge", "mathematics"]
+    assert slices[1]["derivedTags"] == ["knowledge"]
+
+
+def test_a_rekeyed_hierarchy_node_reads_its_benchmarks_row() -> None:
+    """The hierarchy hot fixes re-key merged copies (`mmlu__scale-ai`); the
+    id recorded before them still finds the benchmark's row."""
+    node = {"key": "mmlu__scale-ai", "benchmark_id": None, "display_name": "MMLU · Scale AI"}
+    families = [{"key": "fam", "benchmarks": [node]}]
+    evalcard_tags.decorate_hierarchy_tags(families, {"mmlu": ["finance"]}, {id(node): "mmlu"})
+    assert node["derivedTags"] == ["finance"]
+
+
+@pytest.mark.parametrize("name, expected", [
+    # A theory-of-mind test about conversations among agents is not agentic.
+    ("Hi-ToM", ("commonsense_reasoning",)),
+    # A text-only chat arena, not multimodal.
+    ("lmarena-text", ("general",)),
+    # Document parsing scored on tables, charts and visual grounding.
+    ("ParseBench", ("multimodal",)),
+])
+def test_corrected_entries(name: str, expected: tuple[str, ...]) -> None:
+    assert _names(name).tags == expected

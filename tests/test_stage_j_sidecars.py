@@ -1094,6 +1094,24 @@ def test_comparison_index_split_is_the_only_addition(tmp_path, monkeypatch, conf
     assert ci == golden
 
 
+def test_a_merged_comparison_entry_carries_its_benchmarks_tags(tmp_path, monkeypatch):
+    """A merged entry's `derived_tags` are its benchmark's row of the
+    categories table, the same list `evals_view` publishes for it."""
+    from eval_card_backend.canonicalise import sidecars
+
+    pytest.importorskip("duckdb")
+    out = _run_through_stage_i(tmp_path, monkeypatch, "fixtures_splits")
+    con = _connection_with_merged(out)
+    published = dict(con.execute(
+        "SELECT DISTINCT benchmark_id, derived_tags FROM evals_view"
+    ).fetchall())
+    index = sidecars.build_comparison_index(con, {"snapshot_id": "2026-04-30T00:00:00Z"})
+    merged = {e["benchmark_id"]: e["derived_tags"]
+              for e in index["evals"].values() if e.get("is_merged")}
+    assert merged["lexam"] == ["law", "applied_reasoning"]
+    assert merged == {b: json.loads(published[b]) for b in merged}
+
+
 # ---------------------------------------------------------------------------
 # benchmark_index.json
 # ---------------------------------------------------------------------------
@@ -1554,3 +1572,36 @@ def test_sidecar_json_carries_infinite_bounds_as_strings(tmp_path):
     assert back["metrics"][1]["canonical_max_score"] is None
     assert back["nested"] == [["Infinity"]]
     assert "inf" not in text.replace("Infinity", "")
+
+
+def test_every_published_tag_reads_the_one_categorisation(tmp_path, monkeypatch):
+    """evals_view, eval_results_view and the hierarchy's benchmark nodes all
+    carry the benchmark's row of `benchmark_categories`, never a value
+    worked out again from a name."""
+    pytest.importorskip("duckdb")
+    out = _run_through_stage_i(tmp_path, monkeypatch, "fixtures_splits")
+    con = _materialise_views_and_sidecars(out)
+    table = {
+        r[0]: r[1:]
+        for r in con.execute("SELECT * FROM benchmark_categories").fetchall()
+    }
+    assert table
+    for bid, tags, basis, primary in con.execute(
+        "SELECT benchmark_id, derived_tags, tags_basis, primary_category FROM evals_view"
+    ).fetchall():
+        assert (tags, basis, primary) == table[bid], bid
+    for bid, tags in con.execute(
+        "SELECT DISTINCT benchmark_id, derived_tags FROM eval_results_view "
+        "WHERE benchmark_id IN (SELECT benchmark_id FROM benchmarks)"
+    ).fetchall():
+        assert tags == table[bid][0], bid
+    hierarchy = json.loads((out / "hierarchy.json").read_text())
+    nodes = [
+        b for fam in hierarchy["families"]
+        for b in (fam.get("standalone_benchmarks") or []) + (fam.get("benchmarks") or [])
+        + [b for c in fam.get("composites") or [] for b in c.get("benchmarks") or []]
+    ]
+    assert nodes
+    for node in nodes:
+        if node.get("benchmark_id") in table:
+            assert node["derivedTags"] == json.loads(table[node["benchmark_id"]][0])

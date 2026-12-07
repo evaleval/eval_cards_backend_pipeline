@@ -11,7 +11,7 @@ import inspect
 from eval_entity_resolver.eee import extract_metric
 
 from eval_card_backend import slugs
-from eval_card_backend.canonicalise import evalcard_tags, udfs
+from eval_card_backend.canonicalise import udfs
 
 
 # Resolver methods the UDFs call, with the arguments this pipeline passes.
@@ -51,8 +51,7 @@ def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) 
         resolve_strategy_py,
         resolve_leaf_id_py,
         resolve_inference_platform_py,
-        resolve_reasoning_effort_py,
-        resolve_reasoning_tokens_py,
+        resolve_protocol_condition_py,
         resolve_resolution_source_py,
         resolve_resolution_granularity_py,
         resolve_structured_metric_id_py,
@@ -114,13 +113,8 @@ def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) 
         null_handling="special",
     )
     con.create_function(
-        "resolve_reasoning_effort", resolve_reasoning_effort_py,
+        "resolve_protocol_condition", resolve_protocol_condition_py,
         ["VARCHAR", "VARCHAR", "VARCHAR"], "VARCHAR",
-        null_handling="special",
-    )
-    con.create_function(
-        "resolve_reasoning_tokens", resolve_reasoning_tokens_py,
-        ["VARCHAR", "VARCHAR", "VARCHAR"], "BIGINT",
         null_handling="special",
     )
     con.create_function(
@@ -351,15 +345,6 @@ def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) 
     con.create_function(
         "is_summary_score_udf", slugs.is_summary_score,
         ["VARCHAR", "VARCHAR", "VARCHAR"], "BOOLEAN",
-        null_handling="special",
-    )
-
-    # Producer-owned benchmark tagging (17-tag vocabulary, replaces
-    # the old 5-bucket categorise_benchmark_udf). Returns a
-    # JSON-encoded VARCHAR array of tags.
-    con.create_function(
-        "resolve_benchmark_tags_udf", evalcard_tags.resolve_benchmark_tags_json,
-        ["VARCHAR", "VARCHAR"], "VARCHAR",
         null_handling="special",
     )
 

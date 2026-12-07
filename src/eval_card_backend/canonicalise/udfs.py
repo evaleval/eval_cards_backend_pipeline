@@ -246,9 +246,29 @@ def make_resolver_udfs(resolver, metric_catch_all_ids: frozenset = frozenset()):
 
         return _py
 
+    def resolve_protocol_condition_py(
+        raw: str | None, entity_type: str | None, source_config: str | None
+    ) -> str | None:
+        """The run condition the raw id states: its effort tier, its
+        thinking-token budget and its evaluation setup (`run_setup`, keyed
+        by kind), as one canonical JSON object with sorted keys and absent
+        keys left out. The setup kinds pass through as the resolver names
+        them. NULL when the id states none."""
+        if not raw or not isinstance(raw, str) or not raw.strip():
+            return None
+        try:
+            result = _resolve_cached(raw, entity_type, source_config)
+        except Exception:
+            return None
+        stated = {
+            **(getattr(result, "run_setup", None) or {}),
+            "reasoning_effort": getattr(result, "reasoning_effort", None),
+            "reasoning_tokens": getattr(result, "reasoning_tokens", None),
+        }
+        stated = {k: v for k, v in stated.items() if v is not None}
+        return canonical_json(stated) if stated else None
+
     resolve_inference_platform_py = _resolve_field("inference_platform")
-    resolve_reasoning_effort_py = _resolve_field("reasoning_effort")
-    resolve_reasoning_tokens_py = _resolve_field("reasoning_tokens")
     resolve_resolution_source_py = _resolve_field("resolution_source")
     resolve_resolution_granularity_py = _resolve_field("resolution_granularity")
 
@@ -604,8 +624,7 @@ def make_resolver_udfs(resolver, metric_catch_all_ids: frozenset = frozenset()):
         resolve_strategy_py,
         resolve_leaf_id_py,
         resolve_inference_platform_py,
-        resolve_reasoning_effort_py,
-        resolve_reasoning_tokens_py,
+        resolve_protocol_condition_py,
         resolve_resolution_source_py,
         resolve_resolution_granularity_py,
         resolve_structured_metric_id_py,
