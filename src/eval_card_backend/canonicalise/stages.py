@@ -2761,14 +2761,15 @@ def stage_d_join_dims_and_flatten(
             -- submits its own evaluation says `first_party`; overriding that
             -- relabelled every submitter in the corpus as a third party.
             --
-            -- ONE exception, scoped to the config that needs it (ported from
-            -- the legacy pipeline's PARTY_OVERRIDE_LLM_STATS_FIX): EEE's
-            -- llm-stats config carries the field from the aggregator's
-            -- perspective, but the underlying rows are model-maker
-            -- self-reports (raw_verified='false') vs aggregator-verified
-            -- rescores (raw_verified='true'). Reclassify those on the row, not
-            -- in the frontend, so every consumer agrees. Remove once upstream
-            -- EEE emits the right value for that config directly.
+            -- Hotfix (mega-aggregators `llm-stats` and `paperswithcode`):
+            -- Both scrape a mix of developer blog posts/system cards and
+            -- independent third-party leaderboards. Previously `llm-stats`
+            -- forced `raw_verified='false' -> 'first_party'` and
+            -- `paperswithcode` emitted blanket `third_party`. Derive each row's
+            -- relationship from its cited original publisher URL relative to
+            -- the model developer (aggregator_relationship.py), falling back
+            -- to `other` when no original publisher URL exists. Remove once
+            -- upstream EEE records carry cited-URL relationships natively.
             --
             -- Hotfix (aiXamine): QCRI's configs declare `first_party` on every
             -- record but score other developers' models, so a row is first
@@ -2781,11 +2782,27 @@ def stage_d_join_dims_and_flatten(
             -- adapter derives the relationship from the cited document.
             CASE
                 WHEN j.source_config = 'llm-stats'
-                THEN CASE
-                        WHEN j.metric_config.additional_details['raw_verified'] = 'false'
-                        THEN 'first_party'
-                        ELSE 'third_party'
-                     END
+                THEN COALESCE(
+                        aggregator_relationship_udf(
+                            j.model_info.developer,
+                            j.score_details.details['raw_self_reported_source'],
+                            j.score_details.details['source_url'],
+                            json_extract_string(j.source_data, '$.url[0]')),
+                        'other')
+                WHEN j.source_config = 'paperswithcode'
+                THEN COALESCE(
+                        aggregator_relationship_udf(
+                            j.model_info.developer,
+                            CASE WHEN j.score_details.details['external'] = 'true'
+                                 THEN j.score_details.details['external_source_url']
+                                 ELSE j.score_details.details['paper_source_url']
+                            END,
+                            CASE WHEN j.score_details.details['external'] = 'true'
+                                 THEN j.score_details.details['paper_source_url']
+                                 ELSE j.score_details.details['external_source_url']
+                            END,
+                            j.score_details.details['source_url']),
+                        'other')
                 WHEN j.source_config LIKE 'aixamine%'
                 THEN CASE
                         WHEN lower(TRIM(j.model_info.developer)) = 'qcri'
