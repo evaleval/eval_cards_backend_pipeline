@@ -169,7 +169,7 @@ def test_null_registry_direction_falls_through_to_the_row():
     ],
 )
 def test_evaluator_relationship(source_config, primary_url, secondary_url, developer, submitted, expected):
-    from eval_card_backend.canonicalise.aggregator_relationship import aggregator_relationship
+    from eval_card_backend.canonicalise.resolution_hotfixes import aggregator_relationship
 
     con = duckdb.connect()
     con.create_function(

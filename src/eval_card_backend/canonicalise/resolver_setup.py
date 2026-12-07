@@ -258,8 +258,8 @@ def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) 
         null_handling="special",
     )
 
-    from eval_card_backend.canonicalise.aggregator_relationship import aggregator_relationship
     from eval_card_backend.canonicalise.benchpress_relationship import benchpress_relationship
+    from eval_card_backend.canonicalise.resolution_hotfixes import aggregator_relationship
 
     con.create_function(
         "benchpress_relationship_udf", benchpress_relationship,

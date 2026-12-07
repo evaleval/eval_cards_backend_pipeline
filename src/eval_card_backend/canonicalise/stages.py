@@ -2767,8 +2767,8 @@ def stage_d_join_dims_and_flatten(
             -- forced `raw_verified='false' -> 'first_party'` and
             -- `paperswithcode` emitted blanket `third_party`. Derive each row's
             -- relationship from its cited original publisher URL relative to
-            -- the model developer (aggregator_relationship.py), falling back
-            -- to `other` when no original publisher URL exists. Remove once
+            -- the model developer (resolution_hotfixes.aggregator_relationship),
+            -- falling back to `other` when no original publisher URL exists. Remove once
             -- upstream EEE records carry cited-URL relationships natively.
             --
             -- Hotfix (aiXamine): QCRI's configs declare `first_party` on every

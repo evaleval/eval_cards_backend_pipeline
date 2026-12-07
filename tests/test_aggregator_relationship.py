@@ -1,10 +1,10 @@
 import duckdb
 import pytest
 
-from eval_card_backend.canonicalise.aggregator_relationship import (
+from eval_card_backend.canonicalise.resolution_hotfixes import (
+    _canonical_org as canonical_org,
+    _publisher_org_from_url as publisher_org_from_url,
     aggregator_relationship,
-    canonical_org,
-    publisher_org_from_url,
 )
 
 
