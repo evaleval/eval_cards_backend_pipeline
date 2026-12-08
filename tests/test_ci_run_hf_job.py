@@ -89,7 +89,7 @@ def test_run_sync_on_hf_job_streams_logs_extracts_meta_and_writes_summary(tmp_pa
         namespace="evaleval",
         timeout="2h",
         image=runner.DEFAULT_IMAGE,
-        environ={**BASE_ENV, "GITHUB_STEP_SUMMARY": str(summary)},
+        environ={**BASE_ENV, "GITHUB_STEP_SUMMARY": str(summary), "EEE_VALIDATION_WORKERS": "4"},
         entrypoint_path=entrypoint,
         meta_output_path=meta_out,
         poll_interval_seconds=0.0,
@@ -105,6 +105,7 @@ def test_run_sync_on_hf_job_streams_logs_extracts_meta_and_writes_summary(tmp_pa
     assert "HF_TOKEN" not in call["env"]
     assert call["env"]["CANONICALISE_MEMORY_LIMIT"] == "90GB"
     assert call["env"]["PUBLISH"] == "1"
+    assert call["env"]["EEE_VALIDATION_WORKERS"] == "4"
     assert json.loads(meta_out.read_text(encoding="utf-8")) == meta_payload
     summary_text = summary.read_text(encoding="utf-8")
     assert "https://huggingface.co/jobs/evaleval/job-12345" in summary_text

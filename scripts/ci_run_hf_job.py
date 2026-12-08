@@ -80,6 +80,7 @@ def build_job_env(*, publish: bool, flavor: str, environ: dict[str, str]) -> dic
         "EEE_PRIVATE_REVISION": environ.get("EEE_PRIVATE_REVISION", ""),
         "BENCHMARK_METADATA_REVISION": environ.get("BENCHMARK_METADATA_REVISION", ""),
         "EEE_DATAFIX": environ.get("EEE_DATAFIX", "1"),
+        "EEE_VALIDATION_WORKERS": environ.get("EEE_VALIDATION_WORKERS") or "1",
         "CANONICALISE_MEMORY_LIMIT": memory_limit_for_flavor(
             flavor, environ.get("CANONICALISE_MEMORY_LIMIT")
         ),
