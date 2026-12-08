@@ -397,3 +397,83 @@ def test_other_download_errors_are_not_retried(hub, tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match=B):
         _run(hub, tmp_path, REV1)
     assert hub.objects_downloaded().count(B) == 1
+
+
+def test_rate_limit_wait_seconds_honours_retry_after_and_clamps(monkeypatch):
+    monkeypatch.setattr(eee_src, "_RATE_LIMIT_WAIT_SECONDS", 60)
+    req = httpx.Request("GET", "https://huggingface.co/x")
+
+    exc_header = HfHubHTTPError(
+        "429", response=httpx.Response(429, headers={"Retry-After": "12"}, request=req)
+    )
+    assert eee_src._rate_limit_wait_seconds(exc_header) == 12.0
+
+    exc_huge = HfHubHTTPError(
+        "429", response=httpx.Response(429, headers={"Retry-After": "9999"}, request=req)
+    )
+    assert eee_src._rate_limit_wait_seconds(exc_huge) == 300.0
+
+    exc_bad = HfHubHTTPError(
+        "429", response=httpx.Response(429, headers={"Retry-After": "soon"}, request=req)
+    )
+    assert eee_src._rate_limit_wait_seconds(exc_bad) == 60.0
+
+    exc_none = HfHubHTTPError("429", response=httpx.Response(429, request=req))
+    assert eee_src._rate_limit_wait_seconds(exc_none) == 60.0
+
+
+def test_bulk_git_fetch_satisfies_large_delta_without_per_file_hub_calls(hub, tmp_path, monkeypatch):
+    import subprocess
+
+    c_path = "data/bench_c/dev/model/3333.json"
+    c_bytes = b'{"id": "c"}\n'
+    all_objs = {**OBJECTS, c_path: c_bytes}
+
+    # Build a real local git repo holding OBJECTS[A] and OBJECTS[B], plus an LFS pointer for c_path.
+    origin = tmp_path / "origin_repo"
+    origin.mkdir()
+    git_env = {
+        "PATH": "/usr/bin:/bin:/opt/homebrew/bin",
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@t",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@t",
+    }
+    subprocess.run(["git", "-C", str(origin), "init", "-q"], env=git_env, check=True)
+    for rel, raw in [(A, OBJECTS[A]), (B, OBJECTS[B])]:
+        p = origin / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(raw)
+    lfs_path = origin / c_path
+    lfs_path.parent.mkdir(parents=True, exist_ok=True)
+    lfs_path.write_bytes(b"version https://git-lfs.github.com/spec/v1\noid sha256:deadbeef\nsize 12\n")
+    subprocess.run(["git", "-C", str(origin), "add", "."], env=git_env, check=True)
+    subprocess.run(["git", "-C", str(origin), "commit", "-q", "-m", "seed"], env=git_env, check=True)
+    commit = subprocess.run(
+        ["git", "-C", str(origin), "rev-parse", "HEAD"],
+        env=git_env, check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+    _seed_rev(hub, commit, all_objs)
+    monkeypatch.setattr(eee_src, "_BULK_GIT_THRESHOLD", 2)
+    monkeypatch.setattr(eee_src, "_eee_repo_url", lambda: str(origin))
+
+    target = _run(hub, tmp_path, commit)
+
+    assert (target / A).read_bytes() == OBJECTS[A]
+    assert (target / B).read_bytes() == OBJECTS[B]
+    assert (target / c_path).read_bytes() == c_bytes
+    # A and B came from the single git packfile; ONLY the LFS pointer c_path fell back to hf_hub_download.
+    assert hub.objects_downloaded() == [c_path]
+
+
+def test_bulk_git_fetch_failure_falls_back_to_per_file_hub_download(hub, tmp_path, monkeypatch):
+    _seed_rev(hub, REV1, OBJECTS)
+    monkeypatch.setattr(eee_src, "_BULK_GIT_THRESHOLD", 2)
+    monkeypatch.setattr(eee_src, "_eee_repo_url", lambda: str(tmp_path / "does-not-exist"))
+
+    target = _run(hub, tmp_path, REV1)
+
+    for rel in (A, B):
+        assert (target / rel).read_bytes() == OBJECTS[rel]
+    assert set(hub.objects_downloaded()) == {A, B}

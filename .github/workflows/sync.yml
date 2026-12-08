@@ -121,8 +121,8 @@ jobs:
 
       # Key incorporates the resolved EEE revision and the cards pin so a
       # change in either saves a new cache. restore-keys fall back to the
-      # latest bulk cache; against a concrete EEE sha the pipeline re-lists
-      # and downloads only the files that changed.
+      # latest bulk cache; save-always preserves partial downloads if a run
+      # is interrupted downstream.
       - name: Cache EEE + benchmark-cards snapshots
         uses: actions/cache@v5
         with:
@@ -133,6 +133,7 @@ jobs:
           restore-keys: |
             hf-bulk-${{ steps.revisions.outputs.eee_revision }}-${{ env.BENCHMARK_METADATA_REVISION }}-
             hf-bulk-
+          save-always: true
 
       # Registry cache is keyed on the resolved entity-registry-data
       # revision so a sha change forces a fresh download (the producer's
