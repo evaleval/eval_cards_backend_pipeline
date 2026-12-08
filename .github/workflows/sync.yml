@@ -16,13 +16,13 @@ on:
         type: boolean
         default: false
       hf_flavor:
-        description: "Hugging Face Job CPU flavor (cpu-upgrade=32GB, cpu-xl=124GB, cpu-performance=256GB)."
+        description: "Hugging Face Job CPU flavor (cpu-xl=124GB, cpu-performance=256GB, cpu-upgrade=32GB)."
         type: choice
-        default: "cpu-upgrade"
+        default: "cpu-xl"
         options:
-          - cpu-upgrade
           - cpu-xl
           - cpu-performance
+          - cpu-upgrade
           - cpu-basic
   push:
     branches: [main]
@@ -114,7 +114,7 @@ jobs:
         run: uv run pytest tests/ -v --timeout=120
 
       # Heavy canonicalisation + publish/compare runs inside a Hugging Face Job
-      # (default cpu-upgrade: 8 vCPU / 32 GB RAM; overridable via repo variable
+      # (default cpu-xl: 32 vCPU / 124 GB RAM; overridable via repo variable
       # HF_JOB_FLAVOR or workflow_dispatch input hf_flavor up to 256 GB RAM).
       # Schedule and push runs carry no inputs, so they always publish and
       # never override the shrink guard.
@@ -123,7 +123,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_TARGET_DATASET: ${{ env.HF_TARGET_DATASET }}
-          HF_JOB_FLAVOR: ${{ github.event_name == 'workflow_dispatch' && inputs.hf_flavor || vars.HF_JOB_FLAVOR || 'cpu-upgrade' }}
+          HF_JOB_FLAVOR: ${{ github.event_name == 'workflow_dispatch' && inputs.hf_flavor || vars.HF_JOB_FLAVOR || 'cpu-xl' }}
           HF_JOB_NAMESPACE: ${{ vars.HF_JOB_NAMESPACE || 'evaleval' }}
           ALLOW_SNAPSHOT_SHRINK: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_shrink && '1' || '0' }}
         run: uv run python scripts/ci_run_hf_job.py --publish
@@ -133,7 +133,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_TARGET_DATASET: ${{ env.HF_TARGET_DATASET }}
-          HF_JOB_FLAVOR: ${{ inputs.hf_flavor || vars.HF_JOB_FLAVOR || 'cpu-upgrade' }}
+          HF_JOB_FLAVOR: ${{ inputs.hf_flavor || vars.HF_JOB_FLAVOR || 'cpu-xl' }}
           HF_JOB_NAMESPACE: ${{ vars.HF_JOB_NAMESPACE || 'evaleval' }}
           ALLOW_SNAPSHOT_SHRINK: ${{ inputs.allow_shrink && '1' || '0' }}
         run: uv run python scripts/ci_run_hf_job.py --check-only

@@ -72,6 +72,58 @@ except Exception as exc:
 PY
 BEFORE_OPENNESS_SHA="$(sha256sum "$OPENNESS_CACHE" 2>/dev/null | awk '{print $1}' || true)"
 
+# Stage a full local copy of EEE_datastore's `data/` tree directly inside the
+# HF Job via a single shallow sparse git checkout (GIT_LFS_SKIP_SMUDGE=1 skips
+# multi-GB *_samples.jsonl LFS blobs and `flat/` duplicate objects). Writing
+# `.eee_file_listing.json` + `.pinned_revision` lets `canonicalise` run 100%
+# locally on the job's CPU with zero Hub listing/download API calls while still
+# stamping `EEE_REVISION` accurately in `snapshot_meta.json`.
+EEE_DIR="$WORK_ROOT/eee-datastore"
+echo "[hf-job] cloning EEE_datastore data/ @ ${EEE_REVISION}"
+mkdir -p "$EEE_DIR"
+git -C "$EEE_DIR" init -q
+git -C "$EEE_DIR" sparse-checkout init --cone
+git -C "$EEE_DIR" sparse-checkout set data
+GIT_AUTH_ARGS=()
+if [ -n "${HF_TOKEN:-}" ]; then
+  GIT_AUTH_B64="$(printf 'hf:%s' "$HF_TOKEN" | base64 | tr -d '\n')"
+  GIT_AUTH_ARGS=(-c "http.extraHeader=Authorization: Basic ${GIT_AUTH_B64}")
+fi
+GIT_LFS_SKIP_SMUDGE=1 GIT_TERMINAL_PROMPT=0 \
+  git -C "$EEE_DIR" "${GIT_AUTH_ARGS[@]+"${GIT_AUTH_ARGS[@]}"}" fetch -q --depth 1 \
+  "https://huggingface.co/datasets/evaleval/EEE_datastore" "$EEE_REVISION"
+GIT_LFS_SKIP_SMUDGE=1 git -C "$EEE_DIR" checkout -q FETCH_HEAD
+
+uv run python - "$EEE_DIR" "$EEE_REVISION" <<'PY'
+import json, sys
+from pathlib import Path
+
+LFS_PREFIX = b"version https://git-lfs.github.com/spec/v1"
+eee_dir = Path(sys.argv[1])
+rev = sys.argv[2]
+data_dir = eee_dir / "data"
+paths: list[str] = []
+n_lfs = 0
+for p in data_dir.rglob("*.json"):
+    if not p.is_file():
+        continue
+    rel = p.relative_to(eee_dir).as_posix()
+    paths.append(rel)
+    if p.stat().st_size < 256 and p.read_bytes()[: len(LFS_PREFIX)] == LFS_PREFIX:
+        p.unlink()
+        n_lfs += 1
+paths.sort()
+(eee_dir / ".eee_file_listing.json").write_text(
+    json.dumps({"revision": rev, "paths": paths, "sha256": {}}),
+    encoding="utf-8",
+)
+(eee_dir / ".pinned_revision").write_text(rev + "\n", encoding="utf-8")
+print(f"[hf-job] staged {len(paths)} local EEE aggregate JSONs at {rev} ({n_lfs} LFS pointers deferred)")
+PY
+
+export EEE_LOCAL_DATASET_DIR="$EEE_DIR"
+export EEE_REFRESH_SNAPSHOT=0
+
 echo "[hf-job] starting canonicalise (CANONICALISE_MEMORY_LIMIT=${CANONICALISE_MEMORY_LIMIT:-unset})"
 uv run eval-card-backend canonicalise --warehouse warehouse
 
