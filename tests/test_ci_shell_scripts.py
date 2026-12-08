@@ -886,7 +886,7 @@ def _index(steps, **match):
     return hits[0]
 
 
-def test_workflow_resolves_revisions_before_checkout_and_caches(sync_workflow):
+def test_workflow_resolves_revisions_before_checkout_and_hf_job(sync_workflow):
     steps = _steps(sync_workflow)
     resolve = _index(steps, id="revisions")
     assert steps[resolve]["run"] == "bash scripts/ci_resolve_revisions.sh"
@@ -901,19 +901,8 @@ def test_workflow_resolves_revisions_before_checkout_and_caches(sync_workflow):
         if step.get("with", {}).get("repository") == "evaleval/eval-entity-registry"
     ]
     assert len(registry_checkout) == 1
-    caches = [
-        i for i, step in enumerate(steps)
-        if str(step.get("uses", "")).startswith("actions/cache@")
-    ]
-    assert len(caches) == 3
-    assert resolve < registry_checkout[0]
-    assert all(resolve < i for i in caches)
-
-    keys = [steps[i]["with"]["key"] for i in caches]
-    assert any(
-        k.startswith("hf-bulk-${{ steps.revisions.outputs.eee_revision }}-") for k in keys
-    )
-    assert "entity-registry-${{ steps.revisions.outputs.entity_registry_revision }}" in keys
+    publish = _index(steps, name=PUBLISH_STEP)
+    assert resolve < registry_checkout[0] < publish
 
 
 def test_workflow_checks_out_the_registry_at_the_derived_resolver_ref(sync_workflow):
@@ -940,12 +929,13 @@ def test_workflow_env_carries_no_hardcoded_followed_revisions(sync_workflow):
     }
 
 
-def test_workflow_summarises_adapter_accounting_before_publish(sync_workflow):
+def test_workflow_summarises_adapter_accounting_after_hf_job(sync_workflow):
     steps = _steps(sync_workflow)
-    canonicalise = _index(steps, name="Run canonicalisation")
-    summary = _index(steps, name="Summarise collection adapter accounting")
     publish = _index(steps, name=PUBLISH_STEP)
-    assert canonicalise < summary < publish
+    check = _index(steps, name=CHECK_ONLY_STEP)
+    summary = _index(steps, name="Summarise collection adapter accounting")
+    assert publish < summary
+    assert check < summary
     assert steps[summary].get("continue-on-error") is True
     script = steps[summary]["run"]
     assert "collection_adapter_accounting" in script
@@ -955,17 +945,18 @@ def test_workflow_summarises_adapter_accounting_before_publish(sync_workflow):
 
 def test_workflow_publish_and_check_only_conditions(sync_workflow):
     steps = _steps(sync_workflow)
-    shrink = "${{ github.event_name == 'workflow_dispatch' && inputs.allow_shrink && '1' || '0' }}"
+    shrink_publish = "${{ github.event_name == 'workflow_dispatch' && inputs.allow_shrink && '1' || '0' }}"
+    shrink_check = "${{ inputs.allow_shrink && '1' || '0' }}"
 
     publish = steps[_index(steps, name=PUBLISH_STEP)]
     assert publish["if"] == "${{ github.event_name != 'workflow_dispatch' || inputs.publish }}"
-    assert publish["run"] == "uv run python scripts/ci_publish_warehouse.py"
-    assert publish["env"]["ALLOW_SNAPSHOT_SHRINK"] == shrink
+    assert publish["run"] == "uv run python scripts/ci_run_hf_job.py --publish"
+    assert publish["env"]["ALLOW_SNAPSHOT_SHRINK"] == shrink_publish
 
     check = steps[_index(steps, name=CHECK_ONLY_STEP)]
     assert check["if"] == "${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}"
-    assert check["run"] == "uv run python scripts/ci_publish_warehouse.py --check-only"
-    assert check["env"]["ALLOW_SNAPSHOT_SHRINK"] == shrink
+    assert check["run"] == "uv run python scripts/ci_run_hf_job.py --check-only"
+    assert check["env"]["ALLOW_SNAPSHOT_SHRINK"] == shrink_check
 
     # PyYAML reads the bare `on:` key as boolean True.
     inputs = sync_workflow[True]["workflow_dispatch"]["inputs"]
@@ -973,6 +964,8 @@ def test_workflow_publish_and_check_only_conditions(sync_workflow):
     assert inputs["allow_shrink"] == {
         **inputs["allow_shrink"], "type": "boolean", "default": False,
     }
+    assert inputs["hf_flavor"]["default"] == "cpu-upgrade"
+    assert "cpu-xl" in inputs["hf_flavor"]["options"]
 
 
 def test_alert_script_names_the_workflow_publish_step(sync_workflow):
