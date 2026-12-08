@@ -48,11 +48,15 @@ surfaces at end of run via `log_drop_summary`.
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import logging
 import os
 import re
+import subprocess
+import tempfile
+import threading
 import time
 from collections import Counter
 from datetime import datetime, timezone
@@ -61,7 +65,7 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator
 
 import pyarrow as pa
-from huggingface_hub import HfApi, hf_hub_download
+from huggingface_hub import HfApi, constants as hf_constants, hf_hub_download
 from huggingface_hub.utils import EntryNotFoundError, HfHubHTTPError
 
 from eval_card_backend.config import EEE_DATASET_REPO, IGNORED_CONFIGS
@@ -465,14 +469,145 @@ def is_hand_built(local_dir: Path) -> bool:
 # The hub counts every file fetch against a resolver quota per 5-minute
 # window. A pin move that adds more files than the quota allows gets 429s
 # partway through, and the hub client's own retries give up after about
-# 20 seconds, so a rate-limited fetch waits out the window here instead.
+# 20 seconds. Two defences work together:
+#   1. When a sync needs >= `_BULK_GIT_THRESHOLD` files, pull the commit in
+#      one shallow `GIT_LFS_SKIP_SMUDGE=1 git fetch --depth 1` packfile
+#      (aggregate JSONs are regular git blobs, not LFS) instead of issuing
+#      thousands of individual resolver API calls.
+#   2. For small deltas (or any files git couldn't satisfy, e.g. LFS), fall
+#      back to `hf_hub_download` with a shared cooldown gate honouring
+#      `Retry-After` so worker threads pause together instead of thundering-
+#      herd retrying on 429.
 _RATE_LIMIT_WAIT_SECONDS = 60
 _RATE_LIMIT_MAX_WAITS = 12
+_BULK_GIT_THRESHOLD = 100
+_DOWNLOAD_MAX_WORKERS = 8
+_LFS_POINTER = b"version https://git-lfs.github.com/spec/v1"
 
 
 def _is_rate_limited(exc: Exception) -> bool:
     response = getattr(exc, "response", None)
     return isinstance(exc, HfHubHTTPError) and getattr(response, "status_code", None) == 429
+
+
+def _rate_limit_wait_seconds(exc: Exception) -> float:
+    """Honour numeric `Retry-After` when present, else `_RATE_LIMIT_WAIT_SECONDS`."""
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None)
+    raw = headers.get("Retry-After") if headers else None
+    if raw is not None:
+        try:
+            parsed = float(str(raw).strip())
+            if parsed > 0:
+                return min(max(parsed, 1.0), 300.0)
+        except ValueError:
+            pass
+    return float(_RATE_LIMIT_WAIT_SECONDS)
+
+
+class _RateLimitGate:
+    """Shared cooldown across download threads when the hub returns HTTP 429."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._resume_at = 0.0
+
+    def wait_if_needed(self) -> None:
+        with self._lock:
+            remaining = self._resume_at - time.monotonic()
+        if remaining > 0:
+            time.sleep(remaining)
+
+    def backoff(self, wait_seconds: float) -> None:
+        if wait_seconds <= 0:
+            return
+        with self._lock:
+            target = time.monotonic() + wait_seconds
+            if target > self._resume_at:
+                self._resume_at = target
+        self.wait_if_needed()
+
+
+def _eee_repo_url() -> str:
+    return f"{hf_constants.ENDPOINT}/datasets/{EEE_DATASET_REPO}"
+
+
+def _bulk_git_fetch(
+    target: Path,
+    pending: list[str],
+    rev: str,
+    hf_token: str | None,
+    sha_map: dict[str, str],
+) -> set[str]:
+    """Fetch `pending` aggregate JSONs at `rev` in a single shallow git packfile.
+
+    Returns the subset of `pending` paths written and verified under `target`.
+    Never raises — any failure logs a warning and returns the paths already
+    extracted (usually empty) so the caller falls back to `hf_hub_download`.
+    """
+    if not pending or hf_constants.HF_HUB_OFFLINE:
+        return set()
+    env = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1", "GIT_TERMINAL_PROMPT": "0"}
+    if hf_token:
+        credential = base64.b64encode(f"hf:{hf_token}".encode()).decode()
+        env |= {
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "http.extraHeader",
+            "GIT_CONFIG_VALUE_0": f"Authorization: Basic {credential}",
+        }
+    fetched: set[str] = set()
+    try:
+        with tempfile.TemporaryDirectory(dir=target.parent, prefix=".eee-git-fetch-") as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+
+            def git(*args: str, input_bytes: bytes | None = None, timeout: int = 300) -> str:
+                return subprocess.run(
+                    ["git", "-C", str(repo), *args],
+                    input=input_bytes,
+                    env=env,
+                    check=True,
+                    capture_output=True,
+                    timeout=timeout,
+                ).stdout.decode("utf-8", errors="replace")
+
+            log.info(
+                "EEE bulk git fetch: pulling %d changed/missing files at revision=%s in one packfile …",
+                len(pending), rev,
+            )
+            git("init", "-q")
+            git("fetch", "-q", "--depth", "1", _eee_repo_url(), rev, timeout=600)
+            pathspec = "\0".join(pending).encode("utf-8")
+            git(
+                "checkout", "-q", "FETCH_HEAD",
+                "--pathspec-from-file=-", "--pathspec-file-nul",
+                input_bytes=pathspec,
+                timeout=300,
+            )
+            for rel in pending:
+                src = repo / rel
+                if not src.is_file():
+                    continue
+                if src.read_bytes()[: len(_LFS_POINTER)] == _LFS_POINTER:
+                    continue
+                expected = sha_map.get(rel)
+                if expected is not None and _sha256_of(src) != expected:
+                    continue
+                dst = target / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(src, dst)
+                fetched.add(rel)
+    except Exception as exc:  # noqa: BLE001 — fall back to per-file hub fetch
+        log.warning(
+            "EEE bulk git fetch fell back to per-file hub download (%s: %s)",
+            type(exc).__name__, exc,
+        )
+    if fetched:
+        log.info(
+            "EEE bulk git fetch extracted %d/%d files in one packfile",
+            len(fetched), len(pending),
+        )
+    return fetched
 
 
 def ensure_snapshot(
@@ -515,8 +650,46 @@ def ensure_snapshot(
         len(wanted), n_ignored,
     )
 
+    # First pass (local only): identify what is already valid on disk vs what
+    # needs fetching so large deltas can be satisfied in one git packfile.
+    def _needs_fetch(filename: str) -> str:
+        """kept | missing | stale for one object."""
+        local = target / filename
+        if not local.exists():
+            return "missing"
+        expected = sha_map.get(filename)
+        if expected is not None:
+            return "kept" if _sha256_of(local) == expected else "stale"
+        fetched_at = _hf_download_commit(target, filename)
+        if (
+            fetched_at is None
+            or not _SHA_RE.match(rev or "")
+            or fetched_at == rev
+        ):
+            return "kept"
+        return "stale"
+
+    outcomes: Counter[str] = Counter()
+    pending_kind: dict[str, str] = {}
+    with ThreadPoolExecutor(max_workers=_DOWNLOAD_MAX_WORKERS) as pool:
+        for filename, state in zip(wanted, pool.map(_needs_fetch, wanted)):
+            if state == "kept":
+                outcomes["kept"] += 1
+            else:
+                pending_kind[filename] = state
+
+    pending = list(pending_kind)
+    if len(pending) >= _BULK_GIT_THRESHOLD:
+        git_fetched = _bulk_git_fetch(target, pending, rev, hf_token, sha_map)
+        for filename in git_fetched:
+            outcomes["downloaded" if pending_kind[filename] == "missing" else "replaced"] += 1
+        pending = [p for p in pending if p not in git_fetched]
+
+    gate = _RateLimitGate()
+
     def _fetch(filename: str) -> None:
         for waits in range(_RATE_LIMIT_MAX_WAITS + 1):
+            gate.wait_if_needed()
             try:
                 hf_hub_download(
                     repo_id=EEE_DATASET_REPO,
@@ -529,12 +702,13 @@ def ensure_snapshot(
                 return
             except Exception as exc:
                 if _is_rate_limited(exc) and waits < _RATE_LIMIT_MAX_WAITS:
+                    wait_s = _rate_limit_wait_seconds(exc)
                     log.warning(
-                        "EEE download rate-limited (429) for %s; waiting %ds "
-                        "(wait %d of %d)", filename, _RATE_LIMIT_WAIT_SECONDS,
+                        "EEE download rate-limited (429) for %s; waiting %.0fs "
+                        "(wait %d of %d)", filename, wait_s,
                         waits + 1, _RATE_LIMIT_MAX_WAITS,
                     )
-                    time.sleep(_RATE_LIMIT_WAIT_SECONDS)
+                    gate.backoff(wait_s)
                     continue
                 raise RuntimeError(
                     f"EEE download failed for {filename}: "
@@ -552,36 +726,15 @@ def ensure_snapshot(
                 f"revision={rev}: expected {expected}, got {actual}"
             )
 
-    def _sync(filename: str) -> str:
-        """kept | downloaded | replaced for one object."""
-        local = target / filename
-        if local.exists():
-            expected = sha_map.get(filename)
-            if expected is not None:
-                if _sha256_of(local) == expected:
-                    return "kept"
-            else:
-                # Unverifiable object: trust it unless the hub metadata says it
-                # was fetched at a different commit than the listing names.
-                fetched_at = _hf_download_commit(target, filename)
-                if (
-                    fetched_at is None
-                    or not _SHA_RE.match(rev or "")
-                    or fetched_at == rev
-                ):
-                    return "kept"
-            _fetch(filename)
-            _verify(filename)
-            return "replaced"
+    def _download_one(filename: str) -> str:
         _fetch(filename)
         _verify(filename)
-        return "downloaded"
+        return "downloaded" if pending_kind[filename] == "missing" else "replaced"
 
-    # Idempotent top-up: verify what is on disk, fetch what is missing or
-    # changed. Also completes a partial cache (interrupted download, or
-    # IGNORED_CONFIGS narrowed since the last run).
-    with ThreadPoolExecutor(max_workers=16) as pool:
-        outcomes = Counter(pool.map(_sync, wanted))
+    if pending:
+        with ThreadPoolExecutor(max_workers=_DOWNLOAD_MAX_WORKERS) as pool:
+            outcomes.update(pool.map(_download_one, pending))
+
     fetched = outcomes["downloaded"] + outcomes["replaced"]
     if fetched:
         log.info(
