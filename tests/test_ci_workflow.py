@@ -121,7 +121,7 @@ def test_workflow_runs_hooks_then_hygiene_diff_then_tests(ci_workflow):
     assert 'range="HEAD~1...HEAD"' in push_run
     assert push_run.rstrip().endswith('python3 scripts/check_code_hygiene.py --diff "$range"')
 
-    assert steps[tests]["run"] == "uv run pytest tests/ -q --timeout=120"
+    assert steps[tests]["run"] == "uv run pytest tests/ -n auto -q --timeout=120"
     assert steps[tests]["env"] == {"HF_HUB_OFFLINE": "1"}
     assert "if" not in steps[tests]
 

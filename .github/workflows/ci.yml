@@ -89,4 +89,4 @@ jobs:
       - name: Run tests
         env:
           HF_HUB_OFFLINE: "1"
-        run: uv run pytest tests/ -q --timeout=120
+        run: uv run pytest tests/ -n auto -q --timeout=120

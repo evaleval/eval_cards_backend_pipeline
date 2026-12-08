@@ -46,6 +46,7 @@ dev = [
     # Fails a hung test fast (with a traceback) instead of stalling CI until
     # the job timeout. Applied via --timeout in the sync workflow.
     "pytest-timeout>=2.3",
+    "pytest-xdist>=3.5",
     "ruff>=0.6",
     "jupyterlab>=4",
     # pandas is dev-only (e2e fixtures + ad-hoc inspection); not in the hot path.

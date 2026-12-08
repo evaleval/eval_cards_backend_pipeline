@@ -108,11 +108,6 @@ jobs:
       - name: Sync dependencies
         run: uv sync --group dev
 
-      - name: Run tests
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: uv run pytest tests/ -v --timeout=120
-
       # Heavy canonicalisation + publish/compare runs inside a Hugging Face Job
       # (default cpu-xl: 32 vCPU / 124 GB RAM; overridable via repo variable
       # HF_JOB_FLAVOR or workflow_dispatch input hf_flavor up to 256 GB RAM).
