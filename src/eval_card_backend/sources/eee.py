@@ -24,9 +24,10 @@ repo tree (`list_repo_files`) with no sha256 map.
 
 The flat rebuild lags data merges by up to a day and its descriptor names
 no source commit, so `ensure_snapshot` compares `created_at` with the
-pinned commit's date and warns when the flat index predates the commit:
-records merged in between are not in the snapshot. Pin a flat-rebuild
-commit to avoid the gap.
+most recent commit touching `data/` (falling back to the repo commit date):
+when `data/` moved after `created_at`, it warns and falls back to the live
+`data/` tree listing so newly merged or edited records are included without
+stale sha256 mismatches.
 
 `ensure_snapshot` builds the index once (at the pinned revision, or HEAD
 resolved to a single sha so all files come from one consistent commit),
@@ -66,6 +67,7 @@ from typing import Any, Iterable, Iterator
 
 import pyarrow as pa
 from huggingface_hub import HfApi, constants as hf_constants, hf_hub_download
+from huggingface_hub.hf_api import RepoFile
 from huggingface_hub.utils import EntryNotFoundError, HfHubHTTPError
 
 from eval_card_backend.config import EEE_DATASET_REPO, IGNORED_CONFIGS
@@ -336,43 +338,96 @@ def _flat_index(
     return paths, sha_map
 
 
-def _log_flat_lag(
-    descriptor: dict[str, Any], hf_token: str | None, revision: str | None, n_paths: int
-) -> None:
-    created = _parse_iso(descriptor.get("created_at"))
-    declared = descriptor.get("aggregate_file_count")
-    committed: datetime | None = None
+def _data_last_modified(
+    hf_token: str | None, revision: str | None
+) -> datetime | None:
+    """Timestamp of the most recent commit touching `data/` at `revision`.
+
+    Using `data/`'s own commit date avoids false-positive lag on flat-rebuild
+    commits (whose `flat/` upload commits land minutes after `created_at`) or
+    non-data updates such as README/viewer parquet refreshes. Falls back to
+    the repository-level commit date when path commit metadata is unavailable.
+    """
+    api = HfApi()
+    get_paths_info = getattr(api, "get_paths_info", None)
+    if callable(get_paths_info):
+        try:
+            infos = get_paths_info(
+                EEE_DATASET_REPO,
+                paths=["data"],
+                repo_type="dataset",
+                revision=revision,
+                expand=True,
+                token=hf_token,
+            )
+            for info in infos:
+                last_commit = getattr(info, "last_commit", None)
+                date = getattr(last_commit, "date", None)
+                if isinstance(date, datetime):
+                    return date
+        except Exception as exc:  # noqa: BLE001 — fall back to repo commit timestamp
+            log.debug("EEE data/ commit date lookup skipped: %s", exc)
     try:
-        committed = getattr(_dataset_info(hf_token, revision), "last_modified", None)
+        return getattr(_dataset_info(hf_token, revision), "last_modified", None)
     except RuntimeError as exc:
         log.info("EEE commit date lookup skipped: %s", exc)
+        return None
+
+
+def _log_flat_lag(
+    descriptor: dict[str, Any], hf_token: str | None, revision: str | None, n_paths: int | None
+) -> bool:
+    """Log flat-view freshness and return True when `data/` moved after `created_at`."""
+    created = _parse_iso(descriptor.get("created_at"))
+    declared = descriptor.get("aggregate_file_count")
+    committed = _data_last_modified(hf_token, revision)
     if committed is not None and committed.tzinfo is None:
         committed = committed.replace(tzinfo=timezone.utc)
+    derived_note = f" (derived {n_paths})" if n_paths is not None else ""
     log.info(
-        "EEE flat view: created_at=%s aggregate_file_count=%s (derived %d) "
-        "pinned commit=%s dated %s",
-        descriptor.get("created_at"), declared, n_paths, revision or "HEAD",
+        "EEE flat view: created_at=%s aggregate_file_count=%s%s "
+        "pinned commit=%s data_modified=%s",
+        descriptor.get("created_at"), declared, derived_note, revision or "HEAD",
         committed.isoformat() if committed else "unknown",
     )
     if created is None or committed is None:
-        return
+        return False
     if created < committed:
         hours = (committed - created).total_seconds() / 3600
         log.warning(
-            "flat index lags the pinned commit by %.1f hours; records merged "
-            "in between are not in this snapshot; pin a flat-rebuild commit "
-            "to avoid this", hours,
+            "flat index lags the latest data/ commit by %.1f hours; falling back to "
+            "live repo tree listing at %s so newly merged or edited records "
+            "are included without stale sha256 mismatches",
+            hours, revision or "HEAD",
         )
+        return True
+    return False
 
 
 def _list_repo_tree_paths(hf_token: str | None, revision: str | None) -> list[str]:
+    api = HfApi()
+    list_repo_tree = getattr(api, "list_repo_tree", None)
     try:
-        files = HfApi().list_repo_files(
-            EEE_DATASET_REPO,
-            repo_type="dataset",
-            revision=revision,
-            token=hf_token,
-        )
+        if callable(list_repo_tree):
+            files = [
+                entry.rfilename
+                for entry in list_repo_tree(
+                    EEE_DATASET_REPO,
+                    path_in_repo="data",
+                    recursive=True,
+                    repo_type="dataset",
+                    revision=revision,
+                    token=hf_token,
+                )
+                if isinstance(entry, RepoFile)
+            ]
+        else:
+            files = api.list_repo_files(
+                EEE_DATASET_REPO,
+                repo_type="dataset",
+                revision=revision,
+                token=hf_token,
+            )
     except Exception as exc:
         raise RuntimeError(
             f"EEE file listing failed for {EEE_DATASET_REPO}: "
@@ -395,8 +450,9 @@ def _remote_index(
 ) -> tuple[list[str], dict[str, str]]:
     """Aggregate paths + sha256 map at `revision` (None = HEAD of main).
 
-    Flat descriptor + verified row file when present; otherwise the repo
-    tree listing with no sha256 map.
+    Uses the flat descriptor + verified row file when current at `revision`;
+    falls back to the live repo tree listing (with no stale sha256 map) when
+    the flat descriptor is absent or predates the commit.
     """
     key = (EEE_DATASET_REPO, revision or "HEAD")
     if key in _index_cache:
@@ -412,8 +468,10 @@ def _remote_index(
         paths, sha_map = _list_repo_tree_paths(hf_token, revision), {}
     else:
         descriptor = json.loads(descriptor_path.read_text(encoding="utf-8"))
-        paths, sha_map = _flat_index(descriptor, hf_token, revision)
-        _log_flat_lag(descriptor, hf_token, revision, len(paths))
+        if _log_flat_lag(descriptor, hf_token, revision, None):
+            paths, sha_map = _list_repo_tree_paths(hf_token, revision), {}
+        else:
+            paths, sha_map = _flat_index(descriptor, hf_token, revision)
 
     _index_cache[key] = (paths, sha_map)
     return _index_cache[key]

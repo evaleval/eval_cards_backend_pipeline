@@ -21,6 +21,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from huggingface_hub.hf_api import LastCommitInfo, RepoFile
 from huggingface_hub.utils import EntryNotFoundError, HfHubHTTPError
 
 from eval_card_backend.config import EEE_DATASET_REPO
@@ -88,7 +89,9 @@ class FakeHub:
         self.hub_cache = tmp_path / "hub_cache"
         self.downloads: list[tuple[str, str | None]] = []
         self.tree_listings = 0
+        self.tree_paths_queried: list[str | None] = []
         self.info_calls = 0
+        self.data_last_modified: datetime | None = None
 
     def download(self, repo_id, filename, repo_type, revision=None, local_dir=None, token=None):
         assert repo_id == EEE_DATASET_REPO and repo_type == "dataset"
@@ -120,6 +123,39 @@ class FakeHub:
             def dataset_info(self, repo_id, token=None, revision=None):
                 hub.info_calls += 1
                 return _Info(revision or hub.head)
+
+            def get_paths_info(
+                self, repo_id, paths, *, repo_type=None, revision=None, expand=False, token=None
+            ):
+                if hub.data_last_modified is None or "data" not in paths:
+                    return []
+
+                class _PathInfo:
+                    path = "data"
+                    last_commit = LastCommitInfo(
+                        oid=revision or hub.head,
+                        title="data update",
+                        date=hub.data_last_modified,
+                    )
+
+                return [_PathInfo()]
+
+            def list_repo_tree(
+                self,
+                repo_id,
+                path_in_repo=None,
+                *,
+                recursive=False,
+                repo_type=None,
+                revision=None,
+                token=None,
+            ):
+                hub.tree_listings += 1
+                hub.tree_paths_queried.append(path_in_repo)
+                prefix = f"{path_in_repo.rstrip('/')}/" if path_in_repo else ""
+                for path, content in sorted(hub.revs[revision or hub.head].items()):
+                    if not prefix or path.startswith(prefix):
+                        yield RepoFile(path=path, size=len(content), oid=_sha(content))
 
             def list_repo_files(self, repo_id, repo_type, revision=None, token=None):
                 hub.tree_listings += 1
@@ -284,17 +320,47 @@ def test_fallback_to_repo_tree_when_flat_descriptor_missing(hub, tmp_path, caplo
     assert sorted(hub.objects_downloaded()) == [A, B]
 
 
-def test_flat_lag_behind_pinned_commit_warns(hub, tmp_path, caplog):
+def test_flat_lag_behind_pinned_commit_warns_and_falls_back_to_live_tree(hub, tmp_path, caplog):
+    # Simulate an edit merged after the flat rebuild: the bytes at REV1 differ
+    # from the stale flat index sha256, and a new file was also merged.
     _seed_rev(hub, REV1, OBJECTS, created_at=FLAT_STALE)
+    edited_b = b'{"id": "b", "edited_after_flat_rebuild": true}\n'
+    new_c = "data/cfg_c/dev/model/cccc.json"
+    new_c_bytes = b'{"id": "c"}\n'
+    hub.revs[REV1][B] = edited_b
+    hub.revs[REV1][new_c] = new_c_bytes
+
     with caplog.at_level(logging.INFO, logger=eee_src.__name__):
-        _run(hub, tmp_path, REV1)
+        target = _run(hub, tmp_path, REV1)
+
     warn = [r for r in caplog.records if r.levelno == logging.WARNING]
     assert len(warn) == 1
     msg = warn[0].getMessage()
-    assert msg.startswith("flat index lags the pinned commit by 2.6 hours")
-    assert "pin a flat-rebuild commit" in msg
+    assert msg.startswith("flat index lags the latest data/ commit by 2.6 hours")
+    assert "falling back to live repo tree listing" in msg
     info = [r.getMessage() for r in caplog.records if "flat view" in r.getMessage()]
     assert info and FLAT_STALE in info[0] and "2026-09-16T08:35:46+00:00" in info[0]
+    assert hub.tree_listings == 1
+    assert hub.tree_paths_queried == ["data"]
+    assert (target / B).read_bytes() == edited_b
+    assert (target / new_c).read_bytes() == new_c_bytes
+
+
+def test_flat_current_when_repo_commit_is_newer_than_created_at_but_data_is_not(
+    hub, tmp_path, caplog
+):
+    # Real flat-rebuild commits land ~20 min after manifest.created_at (and
+    # viewer/README commits can land even later) without touching data/.
+    # Comparing against data/'s last commit keeps the fast flat index active.
+    _seed_rev(hub, REV1, OBJECTS, created_at=FLAT_STALE)
+    hub.data_last_modified = datetime(2026, 9, 16, 5, 50, 0, tzinfo=timezone.utc)
+
+    with caplog.at_level(logging.INFO, logger=eee_src.__name__):
+        target = _run(hub, tmp_path, REV1)
+
+    assert not [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert hub.tree_listings == 0
+    assert _listing(target)["sha256"] == {p: _sha(b) for p, b in OBJECTS.items()}
 
 
 def test_current_flat_index_does_not_warn(hub, tmp_path, caplog):
