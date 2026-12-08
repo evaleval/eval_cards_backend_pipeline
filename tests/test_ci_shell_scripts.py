@@ -308,13 +308,15 @@ def test_resolve_fails_when_manifest_has_no_usable_seed_git_sha(h, manifest):
 )
 @pytest.mark.parametrize("value", ["<>", " <> ", "HEAD", "head", " Head "])
 def test_resolve_treats_head_sentinel_as_follow_head(h, var, value):
-    eee_sha, reg_sha, seed_sha = _resolve_fixtures(h)
+    _resolve_fixtures(h)
     proc = h.run("ci_resolve_revisions.sh", env={var: value})
     assert proc.returncode == 0, proc.stderr
-    env = h.read_kv(h.github_env)
-    assert env["EEE_REVISION"] == eee_sha
-    assert env["ENTITY_REGISTRY_REVISION"] == reg_sha
-    assert env["RESOLVER_REF"] == seed_sha
+    assert h.github_env.read_text().splitlines() == [
+        f"EEE_REVISION={SHA_EEE}",
+        f"ENTITY_REGISTRY_REVISION={SHA_REGISTRY}",
+        f"RESOLVER_REF={SHA_SEED}",
+    ]
+    assert h.summary.read_text().count("followed head") == 2
 
 
 @pytest.mark.parametrize(
