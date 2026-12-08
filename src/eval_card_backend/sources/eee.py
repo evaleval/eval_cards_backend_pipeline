@@ -60,9 +60,12 @@ import tarfile
 import tempfile
 import threading
 import time
-from collections import Counter
+from collections import Counter, deque
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from datetime import datetime, timezone
-from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache, partial
+from itertools import islice
+from multiprocessing import get_context
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
@@ -883,6 +886,7 @@ def iter_records(
 # ---------------------------------------------------------------------------
 
 
+@lru_cache(maxsize=1)
 def _arrow_table_schema() -> tuple[pa.Schema, pa.Schema]:
     from eval_card_backend.schemas.eee_arrow import derive_pyarrow_schema
 
@@ -946,99 +950,127 @@ def iter_arrow_tables(
 
     Configs with zero kept records yield nothing.
     """
-    # Local imports keep `sources.eee` module-import cheap when callers don't
-    # need the typed path (e.g. discover_configs only).
+    from eval_card_backend import datafix
+
+    workers = int(os.environ.get("EEE_VALIDATION_WORKERS", "1"))
+    if workers < 1:
+        raise ValueError("EEE_VALIDATION_WORKERS must be positive")
+    batch_size = int(os.environ.get("CANONICALISE_BATCH_ROWS", "50000"))
+    accounting = datafix_summary if datafix_summary is not None else datafix.DatafixSummary()
+    if batch_size < 1:
+        raise ValueError("CANONICALISE_BATCH_ROWS must be positive")
+    parallel = workers > 1 and eee_root is not None
+    # Spawn clean workers: the parent can already have DuckDB and Arrow threads.
+    pool = None
+    if parallel:
+        pool = ProcessPoolExecutor(workers, mp_context=get_context("spawn"))
+    try:
+        for cfg in configs:
+            paths = list_json_files(cfg, eee_root, hf_token)
+            log.info("Stage A: loading config %s (%d records) …", cfg, len(paths))
+            chunk_size = min(512, batch_size) if parallel else batch_size
+            chunks = (paths[i:i + chunk_size] for i in range(0, len(paths), chunk_size))
+            read_chunk = partial(
+                _load_record_chunk, eee_root, hf_token if eee_root is None else None,
+                cfg, datafix_enabled,
+            )
+            if pool is None:
+                results = map(read_chunk, chunks)
+            else:
+                results = _ordered_worker_results(pool, read_chunk, chunks, workers)
+            kept = 0
+            for table, summary, drops in results:
+                accounting.merge(summary)
+                for reason, path, detail in drops:
+                    _record_drop(cfg, reason, path, detail)
+                if table.num_rows:
+                    kept += table.num_rows
+                    yield cfg, table
+            log.info("Stage A: %s done — kept %d / %d", cfg, kept, len(paths))
+    finally:
+        if pool is not None:
+            pool.shutdown(cancel_futures=True)
+
+
+def _ordered_worker_results(pool, read_chunk, chunks, workers):
+    # Consume in path order to preserve first-drop reporting and keep at most
+    # one pending Arrow batch per worker, even when the consumer is slow.
+    pending = deque(pool.submit(read_chunk, chunk) for chunk in islice(chunks, workers))
+    while pending:
+        result = pending.popleft().result()
+        chunk = next(chunks, None)
+        if chunk is not None:
+            pending.append(pool.submit(read_chunk, chunk))
+        yield result
+
+
+def _load_record_chunk(
+    eee_root: Path | None, hf_token: str | None, cfg: str,
+    datafix_enabled: bool, paths: list[str],
+):
     from pydantic import ValidationError
 
+    from eval_card_backend import datafix
     from eval_card_backend.schemas.eee_arrow import pad_record_for_cast
     from eval_card_backend.schemas.eee_types import EvaluationLog
 
-    from eval_card_backend import datafix
-
-    overlay = datafix if datafix_enabled else None
-    accounting = (
-        datafix_summary if datafix_summary is not None else datafix.DatafixSummary()
-    )
     base_schema, table_schema = _arrow_table_schema()
-
-    # Records per yielded batch: bounds the Python-side working set (parsed
-    # dicts + the Arrow batch) for a large config, same knob as the stage
-    # batches downstream.
-    chunk = int(os.environ.get("CANONICALISE_BATCH_ROWS", "50000"))
-
-    def _flush(cfg: str, rows: list[dict[str, Any]]) -> pa.Table:
+    accounting = datafix.DatafixSummary()
+    apply_datafix = datafix_enabled and datafix.covers(cfg)
+    rows = []
+    drops = []
+    for path in paths:
         try:
-            return pa.Table.from_pylist(rows, schema=table_schema)
+            rec = read_record(path, eee_root, hf_token)
         except Exception as exc:
-            # Should not happen — pad_record_for_cast already handled missing
-            # keys, and pydantic already accepted the record. If it does,
-            # surface a clear error rather than raising the cryptic Arrow
-            # message.
-            raise RuntimeError(
-                f"pyarrow cast failed on {len(rows)} validated records "
-                f"of config {cfg}: {type(exc).__name__}: {exc}"
-            ) from exc
+            drops.append((f"read_error:{type(exc).__name__}", path, str(exc)))
+            continue
+        if not isinstance(rec, dict):
+            drops.append(("not_a_dict", path, f"type={type(rec).__name__}"))
+            continue
+        try:
+            EvaluationLog.model_validate(rec)
+        except ValidationError as exc:
+            # Surface the first error path, not the full multi-error blob —
+            # keeps the log line bounded.
+            first = exc.errors()[0] if exc.errors() else {}
+            loc = ".".join(str(p) for p in first.get("loc", []))
+            msg = first.get("msg", "")
+            drops.append(("validation_error", path, f"{loc}: {msg}"))
+            continue
+        except Exception as exc:
+            drops.append((f"validation_error:{type(exc).__name__}", path, str(exc)))
+            continue
 
-    for cfg in configs:
-        cfg_paths = list_json_files(cfg, eee_root, hf_token)
-        log.info("Stage A: loading config %s (%d records) …", cfg, len(cfg_paths))
-        rows: list[dict[str, Any]] = []
-        kept = 0
-        for path in cfg_paths:
-            if len(rows) >= chunk:
-                kept += len(rows)
-                yield cfg, _flush(cfg, rows)
-                rows = []
-            try:
-                rec = read_record(path, eee_root, hf_token)
-            except Exception as exc:
-                _record_drop(cfg, f"read_error:{type(exc).__name__}", path, str(exc))
-                continue
-            if not isinstance(rec, dict):
-                _record_drop(cfg, "not_a_dict", path, f"type={type(rec).__name__}")
-                continue
-            try:
-                EvaluationLog.model_validate(rec)
-            except ValidationError as exc:
-                # Surface the first error path, not the full multi-error blob —
-                # keeps the log line bounded.
-                first = exc.errors()[0] if exc.errors() else {}
-                loc = ".".join(str(p) for p in first.get("loc", []))
-                msg = first.get("msg", "")
-                _record_drop(cfg, "validation_error", path, f"{loc}: {msg}")
-                continue
-            except Exception as exc:
-                _record_drop(
-                    cfg, f"validation_error:{type(exc).__name__}", path, str(exc)
-                )
-                continue
+        source_index = None
+        if apply_datafix:
+            patched, events, _ = datafix.apply_fixes(
+                rec, cfg, summary=accounting
+            )
+            if events:
+                try:
+                    EvaluationLog.model_validate(patched)
+                except Exception as exc:
+                    # The overlay produced something the upstream contract
+                    # rejects, which is our bug, not bad input. Never silently drop
+                    # a record the unpatched version validated.
+                    raise RuntimeError(
+                        f"patch_invalid: datafix overlay produced an invalid "
+                        f"record for {path}: {type(exc).__name__}: {exc}"
+                    ) from exc
+                source_index = datafix.surviving_result_indices(rec, events)
+                rec = patched
 
-            source_index = None
-            if overlay is not None and overlay.covers(cfg):
-                patched, events, _ = overlay.apply_fixes(
-                    rec, cfg, summary=accounting
-                )
-                if events:
-                    try:
-                        EvaluationLog.model_validate(patched)
-                    except Exception as exc:
-                        # The overlay produced something the upstream contract
-                        # rejects, which is our bug, not bad input. Never silently drop
-                        # a record the unpatched version validated.
-                        raise RuntimeError(
-                            f"patch_invalid: datafix overlay produced an invalid "
-                            f"record for {path}: {type(exc).__name__}: {exc}"
-                        ) from exc
-                    source_index = overlay.surviving_result_indices(rec, events)
-                    rec = patched
-
-            padded = pad_record_for_cast(rec, base_schema)
-            padded["source_config"] = cfg
-            padded["_record_path"] = path
-            padded["_result_source_index"] = source_index
-            rows.append(padded)
-        kept += len(rows)
-        log.info("Stage A: %s done — kept %d / %d", cfg, kept, len(cfg_paths))
-        if rows:
-            yield cfg, _flush(cfg, rows)
-        del rows
+        padded = pad_record_for_cast(rec, base_schema)
+        padded["source_config"] = cfg
+        padded["_record_path"] = path
+        padded["_result_source_index"] = source_index
+        rows.append(padded)
+    try:
+        table = pa.Table.from_pylist(rows, schema=table_schema)
+    except Exception as exc:
+        raise RuntimeError(
+            f"pyarrow cast failed on {len(rows)} validated records "
+            f"of config {cfg}: {type(exc).__name__}: {exc}"
+        ) from exc
+    return table, accounting, drops
