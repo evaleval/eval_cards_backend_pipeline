@@ -19,6 +19,8 @@ import ci_run_hf_job as runner  # noqa: E402
 class _FakeHfApi:
     def __init__(self, *, logs: list[str], stages: list[str], message: str | None = None):
         self.logs = logs
+        self.archived_logs = logs
+        self.log_requests = []
         self.stages = list(stages)
         self.message = message
         self.run_calls: list[dict] = []
@@ -31,8 +33,9 @@ class _FakeHfApi:
             url=f"https://huggingface.co/jobs/{kwargs['namespace']}/job-12345",
         )
 
-    def fetch_job_logs(self, *, job_id: str, namespace: str):
-        yield from self.logs
+    def fetch_job_logs(self, *, job_id: str, namespace: str, follow: bool = False):
+        self.log_requests.append(follow)
+        yield from self.logs if follow else self.archived_logs
 
     def inspect_job(self, *, job_id: str, namespace: str):
         stage = self.stages.pop(0) if len(self.stages) > 1 else self.stages[0]
@@ -93,6 +96,7 @@ def test_run_sync_on_hf_job_streams_logs_extracts_meta_and_writes_summary(tmp_pa
     )
 
     assert rc == 0
+    assert api.log_requests == [True]
     assert len(api.run_calls) == 1
     call = api.run_calls[0]
     assert call["flavor"] == "cpu-xl"
@@ -132,3 +136,31 @@ def test_run_sync_on_hf_job_returns_nonzero_on_error_stage(tmp_path):
 def test_build_job_env_requires_resolved_revisions():
     with pytest.raises(ValueError, match="EEE_REVISION"):
         runner.build_job_env(publish=True, flavor="cpu-upgrade", environ={})
+
+
+@pytest.mark.parametrize("complete_archive", [True, False])
+def test_early_log_eof_replays_archive_and_requires_a_complete_frame(tmp_path, complete_archive):
+    payload = {"snapshot_id": "check-only", "row_counts": {"fact_results": 17}}
+    encoded = base64.b64encode(json.dumps(payload).encode()).decode()
+    # Even a decodable payload is incomplete until the writer closes the block.
+    api = _FakeHfApi(logs=[runner.META_BEGIN, encoded], stages=["RUNNING", "COMPLETED"])
+    api.archived_logs = [runner.META_BEGIN, encoded[:8], encoded[8:]]
+    if complete_archive:
+        api.archived_logs.append(runner.META_END)
+    entrypoint = tmp_path / "entry.sh"
+    entrypoint.write_text("true")
+    target = tmp_path / "warehouse" / "hf-job" / "snapshot_meta.json"
+
+    rc = runner.run_sync_on_hf_job(
+        api=api, publish=False, flavor="cpu-xl", namespace="evaleval", timeout="2h",
+        image=runner.DEFAULT_IMAGE, environ=BASE_ENV, entrypoint_path=entrypoint,
+        meta_output_path=target, poll_interval_seconds=0,
+    )
+
+    assert api.log_requests == [True, False]
+    if complete_archive:
+        assert rc == 0
+        assert json.loads(target.read_text()) == payload
+    else:
+        assert rc == 1
+        assert not target.exists()

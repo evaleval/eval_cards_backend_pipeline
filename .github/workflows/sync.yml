@@ -138,8 +138,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          snapshot_meta="$(find warehouse -mindepth 2 -maxdepth 2 -name snapshot_meta.json -print -quit)"
-          test -n "$snapshot_meta"
+          snapshot_meta=warehouse/hf-job/snapshot_meta.json
           {
             echo "## Collection adapter accounting"
             echo '```json'
@@ -152,5 +151,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: snapshot-meta
-          path: warehouse/*/snapshot_meta.json
+          path: warehouse/hf-job/snapshot_meta.json
           if-no-files-found: warn

@@ -128,12 +128,14 @@ echo "[hf-job] starting canonicalise (CANONICALISE_MEMORY_LIMIT=${CANONICALISE_M
 uv run eval-card-backend canonicalise --warehouse warehouse
 
 SNAPSHOT_META="$(find warehouse -mindepth 2 -maxdepth 2 -name snapshot_meta.json -print -quit)"
-if [ -n "$SNAPSHOT_META" ] && [ -f "$SNAPSHOT_META" ]; then
-  echo "::EVALCARD_SNAPSHOT_META_B64_BEGIN::"
-  base64 -w 0 "$SNAPSHOT_META" 2>/dev/null || base64 "$SNAPSHOT_META" | tr -d '\n'
-  echo ""
-  echo "::EVALCARD_SNAPSHOT_META_B64_END::"
+if [ -z "$SNAPSHOT_META" ]; then
+  echo "[hf-job] canonicalise completed without snapshot_meta.json" >&2
+  exit 1
 fi
+echo "::EVALCARD_SNAPSHOT_META_B64_BEGIN::"
+base64 < "$SNAPSHOT_META" | tr -d '\n'
+echo
+echo "::EVALCARD_SNAPSHOT_META_B64_END::"
 
 if [ "$PUBLISH" = "1" ]; then
   uv run python scripts/ci_publish_warehouse.py

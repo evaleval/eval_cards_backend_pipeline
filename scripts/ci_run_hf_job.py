@@ -11,6 +11,7 @@ remote job if this process receives SIGINT/SIGTERM.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
 import base64
 import json
 import os
@@ -88,26 +89,27 @@ def build_job_env(*, publish: bool, flavor: str, environ: dict[str, str]) -> dic
     }
 
 
-def extract_snapshot_meta(lines: list[str]) -> dict[str, Any] | None:
-    """Decode the base64 `snapshot_meta.json` block emitted by the entrypoint."""
-    capturing = False
-    chunks: list[str] = []
-    for raw in lines:
-        line = raw.strip()
-        if line == META_BEGIN:
-            capturing = True
-            chunks = []
-            continue
-        if line == META_END:
-            capturing = False
-            continue
-        if capturing and line:
-            chunks.append(line)
-    if not chunks:
-        return None
-    decoded = base64.b64decode("".join(chunks)).decode("utf-8")
-    parsed = json.loads(decoded)
-    return parsed if isinstance(parsed, dict) else None
+def extract_snapshot_meta(lines: Iterable[str], *, echo: bool = False) -> dict[str, Any] | None:
+    """Decode a complete metadata block and optionally relay ordinary job output."""
+    chunks: list[str] | None = None
+    meta = None
+    for entry in lines:
+        for line in entry.splitlines():
+            marker = line.strip()
+            if marker == META_BEGIN:
+                chunks = []
+            elif marker == META_END:
+                if chunks:
+                    parsed = json.loads(base64.b64decode("".join(chunks), validate=True))
+                    if not isinstance(parsed, dict):
+                        raise ValueError("snapshot metadata must be a JSON object")
+                    meta = parsed
+                chunks = None
+            elif chunks is not None:
+                chunks.append(marker)
+            elif echo:
+                print(line, flush=True)
+    return meta
 
 
 def write_step_summary(
@@ -200,20 +202,13 @@ def run_sync_on_hf_job(
         # Running outside the main thread (e.g. inside a test harness).
         prev_int = prev_term = None
 
-    captured_lines: list[str] = []
+    meta = None
     try:
         try:
-            for line in api.fetch_job_logs(job_id=job_id, namespace=namespace):
-                text = line.rstrip("\r\n")
-                captured_lines.append(text)
-                if not text.startswith(META_BEGIN) and not text.startswith(META_END):
-                    # Avoid flooding Actions logs with the base64 blob itself.
-                    if not (
-                        captured_lines
-                        and META_BEGIN in captured_lines
-                        and META_END not in captured_lines
-                    ):
-                        print(text, flush=True)
+            meta = extract_snapshot_meta(
+                api.fetch_job_logs(job_id=job_id, namespace=namespace, follow=True),
+                echo=True,
+            )
         except Exception as exc:  # noqa: BLE001
             print(
                 f"[ci_run_hf_job] log stream ended early ({type(exc).__name__}: {exc}); "
@@ -236,7 +231,14 @@ def run_sync_on_hf_job(
         if prev_term is not None:
             signal.signal(signal.SIGTERM, prev_term)
 
-    meta = extract_snapshot_meta(captured_lines)
+    if meta is None:
+        try:
+            meta = extract_snapshot_meta(
+                api.fetch_job_logs(job_id=job_id, namespace=namespace, follow=False)
+            )
+        except Exception as exc:
+            print(f"[ci_run_hf_job] could not recover metadata from the completed log: {exc}",
+                  file=sys.stderr, flush=True)
     if meta is not None:
         meta_output_path.parent.mkdir(parents=True, exist_ok=True)
         meta_output_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
@@ -252,6 +254,11 @@ def run_sync_on_hf_job(
             file=sys.stderr,
             flush=True,
         )
+        return 1
+
+    if meta is None:
+        print(f"[ci_run_hf_job] HF Job completed but its snapshot metadata is missing: {job_url}",
+              file=sys.stderr, flush=True)
         return 1
 
     print(f"[ci_run_hf_job] HF Job {job_id} completed successfully.", flush=True)
