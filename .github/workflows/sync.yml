@@ -15,6 +15,15 @@ on:
         description: "Publish even if the snapshot is much smaller than the published one (or the published one cannot be read)."
         type: boolean
         default: false
+      hf_flavor:
+        description: "Hugging Face Job CPU flavor (cpu-upgrade=32GB, cpu-xl=124GB, cpu-performance=256GB)."
+        type: choice
+        default: "cpu-upgrade"
+        options:
+          - cpu-upgrade
+          - cpu-xl
+          - cpu-performance
+          - cpu-basic
   push:
     branches: [main]
     paths:
@@ -44,10 +53,6 @@ concurrency:
 # The resolver and seed checkout (RESOLVER_REF) is not configurable: it is
 # the registry repo commit recorded in the selected registry data's
 # manifest.json (seed_git_sha).
-# Values hardcoded here until 2026-10-04, for pinning back:
-#   EEE_REVISION:             0fe996f1b578d43d7e4d16be814c961b6f778445
-#   ENTITY_REGISTRY_REVISION: 9405e27e6b7a96fe9721b8b33a80fd349fabf6b9
-#   RESOLVER_REF (derived):   d3f2248108de432b3d3ba8669f653510e4b07d4b
 env:
   HF_TARGET_DATASET: evaleval/card_backend
   # Processed collection extracts from the private dataset, overlaid on their
@@ -60,14 +65,12 @@ env:
 jobs:
   run-pipeline:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 135
     steps:
       - uses: actions/checkout@v6
 
       # Exports EEE_REVISION, ENTITY_REGISTRY_REVISION and RESOLVER_REF for
-      # every later step (checkout ref, cache keys, resolver install, the
-      # pipeline itself). The repo variables come in under other names so
-      # the resolved values can take the names the pipeline reads.
+      # every later step (checkout ref, resolver install, and the HF Job).
       - name: Resolve upstream revisions
         id: revisions
         env:
@@ -76,23 +79,13 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: bash scripts/ci_resolve_revisions.sh
 
-      # Second checkout: the registry's seed/ directory holds the curated
-      # composite/family/slice YAMLs that the canonicalise pipeline reads
-      # at Stage A (taxonomy.load_and_materialise). Without this, the
-      # producer's resolve_seed_dir() returns None and Stage A hard-fails
-      # at taxonomy.py. Checked out at the same RESOLVER_REF the resolver
-      # package is installed from, so the seed YAMLs travel together with
-      # the resolver code that consumes them.
+      # Second checkout: used by unit tests on this runner to verify the seed
+      # and resolver compatibility before dispatching the HF Job.
       - name: Check out eval-entity-registry (for taxonomy seed YAMLs)
         uses: actions/checkout@v6
         with:
           repository: evaleval/eval-entity-registry
           ref: ${{ env.RESOLVER_REF }}
-          # Path matches one of the names taxonomy.resolve_seed_dir()
-          # walks parents looking for ("eval-entity-registry/seed"), so the
-          # producer can find it via parent walk even if the env var
-          # below goes missing. Both paths point to the same directory —
-          # belt and braces.
           path: eval-entity-registry
 
       - name: Check the registry checkout has the seed and the resolver
@@ -115,77 +108,35 @@ jobs:
       - name: Sync dependencies
         run: uv sync --group dev
 
-      # Stage cache (.cache/canonicalise/) is intentionally NOT cached:
-      # production runs always mint fresh snapshot IDs and never invoke
-      # --from-stage on prior runs. Caching it would just accumulate
-      # stale snapshot dirs.
-
-      # Key incorporates the resolved EEE revision and the cards pin so a
-      # change in either saves a new cache. restore-keys fall back to the
-      # latest bulk cache; against a concrete EEE sha the pipeline re-lists
-      # and downloads only the files that changed.
-      - name: Cache EEE + benchmark-cards snapshots
-        uses: actions/cache@v5
-        with:
-          path: |
-            .cache/eee_datastore
-            .cache/auto_benchmarkcards
-          key: hf-bulk-${{ steps.revisions.outputs.eee_revision }}-${{ env.BENCHMARK_METADATA_REVISION }}-${{ github.run_id }}
-          restore-keys: |
-            hf-bulk-${{ steps.revisions.outputs.eee_revision }}-${{ env.BENCHMARK_METADATA_REVISION }}-
-            hf-bulk-
-
-      # Registry cache is keyed on the resolved entity-registry-data
-      # revision so a sha change forces a fresh download (the producer's
-      # ensure_snapshot short-circuits on a stale cache otherwise). No
-      # restore-keys: a mismatch must miss.
-      - name: Cache entity-registry snapshot
-        uses: actions/cache@v5
-        with:
-          path: .cache/entity_registry
-          key: entity-registry-${{ steps.revisions.outputs.entity_registry_revision }}
-
-      # The open-weights backfill looks every unset model id up on the Hub
-      # (~2,100 calls) when it has no verdict cache, which exhausts the
-      # token's API quota on each run. Keep its verdict file between runs.
-      # Only this file: the stage cache around it stays uncached (above).
-      - name: Cache open-weights verdicts
-        uses: actions/cache@v5
-        with:
-          path: .cache/canonicalise/hf_openness.json
-          key: hf-openness-${{ github.run_id }}
-          restore-keys: |
-            hf-openness-
-
       - name: Run tests
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        # -v names each test as it starts; --timeout fails a hung test fast
-        # with a traceback instead of silently stalling until the job cap.
         run: uv run pytest tests/ -v --timeout=120
 
-      - name: Run canonicalisation
+      # Heavy canonicalisation + publish/compare runs inside a Hugging Face Job
+      # (default cpu-upgrade: 8 vCPU / 32 GB RAM; overridable via repo variable
+      # HF_JOB_FLAVOR or workflow_dispatch input hf_flavor up to 256 GB RAM).
+      # Schedule and push runs carry no inputs, so they always publish and
+      # never override the shrink guard.
+      - name: Publish warehouse snapshot to HF dataset
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          # Point the producer's taxonomy loader at the registry checkout
-          # done above. resolve_seed_dir() prefers this env var over its
-          # parent-walk fallback. The parent-walk would also find the
-          # checkout (path: eval-entity-registry matches one of the names it
-          # searches for), but the explicit env var avoids dependence on
-          # cwd and makes the wiring obvious.
-          EVALCARD_REGISTRY_SEED_DIR: ${{ github.workspace }}/eval-entity-registry/seed
-          # The runner has 16 GB. DuckDB pages tables out to disk past this
-          # limit instead of the VM being shut down (2026-10-07/08 failures);
-          # the row-local stages run in record batches of this size, so the
-          # peak is set by these two knobs, not by the corpus. Measured
-          # 2026-10-08 on 85k records: 5.4 GB max RSS at 4GB/50000.
-          CANONICALISE_MEMORY_LIMIT: 6GB
-          CANONICALISE_BATCH_ROWS: "50000"
-          # Hotfix: the datafix overlay (src/eval_card_backend/datafix) fills
-          # verified missing metadata in upstream records from source evidence.
-          # Remove when the upstream records carry it.
-          EEE_DATAFIX: "1"
-        run: uv run eval-card-backend canonicalise --warehouse warehouse
+          HF_TARGET_DATASET: ${{ env.HF_TARGET_DATASET }}
+          HF_JOB_FLAVOR: ${{ github.event_name == 'workflow_dispatch' && inputs.hf_flavor || vars.HF_JOB_FLAVOR || 'cpu-upgrade' }}
+          HF_JOB_NAMESPACE: ${{ vars.HF_JOB_NAMESPACE || 'evaleval' }}
+          ALLOW_SNAPSHOT_SHRINK: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_shrink && '1' || '0' }}
+        run: uv run python scripts/ci_run_hf_job.py --publish
+
+      - name: Compare snapshot with the published one (publish is off)
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_TARGET_DATASET: ${{ env.HF_TARGET_DATASET }}
+          HF_JOB_FLAVOR: ${{ inputs.hf_flavor || vars.HF_JOB_FLAVOR || 'cpu-upgrade' }}
+          HF_JOB_NAMESPACE: ${{ vars.HF_JOB_NAMESPACE || 'evaleval' }}
+          ALLOW_SNAPSHOT_SHRINK: ${{ inputs.allow_shrink && '1' || '0' }}
+        run: uv run python scripts/ci_run_hf_job.py --check-only
 
       - name: Summarise collection adapter accounting
         continue-on-error: true
@@ -200,25 +151,6 @@ jobs:
             jq '{collection_adapter_accounting, upstream_pins}' "$snapshot_meta"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-      # Schedule and push runs carry no inputs, so they always publish and
-      # never override the shrink guard. Only a manual run can turn publish
-      # off or the override on.
-      - name: Publish warehouse snapshot to HF dataset
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_TARGET_DATASET: ${{ env.HF_TARGET_DATASET }}
-          ALLOW_SNAPSHOT_SHRINK: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_shrink && '1' || '0' }}
-        run: uv run python scripts/ci_publish_warehouse.py
-
-      - name: Compare snapshot with the published one (publish is off)
-        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_TARGET_DATASET: ${{ env.HF_TARGET_DATASET }}
-          ALLOW_SNAPSHOT_SHRINK: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_shrink && '1' || '0' }}
-        run: uv run python scripts/ci_publish_warehouse.py --check-only
 
       - name: Upload snapshot_meta as run artifact
         if: always()
