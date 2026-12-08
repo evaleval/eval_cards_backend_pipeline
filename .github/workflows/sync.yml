@@ -39,7 +39,8 @@ concurrency:
 # resolved per run by scripts/ci_resolve_revisions.sh: each follows the head
 # of its dataset unless the repo variable of the same name (EEE_REVISION,
 # ENTITY_REGISTRY_REVISION; Settings > Secrets and variables > Actions >
-# Variables) holds a commit sha. Delete the variable to follow head again.
+# Variables) holds a commit sha. Set the variable to `<>` or `HEAD` (or delete
+# it) to follow head again.
 # The resolver and seed checkout (RESOLVER_REF) is not configurable: it is
 # the registry repo commit recorded in the selected registry data's
 # manifest.json (seed_git_sha).

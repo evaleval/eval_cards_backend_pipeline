@@ -306,6 +306,22 @@ def test_resolve_fails_when_manifest_has_no_usable_seed_git_sha(h, manifest):
 @pytest.mark.parametrize(
     "var", ["PINNED_EEE_REVISION", "PINNED_ENTITY_REGISTRY_REVISION"]
 )
+@pytest.mark.parametrize("value", ["<>", " <> ", "HEAD", "head", " Head "])
+def test_resolve_treats_head_sentinel_as_follow_head(h, var, value):
+    _resolve_fixtures(h)
+    proc = h.run("ci_resolve_revisions.sh", env={var: value})
+    assert proc.returncode == 0, proc.stderr
+    assert h.github_env.read_text().splitlines() == [
+        f"EEE_REVISION={SHA_EEE}",
+        f"ENTITY_REGISTRY_REVISION={SHA_REGISTRY}",
+        f"RESOLVER_REF={SHA_SEED}",
+    ]
+    assert h.summary.read_text().count("followed head") == 2
+
+
+@pytest.mark.parametrize(
+    "var", ["PINNED_EEE_REVISION", "PINNED_ENTITY_REGISTRY_REVISION"]
+)
 @pytest.mark.parametrize("value", ["main", "0fe996f", "A" * 40, "a" * 41])
 def test_resolve_rejects_a_malformed_pin_before_any_request(h, var, value):
     _resolve_fixtures(h)
