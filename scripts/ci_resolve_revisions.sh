@@ -4,9 +4,10 @@
 # Inputs (env, both optional):
 #   PINNED_EEE_REVISION              commit sha of evaleval/EEE_datastore
 #   PINNED_ENTITY_REGISTRY_REVISION  commit sha of evaleval/entity-registry-data
-# An empty input means "follow the head of that dataset", resolved to a sha
-# here so the pipeline re-lists against a concrete commit and the cache keys
-# change when upstream does.
+# An empty input — or the literal sentinel `<>` or `HEAD` / `head` (so a GitHub
+# repo variable can stay present in Settings rather than being deleted) — means
+# "follow the head of that dataset", resolved to a sha here so the pipeline
+# re-lists against a concrete commit and the cache keys change when upstream does.
 #
 # The resolver ref is never an input. It is the `seed_git_sha` recorded in
 # `manifest.json` at the selected registry commit: the registry repo commit
@@ -46,6 +47,15 @@ head_sha() {
 
 pinned_eee="${PINNED_EEE_REVISION:-}"
 pinned_registry="${PINNED_ENTITY_REGISTRY_REVISION:-}"
+
+# Treat literal `<>` or `HEAD` / `head` (with optional whitespace) as unset so
+# a GitHub Actions variable can remain visible in repo settings while following head.
+if [[ "${pinned_eee}" =~ ^[[:space:]]*(\<\>|[Hh][Ee][Aa][Dd])[[:space:]]*$ ]]; then
+  pinned_eee=""
+fi
+if [[ "${pinned_registry}" =~ ^[[:space:]]*(\<\>|[Hh][Ee][Aa][Dd])[[:space:]]*$ ]]; then
+  pinned_registry=""
+fi
 
 # Reject a malformed pin before any network call.
 if [ -n "$pinned_eee" ]; then
