@@ -1,8 +1,8 @@
 """CI orchestrator: run canonicalisation + publish inside a Hugging Face Job.
 
-Submits a Hugging Face Job on higher-memory CPU hardware (default `cpu-upgrade`,
-8 vCPU / 32 GB RAM; configurable via `HF_JOB_FLAVOR` to `cpu-xl` 124 GB or
-`cpu-performance` 256 GB as the corpus grows), streams its logs live, extracts
+Submits a Hugging Face Job on higher-memory CPU hardware (default `cpu-xl`,
+32 vCPU / 124 GB RAM; configurable via `HF_JOB_FLAVOR` up to `cpu-performance`
+256 GB as the corpus grows), streams its logs live, extracts
 `snapshot_meta.json` back into `warehouse/hf-job/snapshot_meta.json` for
 downstream GitHub Actions steps (`Summarise collection adapter accounting`,
 `Upload snapshot_meta as run artifact`, `ci_sync_alert.sh`), and cancels the
@@ -24,7 +24,7 @@ from huggingface_hub import HfApi
 
 DEFAULT_IMAGE = "ghcr.io/astral-sh/uv:python3.11-bookworm"
 DEFAULT_NAMESPACE = "evaleval"
-DEFAULT_FLAVOR = "cpu-upgrade"
+DEFAULT_FLAVOR = "cpu-xl"
 DEFAULT_TIMEOUT = "2h"
 
 # Safe DuckDB memory limit per HF CPU flavor (leaves headroom for Python/Arrow/OS).
@@ -82,7 +82,7 @@ def build_job_env(*, publish: bool, flavor: str, environ: dict[str, str]) -> dic
         "CANONICALISE_MEMORY_LIMIT": memory_limit_for_flavor(
             flavor, environ.get("CANONICALISE_MEMORY_LIMIT")
         ),
-        "CANONICALISE_BATCH_ROWS": environ.get("CANONICALISE_BATCH_ROWS", "50000"),
+        "CANONICALISE_BATCH_ROWS": environ.get("CANONICALISE_BATCH_ROWS", "200000"),
         "PUBLISH": "1" if publish else "0",
         "ALLOW_SNAPSHOT_SHRINK": environ.get("ALLOW_SNAPSHOT_SHRINK", "0"),
     }
@@ -263,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--publish", action="store_true", help="Canonicalise and publish snapshot.")
     mode.add_argument("--check-only", action="store_true", help="Canonicalise and compare without uploading.")
-    parser.add_argument("--flavor", default=None, help="HF Job hardware flavor (default: cpu-upgrade).")
+    parser.add_argument("--flavor", default=None, help="HF Job hardware flavor (default: cpu-xl).")
     parser.add_argument("--namespace", default=None, help="HF Jobs namespace (default: evaleval).")
     parser.add_argument("--timeout", default=None, help="HF Job timeout (default: 2h).")
     parser.add_argument("--image", default=None, help="Container image (default: uv python3.11-bookworm).")

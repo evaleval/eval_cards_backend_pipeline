@@ -964,8 +964,8 @@ def test_workflow_publish_and_check_only_conditions(sync_workflow):
     assert inputs["allow_shrink"] == {
         **inputs["allow_shrink"], "type": "boolean", "default": False,
     }
-    assert inputs["hf_flavor"]["default"] == "cpu-upgrade"
-    assert "cpu-xl" in inputs["hf_flavor"]["options"]
+    assert inputs["hf_flavor"]["default"] == "cpu-xl"
+    assert "cpu-upgrade" in inputs["hf_flavor"]["options"]
 
 
 def test_alert_script_names_the_workflow_publish_step(sync_workflow):
