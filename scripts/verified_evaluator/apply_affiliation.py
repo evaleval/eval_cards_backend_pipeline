@@ -84,6 +84,8 @@ VALIDATED: dict[tuple[str, str], str] = {
         "On HF org gatesfoundation; IDM is a Gates institute.",
     ("martin-ku-oup", "OUP"):
         "On HF orgs OUP / oup-ai-lab; OUP's own l2-bench.",
+    ("harsh-prosaic", "Prosaic Intelligence"):
+        "Submitted Suicide Memory Bench directly via EEE_datastore PR #267 (Prosaic Intelligence).",
 }
 
 # Pairs explicitly reviewed and judged NOT validated (submitter re-hosting another
