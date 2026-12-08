@@ -56,6 +56,7 @@ import logging
 import os
 import re
 import subprocess
+import tarfile
 import tempfile
 import threading
 import time
@@ -614,15 +615,17 @@ def _bulk_git_fetch(
             "GIT_CONFIG_VALUE_0": f"Authorization: Basic {credential}",
         }
     fetched: set[str] = set()
+    pending_set = set(pending)
+    roots = sorted({p.split("/", 1)[0] for p in pending})
+    made_dirs: set[Path] = set()
     try:
         with tempfile.TemporaryDirectory(dir=target.parent, prefix=".eee-git-fetch-") as tmp:
-            repo = Path(tmp) / "repo"
+            repo = Path(tmp) / "repo.git"
             repo.mkdir()
 
-            def git(*args: str, input_bytes: bytes | None = None, timeout: int = 300) -> str:
+            def git(*args: str, timeout: int = 300) -> str:
                 return subprocess.run(
                     ["git", "-C", str(repo), *args],
-                    input=input_bytes,
                     env=env,
                     check=True,
                     capture_output=True,
@@ -633,28 +636,55 @@ def _bulk_git_fetch(
                 "EEE bulk git fetch: pulling %d changed/missing files at revision=%s in one packfile …",
                 len(pending), rev,
             )
-            git("init", "-q")
+            git("init", "--bare", "-q")
             git("fetch", "-q", "--depth", "1", _eee_repo_url(), rev, timeout=600)
-            pathspec = "\0".join(pending).encode("utf-8")
-            git(
-                "checkout", "-q", "FETCH_HEAD",
-                "--pathspec-from-file=-", "--pathspec-file-nul",
-                input_bytes=pathspec,
-                timeout=300,
+            # Stream `data/` straight from the packfile via `git archive` rather
+            # than passing 160k individual pathspecs to `git checkout` (whose
+            # O(tree * pathspecs) matching times out on large corpora).
+            proc = subprocess.Popen(
+                ["git", "-C", str(repo), "archive", "--format=tar", "FETCH_HEAD", "--", *roots],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                env=env,
             )
-            for rel in pending:
-                src = repo / rel
-                if not src.is_file():
-                    continue
-                if src.read_bytes()[: len(_LFS_POINTER)] == _LFS_POINTER:
-                    continue
-                expected = sha_map.get(rel)
-                if expected is not None and _sha256_of(src) != expected:
-                    continue
-                dst = target / rel
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(src, dst)
-                fetched.add(rel)
+            try:
+                assert proc.stdout is not None and proc.stderr is not None
+                with tarfile.open(fileobj=proc.stdout, mode="r|", bufsize=1 << 20) as tar:
+                    while (member := tar.next()) is not None:
+                        tar.members.clear()
+                        if not member.isfile():
+                            continue
+                        rel = member.name.lstrip("./")
+                        if rel not in pending_set:
+                            continue
+                        stream = tar.extractfile(member)
+                        if stream is None:
+                            continue
+                        raw = stream.read()
+                        if raw[: len(_LFS_POINTER)] == _LFS_POINTER:
+                            continue
+                        expected = sha_map.get(rel)
+                        if expected is not None and hashlib.sha256(raw).hexdigest() != expected:
+                            continue
+                        dst = target / rel
+                        parent = dst.parent
+                        if parent not in made_dirs:
+                            parent.mkdir(parents=True, exist_ok=True)
+                            made_dirs.add(parent)
+                        dst.write_bytes(raw)
+                        fetched.add(rel)
+                stderr_text = proc.stderr.read().decode("utf-8", errors="replace").strip()
+                rc = proc.wait(timeout=60)
+                if rc != 0:
+                    raise RuntimeError(f"git archive exited {rc}: {stderr_text}")
+            finally:
+                if proc.stdout is not None:
+                    proc.stdout.close()
+                if proc.stderr is not None:
+                    proc.stderr.close()
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait(timeout=10)
     except Exception as exc:  # noqa: BLE001 — fall back to per-file hub fetch
         log.warning(
             "EEE bulk git fetch fell back to per-file hub download (%s: %s)",

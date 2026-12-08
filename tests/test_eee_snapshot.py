@@ -495,7 +495,8 @@ def test_bulk_git_fetch_satisfies_large_delta_without_per_file_hub_calls(hub, tm
     c_bytes = b'{"id": "c"}\n'
     all_objs = {**OBJECTS, c_path: c_bytes}
 
-    # Build a real local git repo holding OBJECTS[A] and OBJECTS[B], plus an LFS pointer for c_path.
+    # Build a real local git repo holding OBJECTS[A], OBJECTS[B], an ignored
+    # config (X), a *_samples.jsonl companion, and an LFS pointer for c_path.
     origin = tmp_path / "origin_repo"
     origin.mkdir()
     git_env = {
@@ -506,7 +507,8 @@ def test_bulk_git_fetch_satisfies_large_delta_without_per_file_hub_calls(hub, tm
         "GIT_COMMITTER_EMAIL": "t@t",
     }
     subprocess.run(["git", "-C", str(origin), "init", "-q"], env=git_env, check=True)
-    for rel, raw in [(A, OBJECTS[A]), (B, OBJECTS[B])]:
+    samples_rel = "data/cfg_a/dev/model/aaaa_samples.jsonl"
+    for rel, raw in [(A, OBJECTS[A]), (B, OBJECTS[B]), (X, OBJECTS[X]), (samples_rel, b"{}\n")]:
         p = origin / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(raw)
@@ -530,6 +532,9 @@ def test_bulk_git_fetch_satisfies_large_delta_without_per_file_hub_calls(hub, tm
     assert (target / A).read_bytes() == OBJECTS[A]
     assert (target / B).read_bytes() == OBJECTS[B]
     assert (target / c_path).read_bytes() == c_bytes
+    # Non-pending files in data/ (ignored configs, sample companions) must not be written.
+    assert not (target / X).exists()
+    assert not (target / samples_rel).exists()
     # A and B came from the single git packfile; ONLY the LFS pointer c_path fell back to hf_hub_download.
     assert hub.objects_downloaded() == [c_path]
 
