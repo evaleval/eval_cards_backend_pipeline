@@ -39,7 +39,8 @@ concurrency:
 # resolved per run by scripts/ci_resolve_revisions.sh: each follows the head
 # of its dataset unless the repo variable of the same name (EEE_REVISION,
 # ENTITY_REGISTRY_REVISION; Settings > Secrets and variables > Actions >
-# Variables) holds a commit sha. Delete the variable to follow head again.
+# Variables) holds a commit sha. Set the variable to `<>` or `HEAD` (or delete
+# it) to follow head again.
 # The resolver and seed checkout (RESOLVER_REF) is not configurable: it is
 # the registry repo commit recorded in the selected registry data's
 # manifest.json (seed_git_sha).
@@ -121,8 +122,8 @@ jobs:
 
       # Key incorporates the resolved EEE revision and the cards pin so a
       # change in either saves a new cache. restore-keys fall back to the
-      # latest bulk cache; save-always preserves partial downloads if a run
-      # is interrupted downstream.
+      # latest bulk cache; against a concrete EEE sha the pipeline re-lists
+      # and downloads only the files that changed.
       - name: Cache EEE + benchmark-cards snapshots
         uses: actions/cache@v5
         with:
@@ -133,7 +134,6 @@ jobs:
           restore-keys: |
             hf-bulk-${{ steps.revisions.outputs.eee_revision }}-${{ env.BENCHMARK_METADATA_REVISION }}-
             hf-bulk-
-          save-always: true
 
       # Registry cache is keyed on the resolved entity-registry-data
       # revision so a sha change forces a fresh download (the producer's

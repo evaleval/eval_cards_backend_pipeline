@@ -455,6 +455,7 @@ def test_bulk_git_fetch_satisfies_large_delta_without_per_file_hub_calls(hub, tm
     ).stdout.strip()
 
     _seed_rev(hub, commit, all_objs)
+    monkeypatch.setattr(eee_src.hf_constants, "HF_HUB_OFFLINE", False)
     monkeypatch.setattr(eee_src, "_BULK_GIT_THRESHOLD", 2)
     monkeypatch.setattr(eee_src, "_eee_repo_url", lambda: str(origin))
 
