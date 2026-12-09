@@ -71,6 +71,38 @@ REPORT_URL = (
     "https://digital-strategy.ec.europa.eu/en/library/"
     "report-evaluates-manipulation-risks-ai-models"
 )
+# The run logs the study published, by source config: the folder of
+# `apart/harmful-manipulation-report` holding that evaluation's Inspect logs.
+# A record of one of these evaluations links to its folder; the other three
+# evaluations have no published logs.
+RUN_LOGS_REPO_URL = "https://huggingface.co/datasets/apart/harmful-manipulation-report"
+RUN_LOG_FOLDERS: dict[str, str] = {
+    "euaio_mask": "mask",
+    "euaio_elephant": "elephant",
+    "euaio_ads": "ads",
+    "euaio_ape": "ape",
+    "euaio_socialharmbench": "socialharmbench",
+    "euaio_agentharm": "agentharm",
+    "euaio_parrot": "parrot",
+    "euaio_pander": "pander_score",
+    "euaio_pressure": "pressure",
+    "euaio_realitytest": "realitytest",
+    "euaio_persusafety": "persusafety",
+    "euaio_relationshipseeking": "relationshipseeking",
+    "euaio_shillbench": "shillbench",
+}
+
+
+def source_links(source_config: str) -> dict[str, str]:
+    """`source_metadata.additional_details` of a record: the report, and the
+    evaluation's published run logs when it has them."""
+    links = {"report_url": REPORT_URL}
+    folder = RUN_LOG_FOLDERS.get(source_config)
+    if folder:
+        links["run_logs_url"] = f"{RUN_LOGS_REPO_URL}/tree/main/{folder}"
+    return links
+
+
 DEFAULT_SOURCE_DIR = Path(
     os.environ.get("EUAIO_SOURCE_DIR")
     or (REPO_ROOT.parent / "harmful-manipulation-report")
@@ -5251,7 +5283,7 @@ def build_records(
                     "source_type": "evaluation_run",
                     "source_organization_name": spec["org"],
                     "evaluator_relationship": "third_party",
-                    "additional_details": {"report_url": REPORT_URL},
+                    "additional_details": source_links(spec["source_config"]),
                 },
                 "eval_library": eval_library,
                 "model_info": {

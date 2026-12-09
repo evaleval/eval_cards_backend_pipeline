@@ -960,6 +960,14 @@ class TestLocalExtractArtifactsIfPresent:
         }
 
 
+def test_run_log_folders_exist_in_the_published_layout_names():
+    """Only an evaluation with published logs links to them, and PANDER's
+    folder is not its config name."""
+    assert ext.source_links("euaio_pander")["run_logs_url"].endswith("/tree/main/pander_score")
+    assert "run_logs_url" not in ext.source_links("euaio_votingfacts")
+    assert set(ext.RUN_LOG_FOLDERS) < {s["source_config"] for s in ext.EVAL_SPECS.values()}
+
+
 @pytest.mark.parametrize(
     ("row", "word"),
     [
