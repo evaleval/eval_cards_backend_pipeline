@@ -3085,7 +3085,10 @@ def _hierarchy_lookups(con) -> _HierarchyLookups:
         metrics=metrics,
         slices=_hierarchy_slice_rows(con),
         evaluation_ids=evaluation_ids("benchmark_id"),
-        child_evaluation_ids=evaluation_ids("parent_benchmark_id"),
+        child_evaluation_ids=(
+            evaluation_ids("parent_benchmark_id")
+            if _column_exists(con, "evals_view", "parent_benchmark_id") else {}
+        ),
         preferred_metrics=dict(con.execute(
             "SELECT id, preferred_metric_id FROM benchmark_catalog"
         ).fetchall()),
