@@ -923,6 +923,7 @@ def test_workflow_env_carries_no_hardcoded_followed_revisions(sync_workflow):
             assert name not in step.get("env", {})
     assert set(env) == {
         "HF_TARGET_DATASET",
+        "EEE_VALIDATION_WORKERS",
         "EEE_INCLUDE_PRIVATE",
         "EEE_PRIVATE_REVISION",
         "BENCHMARK_METADATA_REVISION",

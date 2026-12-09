@@ -54,6 +54,16 @@ def test_batched_load_matches_single_table_load(tmp_path, monkeypatch):
         con_batched.execute("DESCRIBE eee_raw").fetchall()
 
 
+def test_parallel_batches_keep_requested_config_order_across_an_empty_source(tmp_path, monkeypatch):
+    root = _corpus(tmp_path, monkeypatch)
+    monkeypatch.setenv("EEE_VALIDATION_WORKERS", "3")
+    monkeypatch.setenv("CANONICALISE_BATCH_ROWS", "1")
+    batches = eee_src.iter_arrow_tables(root, ["b", "c", "a"], hf_token=None)
+    rows = [(cfg, table["evaluation_id"][0].as_py()) for cfg, table in batches]
+    assert rows == [("b", "ev_b1"), ("a", "ev_a1"), ("a", "ev_a2")]
+    assert [(row["config"], row["count"]) for row in eee_src.drop_breakdown()] == [("c", 1)]
+
+
 def test_empty_batches_create_an_empty_typed_table(tmp_path, monkeypatch):
     eee_root = _corpus(tmp_path, monkeypatch)
     con = duckdb.connect()

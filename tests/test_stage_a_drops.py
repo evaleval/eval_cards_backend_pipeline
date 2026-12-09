@@ -140,3 +140,23 @@ def test_drops_reach_snapshot_meta_through_the_stage_a_table():
         {"config": "cfg1", "reason": "read_error:ValueError", "count": 2,
          "first_path": "data/cfg1/a.json"},
     ]
+
+
+def test_parallel_validation_preserves_first_drop_and_record_order(tmp_path, monkeypatch):
+    records = [
+        ("minicfg", "a.json", json.dumps(_conformant_record("ev_a"))),
+        ("minicfg", "b.json", "invalid"),
+        ("minicfg", "c.json", json.dumps(_conformant_record("ev_c"))),
+        ("minicfg", "d.json", "also invalid"),
+    ]
+    write_eee_datastore(tmp_path, records)
+    monkeypatch.setenv("CANONICALISE_BATCH_ROWS", "2")
+    monkeypatch.setenv("EEE_VALIDATION_WORKERS", "2")
+    table = eee_src.load_arrow_table(tmp_path, ["minicfg"], hf_token=None)
+    assert table.column("evaluation_id").to_pylist() == ["ev_a", "ev_c"]
+    assert eee_src.drop_breakdown() == [{
+        "config": "minicfg",
+        "reason": "read_error:JSONDecodeError",
+        "count": 2,
+        "first_path": "data/minicfg/dev/model/b.json",
+    }]

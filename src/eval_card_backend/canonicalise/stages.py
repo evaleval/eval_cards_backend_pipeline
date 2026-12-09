@@ -1748,6 +1748,29 @@ def stage_c_resolve_identities(con) -> None:
     # Identity inputs come from struct dot notation; the typed Arrow loader
     # in `sources.eee.load_arrow_table` guarantees stable STRUCT shapes so
     # JSON-path extraction isn't needed here.
+    # Resolve provenance fields once per distinct input. The canonical-id UDF
+    # stays in the row projection because it also counts misses and exceptions.
+    # Materialize the narrow keys first so the Python UDFs scan a small table
+    # independently of the parallel hash aggregation over the fact rows.
+    con.execute(
+        "CREATE OR REPLACE TEMP TABLE _model_keys AS "
+        "SELECT DISTINCT model_info.id AS model_key, source_config AS config_key "
+        "FROM results_exploded"
+    )
+    con.execute(
+        """
+        CREATE OR REPLACE TEMP TABLE _resolved_models AS
+        SELECT model_key, config_key,
+               resolve_leaf_id(model_key, 'model', config_key) AS model_leaf_id,
+               resolve_inference_platform(model_key, 'model', config_key) AS inference_platform,
+               resolve_protocol_condition(model_key, 'model', config_key) AS model_protocol_condition,
+               resolve_resolution_source(model_key, 'model', config_key) AS resolution_source,
+               resolve_resolution_granularity(model_key, 'model', config_key) AS resolution_granularity,
+               resolve_strategy(model_key, 'model', config_key) AS model_resolution_strategy
+        FROM _model_keys
+        """
+    )
+    con.execute("DROP TABLE _model_keys")
     org_raw_clean = org_display_normalize_sql('source_metadata.source_organization_name')
     resolved_body = f"""(
         WITH raw AS (
@@ -1883,7 +1906,7 @@ def stage_c_resolve_identities(con) -> None:
             WHERE __BATCH_PRED__
         )
         SELECT
-            *,
+            raw.*,
             _model_raw      AS model_raw,
             _benchmark_raw  AS benchmark_raw,
             _metric_raw     AS metric_raw,
@@ -1892,25 +1915,8 @@ def stage_c_resolve_identities(con) -> None:
             NULLIF(_harness_raw, '') AS harness_raw,
 
             resolve_canonical_id(_model_raw,     'model',     source_config) AS model_id,
-            -- `model_leaf_id` is the matched canonical BEFORE any
-            -- root-collapse. Identical to `model_id` for non-snapshot
-            -- ids; for dated snapshots that collapse to a family
-            -- pointer (e.g. `Olmo-3-1125-32B` → root `olmo-3-32b`),
-            -- it carries the snapshot canonical so Stage J can read
-            -- per-snapshot release_date via leaf-coalesce.
-            resolve_leaf_id(_model_raw,          'model',     source_config) AS model_leaf_id,
-            -- Model-resolution-rework per-row provenance, threaded from the
-            -- resolver's ResolutionResult (in-process path-dep). Each
-            -- carries the serving platform / how this id was minted / what
-            -- granularity it resolved at, surfaced per warehouse row.
-            resolve_inference_platform(_model_raw,     'model', source_config) AS inference_platform,
-            -- The effort tier, thinking-token budget and evaluation setup a
-            -- source welds onto the model name (`o1-2024-12-17-low`,
-            -- `…-thinking-16k`, `…-w-tools`). The resolver reads them off the
-            -- raw id; Stage D records them as the row's protocol point.
-            resolve_protocol_condition(_model_raw,     'model', source_config) AS model_protocol_condition,
-            resolve_resolution_source(_model_raw,      'model', source_config) AS resolution_source,
-            resolve_resolution_granularity(_model_raw, 'model', source_config) AS resolution_granularity,
+            m.model_leaf_id, m.inference_platform, m.model_protocol_condition,
+            m.resolution_source, m.resolution_granularity,
             -- The row's own stated dataset (`source_data.dataset_name`) scopes
             -- its name: `Safety` in a RewardBench 2 row is RewardBench 2's
             -- Safety even in a folder that also holds RewardBench records.
@@ -1921,7 +1927,7 @@ def stage_c_resolve_identities(con) -> None:
             resolve_canonical_id(_org_raw,       'org',       source_config) AS org_id,
             resolve_canonical_id(NULLIF(_harness_raw, ''), 'harness', source_config) AS harness_id,
 
-            resolve_strategy(_model_raw,     'model',     source_config) AS model_resolution_strategy,
+            m.model_resolution_strategy,
             CASE WHEN _benchmark_id_dataset IS DISTINCT FROM COALESCE(_benchmark_id_structured,
                           resolve_canonical_id(_benchmark_raw, 'benchmark', source_config))
                       AND _benchmark_id_dataset IS NOT NULL
@@ -1936,6 +1942,9 @@ def stage_c_resolve_identities(con) -> None:
             resolve_strategy(_org_raw,       'org',       source_config) AS org_resolution_strategy,
             resolve_strategy(NULLIF(_harness_raw, ''), 'harness', source_config) AS harness_resolution_strategy
         FROM raw
+        JOIN _resolved_models m
+          ON m.model_key IS NOT DISTINCT FROM raw._model_raw
+         AND m.config_key IS NOT DISTINCT FROM raw.source_config
     )"""
     # Resolver UDFs over the wide exploded rows, one source-config batch at
     # a time; the cross-record passes below (slice promotion, folds,
@@ -1948,6 +1957,8 @@ def stage_c_resolve_identities(con) -> None:
         lambda pred: f"SELECT {resolved_cols} FROM {resolved_body.replace('__BATCH_PRED__', pred)}",
         source_table="results_exploded", key_col="source_record_path",
     )
+
+    con.execute("DROP TABLE _resolved_models")
 
     # v2-style slice promotion: for dot-notation aggregator records
     # (llm-stats, artificial-analysis, vals-ai, openeval) whose row-level

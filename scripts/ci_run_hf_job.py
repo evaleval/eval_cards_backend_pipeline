@@ -1,7 +1,7 @@
 """CI orchestrator: run canonicalisation + publish inside a Hugging Face Job.
 
 Submits a Hugging Face Job on higher-memory CPU hardware (default `cpu-xl`,
-32 vCPU / 124 GB RAM; configurable via `HF_JOB_FLAVOR` up to `cpu-performance`
+16 vCPU / 124 GB RAM; configurable via `HF_JOB_FLAVOR` up to `cpu-performance`
 256 GB as the corpus grows), streams its logs live, extracts
 `snapshot_meta.json` back into `warehouse/hf-job/snapshot_meta.json` for
 downstream GitHub Actions steps (`Summarise collection adapter accounting`,
@@ -11,6 +11,7 @@ remote job if this process receives SIGINT/SIGTERM.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
 import base64
 import json
 import os
@@ -27,24 +28,10 @@ DEFAULT_NAMESPACE = "evaleval"
 DEFAULT_FLAVOR = "cpu-xl"
 DEFAULT_TIMEOUT = "2h"
 
-# Safe DuckDB memory limit per HF CPU flavor (leaves headroom for Python/Arrow/OS).
-FLAVOR_MEMORY_LIMITS: dict[str, str] = {
-    "cpu-basic": "10GB",
-    "cpu-upgrade": "22GB",
-    "cpu-xl": "90GB",
-    "cpu-performance": "180GB",
-}
-
 META_BEGIN = "::EVALCARD_SNAPSHOT_META_B64_BEGIN::"
 META_END = "::EVALCARD_SNAPSHOT_META_B64_END::"
 
 TERMINAL_STAGES = {"COMPLETED", "ERROR", "CANCELED", "CANCELLED", "DELETED"}
-
-
-def memory_limit_for_flavor(flavor: str, explicit: str | None = None) -> str:
-    if explicit and explicit.strip():
-        return explicit.strip()
-    return FLAVOR_MEMORY_LIMITS.get(flavor, "22GB")
 
 
 def build_bootstrap_command(entrypoint_script: str) -> list[str]:
@@ -58,7 +45,7 @@ def build_bootstrap_command(entrypoint_script: str) -> list[str]:
     ]
 
 
-def build_job_env(*, publish: bool, flavor: str, environ: dict[str, str]) -> dict[str, str]:
+def build_job_env(*, publish: bool, environ: dict[str, str]) -> dict[str, str]:
     required = ("EEE_REVISION", "ENTITY_REGISTRY_REVISION", "RESOLVER_REF")
     missing = [name for name in required if not environ.get(name)]
     if missing:
@@ -79,35 +66,36 @@ def build_job_env(*, publish: bool, flavor: str, environ: dict[str, str]) -> dic
         "EEE_PRIVATE_REVISION": environ.get("EEE_PRIVATE_REVISION", ""),
         "BENCHMARK_METADATA_REVISION": environ.get("BENCHMARK_METADATA_REVISION", ""),
         "EEE_DATAFIX": environ.get("EEE_DATAFIX", "1"),
-        "CANONICALISE_MEMORY_LIMIT": memory_limit_for_flavor(
-            flavor, environ.get("CANONICALISE_MEMORY_LIMIT")
-        ),
+        **{key: environ[key] for key in (
+            "EEE_VALIDATION_WORKERS", "CANONICALISE_MEMORY_LIMIT", "CANONICALISE_DUCKDB_THREADS"
+        ) if environ.get(key)},
         "CANONICALISE_BATCH_ROWS": environ.get("CANONICALISE_BATCH_ROWS", "200000"),
         "PUBLISH": "1" if publish else "0",
         "ALLOW_SNAPSHOT_SHRINK": environ.get("ALLOW_SNAPSHOT_SHRINK", "0"),
     }
 
 
-def extract_snapshot_meta(lines: list[str]) -> dict[str, Any] | None:
-    """Decode the base64 `snapshot_meta.json` block emitted by the entrypoint."""
-    capturing = False
-    chunks: list[str] = []
-    for raw in lines:
-        line = raw.strip()
-        if line == META_BEGIN:
-            capturing = True
-            chunks = []
-            continue
-        if line == META_END:
-            capturing = False
-            continue
-        if capturing and line:
-            chunks.append(line)
-    if not chunks:
-        return None
-    decoded = base64.b64decode("".join(chunks)).decode("utf-8")
-    parsed = json.loads(decoded)
-    return parsed if isinstance(parsed, dict) else None
+def extract_snapshot_meta(lines: Iterable[str], *, echo: bool = False) -> dict[str, Any] | None:
+    """Decode a complete metadata block and optionally relay ordinary job output."""
+    chunks: list[str] | None = None
+    meta = None
+    for entry in lines:
+        for line in entry.splitlines():
+            marker = line.strip()
+            if marker == META_BEGIN:
+                chunks = []
+            elif marker == META_END:
+                if chunks:
+                    parsed = json.loads(base64.b64decode("".join(chunks), validate=True))
+                    if not isinstance(parsed, dict):
+                        raise ValueError("snapshot metadata must be a JSON object")
+                    meta = parsed
+                chunks = None
+            elif chunks is not None:
+                chunks.append(marker)
+            elif echo:
+                print(line, flush=True)
+    return meta
 
 
 def write_step_summary(
@@ -151,7 +139,7 @@ def run_sync_on_hf_job(
     if not hf_token:
         raise ValueError("HF_TOKEN is required to launch a Hugging Face Job")
 
-    env = build_job_env(publish=publish, flavor=flavor, environ=environ)
+    env = build_job_env(publish=publish, environ=environ)
     command = build_bootstrap_command(entrypoint_path.read_text(encoding="utf-8"))
 
     job = api.run_job(
@@ -174,7 +162,7 @@ def run_sync_on_hf_job(
         job_id=job_id,
         job_url=job_url,
         flavor=flavor,
-        memory_limit=env["CANONICALISE_MEMORY_LIMIT"],
+        memory_limit=env.get("CANONICALISE_MEMORY_LIMIT", "auto"),
         publish=publish,
     )
 
@@ -200,20 +188,13 @@ def run_sync_on_hf_job(
         # Running outside the main thread (e.g. inside a test harness).
         prev_int = prev_term = None
 
-    captured_lines: list[str] = []
+    meta = None
     try:
         try:
-            for line in api.fetch_job_logs(job_id=job_id, namespace=namespace):
-                text = line.rstrip("\r\n")
-                captured_lines.append(text)
-                if not text.startswith(META_BEGIN) and not text.startswith(META_END):
-                    # Avoid flooding Actions logs with the base64 blob itself.
-                    if not (
-                        captured_lines
-                        and META_BEGIN in captured_lines
-                        and META_END not in captured_lines
-                    ):
-                        print(text, flush=True)
+            meta = extract_snapshot_meta(
+                api.fetch_job_logs(job_id=job_id, namespace=namespace, follow=True),
+                echo=True,
+            )
         except Exception as exc:  # noqa: BLE001
             print(
                 f"[ci_run_hf_job] log stream ended early ({type(exc).__name__}: {exc}); "
@@ -236,7 +217,14 @@ def run_sync_on_hf_job(
         if prev_term is not None:
             signal.signal(signal.SIGTERM, prev_term)
 
-    meta = extract_snapshot_meta(captured_lines)
+    if meta is None:
+        try:
+            meta = extract_snapshot_meta(
+                api.fetch_job_logs(job_id=job_id, namespace=namespace, follow=False)
+            )
+        except Exception as exc:
+            print(f"[ci_run_hf_job] could not recover metadata from the completed log: {exc}",
+                  file=sys.stderr, flush=True)
     if meta is not None:
         meta_output_path.parent.mkdir(parents=True, exist_ok=True)
         meta_output_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
@@ -252,6 +240,11 @@ def run_sync_on_hf_job(
             file=sys.stderr,
             flush=True,
         )
+        return 1
+
+    if meta is None:
+        print(f"[ci_run_hf_job] HF Job completed but its snapshot metadata is missing: {job_url}",
+              file=sys.stderr, flush=True)
         return 1
 
     print(f"[ci_run_hf_job] HF Job {job_id} completed successfully.", flush=True)

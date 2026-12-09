@@ -19,6 +19,8 @@ import logging
 import re
 from typing import Iterable
 
+import pyarrow as pa
+
 log = logging.getLogger(__name__)
 
 
@@ -480,7 +482,9 @@ def compute_overrides(con) -> int:
     #       → use that canonical (the llm-stats / per-record-distinct-ds_name
     #       case where v3's clean_eval_name path mishandles the source-prefixed
     #       evaluation_name).
-    overrides: list[tuple[str, int, str]] = []
+    paths: list[str] = []
+    indices: list[int] = []
+    canonical_ids: list[str] = []
     for row_key, bucket_key, slice_candidate in row_records:
         cand = candidates[bucket_key]
         folder = bucket_key[0]
@@ -498,23 +502,35 @@ def compute_overrides(con) -> int:
         if override is None and cand["ds_canonical"]:
             override = cand["ds_canonical"]
         if override:
-            overrides.append((*row_key, override))
+            path, idx = row_key
+            paths.append(path)
+            indices.append(idx)
+            canonical_ids.append(override)
 
     con.execute(
         "CREATE OR REPLACE TEMP TABLE slice_promotion_overrides "
         "(source_record_path VARCHAR, result_idx BIGINT, "
         "canonical_id VARCHAR)"
     )
-    if overrides:
-        con.executemany(
-            "INSERT INTO slice_promotion_overrides VALUES (?, ?, ?)",
-            overrides,
-        )
+    if paths:
+        arrow = pa.table({
+            "source_record_path": paths,
+            "result_idx": pa.array(indices, type=pa.int64()),
+            "canonical_id": canonical_ids,
+        })
+        con.register("_slice_overrides_arrow", arrow)
+        try:
+            con.execute(
+                "INSERT INTO slice_promotion_overrides BY NAME "
+                "SELECT * FROM _slice_overrides_arrow"
+            )
+        finally:
+            con.unregister("_slice_overrides_arrow")
     log.info(
         "slice_promotion: %d candidate buckets, %d promoted, %d row overrides",
-        len(candidates), len(promoted_buckets), len(overrides),
+        len(candidates), len(promoted_buckets), len(paths),
     )
-    return len(overrides)
+    return len(paths)
 
 
 def apply_overrides(con) -> int:

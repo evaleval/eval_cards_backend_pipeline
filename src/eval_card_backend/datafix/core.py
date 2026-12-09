@@ -348,6 +348,14 @@ class DatafixSummary:
             fix_id, _, name = key.partition(":")
             self._counters.setdefault(fix_id, Counter())[name] += value
 
+    def merge(self, other: DatafixSummary) -> None:
+        """Combine disjoint chunks of a live Stage A pass before reporting."""
+        self._ran.update(other._ran)
+        for fix_id, counts in other._counters.items():
+            self._counters.setdefault(fix_id, Counter()).update(counts)
+        for fix_id, counts in other._by_config.items():
+            self._by_config.setdefault(fix_id, Counter()).update(counts)
+
     def restore(self, payload: dict[str, Any]) -> None:
         """Adopt a summary persisted by an earlier run's Stage A.
 
