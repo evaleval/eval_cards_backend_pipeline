@@ -124,8 +124,7 @@ PY
 export EEE_LOCAL_DATASET_DIR="$EEE_DIR"
 export EEE_REFRESH_SNAPSHOT=0
 
-echo "[hf-job] starting canonicalise (CANONICALISE_MEMORY_LIMIT=${CANONICALISE_MEMORY_LIMIT:-unset})"
-uv run eval-card-backend canonicalise --warehouse warehouse
+uv run python scripts/hf_canonicalise.py --warehouse warehouse
 
 SNAPSHOT_META="$(find warehouse -mindepth 2 -maxdepth 2 -name snapshot_meta.json -print -quit)"
 if [ -z "$SNAPSHOT_META" ]; then

@@ -56,14 +56,6 @@ BASE_ENV = {
 }
 
 
-def test_memory_limit_scales_by_flavor_and_honours_explicit_override():
-    assert runner.memory_limit_for_flavor("cpu-basic") == "10GB"
-    assert runner.memory_limit_for_flavor("cpu-upgrade") == "22GB"
-    assert runner.memory_limit_for_flavor("cpu-xl") == "90GB"
-    assert runner.memory_limit_for_flavor("cpu-performance") == "180GB"
-    assert runner.memory_limit_for_flavor("cpu-upgrade", "16GB") == "16GB"
-
-
 def test_run_sync_on_hf_job_streams_logs_extracts_meta_and_writes_summary(tmp_path):
     meta_payload = {"snapshot_id": "2026-12-08T18-00-00Z", "row_counts": {"eee_records": 100}}
     meta_b64 = base64.b64encode(json.dumps(meta_payload).encode()).decode()
@@ -103,7 +95,7 @@ def test_run_sync_on_hf_job_streams_logs_extracts_meta_and_writes_summary(tmp_pa
     assert call["namespace"] == "evaleval"
     assert call["secrets"] == {"HF_TOKEN": "hf_test_secret"}
     assert "HF_TOKEN" not in call["env"]
-    assert call["env"]["CANONICALISE_MEMORY_LIMIT"] == "90GB"
+    assert "CANONICALISE_MEMORY_LIMIT" not in call["env"]
     assert call["env"]["PUBLISH"] == "1"
     assert call["env"]["EEE_VALIDATION_WORKERS"] == "4"
     assert json.loads(meta_out.read_text(encoding="utf-8")) == meta_payload
@@ -136,7 +128,7 @@ def test_run_sync_on_hf_job_returns_nonzero_on_error_stage(tmp_path):
 
 def test_build_job_env_requires_resolved_revisions():
     with pytest.raises(ValueError, match="EEE_REVISION"):
-        runner.build_job_env(publish=True, flavor="cpu-upgrade", environ={})
+        runner.build_job_env(publish=True, environ={})
 
 
 @pytest.mark.parametrize("complete_archive", [True, False])

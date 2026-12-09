@@ -60,12 +60,13 @@ import tarfile
 import tempfile
 import threading
 import time
-from collections import Counter, deque
+from collections import Counter, defaultdict, deque
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from datetime import datetime, timezone
 from functools import lru_cache, partial
-from itertools import islice
+from itertools import groupby, islice
 from multiprocessing import get_context
+from operator import itemgetter
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
@@ -960,33 +961,44 @@ def iter_arrow_tables(
     if batch_size < 1:
         raise ValueError("CANONICALISE_BATCH_ROWS must be positive")
     parallel = workers > 1 and eee_root is not None
-    # Spawn clean workers: the parent can already have DuckDB and Arrow threads.
-    pool = None
-    if parallel:
-        pool = ProcessPoolExecutor(workers, mp_context=get_context("spawn"))
-    try:
+    configs = tuple(configs)
+    if not configs:
+        return
+    paths_by_config: dict[str, list[str]] = defaultdict(list)
+    paths = _local_paths(eee_root) if eee_root is not None else _remote_paths(hf_token)
+    for path in paths:
+        paths_by_config[_config_of(path)].append(path)
+
+    def chunks():
+        chunk_size = min(512, batch_size) if parallel else batch_size
         for cfg in configs:
-            paths = list_json_files(cfg, eee_root, hf_token)
-            log.info("Stage A: loading config %s (%d records) …", cfg, len(paths))
-            chunk_size = min(512, batch_size) if parallel else batch_size
-            chunks = (paths[i:i + chunk_size] for i in range(0, len(paths), chunk_size))
-            read_chunk = partial(
-                _load_record_chunk, eee_root, hf_token if eee_root is None else None,
-                cfg, datafix_enabled,
-            )
-            if pool is None:
-                results = map(read_chunk, chunks)
-            else:
-                results = _ordered_worker_results(pool, read_chunk, chunks, workers)
+            files = sorted(paths_by_config[cfg])
+            log.info("Stage A: loading config %s (%d records) …", cfg, len(files))
+            for i in range(0, len(files), chunk_size):
+                yield cfg, files[i:i + chunk_size]
+
+    read_chunk = partial(_load_record_chunk, eee_root,
+                         hf_token if eee_root is None else None, datafix_enabled)
+    pool = None
+    try:
+        if parallel:
+            # Each validator is already a process. Avoid an Arrow pool per core
+            # inside each one; DuckDB and Arrow in the parent keep their own limits.
+            pool = ProcessPoolExecutor(workers, mp_context=get_context("spawn"),
+                                       initializer=pa.set_cpu_count, initargs=(1,))
+            results = _ordered_worker_results(pool, read_chunk, chunks(), workers)
+        else:
+            results = map(read_chunk, chunks())
+        for cfg, batches in groupby(results, key=itemgetter(0)):
             kept = 0
-            for table, summary, drops in results:
+            for _, table, summary, drops in batches:
                 accounting.merge(summary)
                 for reason, path, detail in drops:
                     _record_drop(cfg, reason, path, detail)
                 if table.num_rows:
                     kept += table.num_rows
                     yield cfg, table
-            log.info("Stage A: %s done — kept %d / %d", cfg, kept, len(paths))
+            log.info("Stage A: %s done — kept %d / %d", cfg, kept, len(paths_by_config[cfg]))
     finally:
         if pool is not None:
             pool.shutdown(cancel_futures=True)
@@ -1005,8 +1017,8 @@ def _ordered_worker_results(pool, read_chunk, chunks, workers):
 
 
 def _load_record_chunk(
-    eee_root: Path | None, hf_token: str | None, cfg: str,
-    datafix_enabled: bool, paths: list[str],
+    eee_root: Path | None, hf_token: str | None, datafix_enabled: bool,
+    chunk: tuple[str, list[str]],
 ):
     from pydantic import ValidationError
 
@@ -1016,6 +1028,7 @@ def _load_record_chunk(
 
     base_schema, table_schema = _arrow_table_schema()
     accounting = datafix.DatafixSummary()
+    cfg, paths = chunk
     apply_datafix = datafix_enabled and datafix.covers(cfg)
     rows = []
     drops = []
@@ -1073,4 +1086,4 @@ def _load_record_chunk(
             f"pyarrow cast failed on {len(rows)} validated records "
             f"of config {cfg}: {type(exc).__name__}: {exc}"
         ) from exc
-    return table, accounting, drops
+    return cfg, table, accounting, drops

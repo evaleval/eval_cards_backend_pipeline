@@ -1,7 +1,7 @@
 """CI orchestrator: run canonicalisation + publish inside a Hugging Face Job.
 
 Submits a Hugging Face Job on higher-memory CPU hardware (default `cpu-xl`,
-32 vCPU / 124 GB RAM; configurable via `HF_JOB_FLAVOR` up to `cpu-performance`
+16 vCPU / 124 GB RAM; configurable via `HF_JOB_FLAVOR` up to `cpu-performance`
 256 GB as the corpus grows), streams its logs live, extracts
 `snapshot_meta.json` back into `warehouse/hf-job/snapshot_meta.json` for
 downstream GitHub Actions steps (`Summarise collection adapter accounting`,
@@ -28,24 +28,10 @@ DEFAULT_NAMESPACE = "evaleval"
 DEFAULT_FLAVOR = "cpu-xl"
 DEFAULT_TIMEOUT = "2h"
 
-# Safe DuckDB memory limit per HF CPU flavor (leaves headroom for Python/Arrow/OS).
-FLAVOR_MEMORY_LIMITS: dict[str, str] = {
-    "cpu-basic": "10GB",
-    "cpu-upgrade": "22GB",
-    "cpu-xl": "90GB",
-    "cpu-performance": "180GB",
-}
-
 META_BEGIN = "::EVALCARD_SNAPSHOT_META_B64_BEGIN::"
 META_END = "::EVALCARD_SNAPSHOT_META_B64_END::"
 
 TERMINAL_STAGES = {"COMPLETED", "ERROR", "CANCELED", "CANCELLED", "DELETED"}
-
-
-def memory_limit_for_flavor(flavor: str, explicit: str | None = None) -> str:
-    if explicit and explicit.strip():
-        return explicit.strip()
-    return FLAVOR_MEMORY_LIMITS.get(flavor, "22GB")
 
 
 def build_bootstrap_command(entrypoint_script: str) -> list[str]:
@@ -59,7 +45,7 @@ def build_bootstrap_command(entrypoint_script: str) -> list[str]:
     ]
 
 
-def build_job_env(*, publish: bool, flavor: str, environ: dict[str, str]) -> dict[str, str]:
+def build_job_env(*, publish: bool, environ: dict[str, str]) -> dict[str, str]:
     required = ("EEE_REVISION", "ENTITY_REGISTRY_REVISION", "RESOLVER_REF")
     missing = [name for name in required if not environ.get(name)]
     if missing:
@@ -80,10 +66,9 @@ def build_job_env(*, publish: bool, flavor: str, environ: dict[str, str]) -> dic
         "EEE_PRIVATE_REVISION": environ.get("EEE_PRIVATE_REVISION", ""),
         "BENCHMARK_METADATA_REVISION": environ.get("BENCHMARK_METADATA_REVISION", ""),
         "EEE_DATAFIX": environ.get("EEE_DATAFIX", "1"),
-        "EEE_VALIDATION_WORKERS": environ.get("EEE_VALIDATION_WORKERS") or "1",
-        "CANONICALISE_MEMORY_LIMIT": memory_limit_for_flavor(
-            flavor, environ.get("CANONICALISE_MEMORY_LIMIT")
-        ),
+        **{key: environ[key] for key in (
+            "EEE_VALIDATION_WORKERS", "CANONICALISE_MEMORY_LIMIT", "CANONICALISE_DUCKDB_THREADS"
+        ) if environ.get(key)},
         "CANONICALISE_BATCH_ROWS": environ.get("CANONICALISE_BATCH_ROWS", "200000"),
         "PUBLISH": "1" if publish else "0",
         "ALLOW_SNAPSHOT_SHRINK": environ.get("ALLOW_SNAPSHOT_SHRINK", "0"),
@@ -154,7 +139,7 @@ def run_sync_on_hf_job(
     if not hf_token:
         raise ValueError("HF_TOKEN is required to launch a Hugging Face Job")
 
-    env = build_job_env(publish=publish, flavor=flavor, environ=environ)
+    env = build_job_env(publish=publish, environ=environ)
     command = build_bootstrap_command(entrypoint_path.read_text(encoding="utf-8"))
 
     job = api.run_job(
@@ -177,7 +162,7 @@ def run_sync_on_hf_job(
         job_id=job_id,
         job_url=job_url,
         flavor=flavor,
-        memory_limit=env["CANONICALISE_MEMORY_LIMIT"],
+        memory_limit=env.get("CANONICALISE_MEMORY_LIMIT", "auto"),
         publish=publish,
     )
 
