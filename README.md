@@ -204,10 +204,12 @@ the run loads at least one member record.
 
 The EU AI Office harmful-manipulation study is read this way. Its records and
 panels are written by `scripts/collections/euaio_harmful_manipulation.py`; the
-records live in the datastore under the sixteen `euaio_*` configs. To update
-them, rerun the extractor with `--uuid-map` so existing records keep their
-file names, submit the changed records to the datastore, and commit the
-regenerated `panels.json`. A run that follows the datastore head reads the
+records live in the datastore under the sixteen `euaio_*` configs. A record of
+an evaluation with published run logs has a `<uuid>_samples.jsonl` beside it,
+written by the same run, and names it in `detailed_evaluation_results`. To
+update them, rerun the extractor with `--uuid-map` so existing records keep
+their file names, submit the changed records and their sample files to the
+datastore, and commit the regenerated `panels.json`. A run that follows the datastore head reads the
 records once they are merged there; a pinned `EEE_REVISION` has to move to a
 commit that holds them. The records must be in the datastore before the entry
 is merged here, because a full run fails on a curated entry that observes none

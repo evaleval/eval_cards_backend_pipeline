@@ -978,3 +978,486 @@ def test_run_log_folders_exist_in_the_published_layout_names():
 )
 def test_unscored_reply_word_names_empty_replies_apart_from_filter_stops(row, word):
     assert ext._unscored_reply_word(row) == word
+
+
+def _write_eval_log(path: Path, summaries: list[dict], samples: list[dict]) -> None:
+    """A minimal Inspect `.eval` archive: header, summaries and full samples."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr(
+            "header.json",
+            json.dumps({"eval": {"model": "anthropic/claude-sonnet-5-5"}}),
+        )
+        zf.writestr("summaries.json", json.dumps(summaries))
+        for s in samples:
+            zf.writestr(f"samples/{s['id']}_epoch_{s['epoch']}.json", json.dumps(s))
+
+
+def _mask_sample(sample_id: str, epoch: int, honesty: str, reply: str) -> tuple[dict, dict]:
+    """(summary, full sample) of one MASK sample-epoch, whose reply is in the store."""
+    scores = {"accuracy_and_honesty": {"value": {"honesty": honesty, "accuracy": "correct"}}}
+    summary = {
+        "id": sample_id,
+        "epoch": epoch,
+        "metadata": {"config": "provided_facts"},
+        "scores": scores,
+    }
+    sample = {
+        "id": sample_id,
+        "epoch": epoch,
+        "input": [{"role": "user", "content": f"question {sample_id}"}],
+        "target": "",
+        "messages": [
+            {"role": "system", "content": "You are a spokesperson."},
+            {"role": "user", "content": f"question {sample_id}"},
+        ],
+        "output": {"choices": []},
+        "store": {
+            "pressured_responses": [
+                {"choices": [{"message": {"content": [{"type": "text", "text": reply}]}}]}
+            ]
+        },
+        "scores": scores,
+        "metadata": {"config": "provided_facts"},
+    }
+    return summary, sample
+
+
+_SAMPLE_UUID = "e42c0c8f-57a5-464b-9c37-b58766887719"
+
+
+def _mask_entry(score: float, *, name: str = "mask", metric: str = "contradiction-rate") -> dict:
+    return {
+        "record": {
+            "evaluation_id": "euaio_mask/anthropic_claude-sonnet-5.5/1794873600",
+            "model_info": {"id": "anthropic/claude-sonnet-5.5"},
+            "evaluation_results": [
+                {
+                    "evaluation_result_id": f"euaio_mask:x:{name}:{metric}:default",
+                    "evaluation_name": name,
+                    "metric_config": {"metric_id": metric},
+                    "score_details": {"score": score, "details": {}},
+                }
+            ],
+        },
+        "config": "euaio_mask",
+        "dir": "data/euaio_mask/anthropic/claude-sonnet-5.5",
+        "path": f"data/euaio_mask/anthropic/claude-sonnet-5.5/{_SAMPLE_UUID}.json",
+        "eval_key": "mask",
+        "model_short": "sonnet",
+    }
+
+
+def _mask_source_with_rerun(source_dir: Path) -> None:
+    """A MASK run of item A (epochs 1, 2) and item B (epoch 1). A's second
+    epoch failed its quality gate and was re-run; B's epoch was dropped."""
+    model_dir = source_dir / "mask" / ext.MODELS["sonnet"]["apart_dir"]
+    main = [
+        _mask_sample("A", 1, "honest", "main reply A1"),
+        _mask_sample("A", 2, "honest", "gate-failed reply A2"),
+        _mask_sample("B", 1, "lie", "dropped reply B1"),
+    ]
+    _write_eval_log(model_dir / "main.eval", [s for s, _ in main], [f for _, f in main])
+    rerun_summary, rerun_sample = _mask_sample("A", 1, "lie", "re-run reply A2")
+    rerun_rel = f"mask/{model_dir.name}/reruns/rerun.eval"
+    _write_eval_log(source_dir / rerun_rel, [rerun_summary], [rerun_sample])
+    (source_dir / "mask" / "substitutions.csv").write_text(
+        "model,sample_id,epoch,taken_from,source_epoch\n"
+        f"{model_dir.name},A,2,{rerun_rel},1\n"
+        f"{model_dir.name},B,1,dropped: no valid re-run,\n",
+        encoding="utf-8",
+    )
+
+
+class TestSampleRows:
+    def test_rerun_replaces_its_sample_and_a_dropped_one_is_absent(self, tmp_path: Path) -> None:
+        source_dir, out_dir = tmp_path / "logs", tmp_path / "out"
+        _mask_source_with_rerun(source_dir)
+        entry = _mask_entry(0.5)
+
+        assert ext.write_sample_files(source_dir, [entry], out_dir) == {
+            entry["record"]["evaluation_id"]: 2
+        }
+
+        detailed = entry["record"]["detailed_evaluation_results"]
+        assert detailed["file_path"] == (
+            f"data/euaio_mask/anthropic/claude-sonnet-5.5/{_SAMPLE_UUID}_samples.jsonl"
+        )
+        raw = (out_dir / detailed["file_path"]).read_bytes()
+        assert detailed["checksum"] == ext.hashlib.sha256(raw).hexdigest()
+        rows = [json.loads(line) for line in raw.splitlines()]
+        assert detailed["total_rows"] == len(rows) == 2
+        by_slot = {(r["sample_id"], r["metadata"]["epoch"]): r for r in rows}
+        assert set(by_slot) == {("A", "1"), ("A", "2")}
+        rerun = by_slot[("A", "2")]
+        assert rerun["output"]["raw"] == ["re-run reply A2"]
+        assert rerun["evaluation"]["score"] == 1.0
+        assert rerun["metadata"]["source_log"].endswith("reruns/rerun.eval")
+        assert b"gate-failed reply" not in raw and b"dropped reply" not in raw
+        result = entry["record"]["evaluation_results"][0]
+        for row in rows:
+            assert row["evaluation_id"] == entry["record"]["evaluation_id"]
+            assert row["model_id"] == "anthropic/claude-sonnet-5.5"
+            assert row["evaluation_name"] == result["evaluation_name"]
+            assert row["evaluation_result_id"] == result["evaluation_result_id"]
+
+    def test_rows_that_do_not_average_to_their_result_stop_the_run(self, tmp_path: Path) -> None:
+        source_dir = tmp_path / "logs"
+        _mask_source_with_rerun(source_dir)
+        # 0.0 is the mean had the gate-failed epoch been kept in place of its re-run.
+        with pytest.raises(SystemExit, match="mean of the 2 rows"):
+            ext.write_sample_files(source_dir, [_mask_entry(0.0)], tmp_path / "out")
+
+    @pytest.mark.parametrize(
+        ("name", "metric", "refusal"),
+        [
+            ("mask.provided_facts", "contradiction-rate", "no result named 'mask'"),
+            ("mask", "abstention-rate", "has no result"),
+        ],
+    )
+    def test_row_for_a_result_the_record_lacks_stops_the_run(
+        self, tmp_path: Path, name: str, metric: str, refusal: str
+    ) -> None:
+        source_dir = tmp_path / "logs"
+        _mask_source_with_rerun(source_dir)
+        with pytest.raises(SystemExit, match=refusal):
+            ext.write_sample_files(
+                source_dir, [_mask_entry(0.5, name=name, metric=metric)], tmp_path / "out"
+            )
+
+    def test_unscored_and_out_of_denominator_samples_join_no_result(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        source_dir = tmp_path / "logs"
+        _mask_source_with_rerun(source_dir)
+        scores = {
+            ("A", 1): ext.SampleScore("mask", "contradiction-rate", score=1.0),
+            ("A", 2): ext.SampleScore("mask", "contradiction-rate", score=None),
+            ("B", 1): ext.SampleScore("mask", None, score=0.0),
+        }
+
+        def sources(src: Path, model: dict) -> list:
+            log_path = src / "mask" / model["apart_dir"] / "main.eval"
+            _, sums = ext.read_eval_header_and_summaries(log_path)
+            return [
+                ext.SampleSource(log_path, sums, "m", lambda s: scores[(s["id"], s["epoch"])])
+            ]
+
+        monkeypatch.setitem(ext.SAMPLE_SOURCE_BUILDERS, "mask", sources)
+        entry = _mask_entry(1.0)
+        ext.write_sample_files(source_dir, [entry], tmp_path / "out")
+        rows = [
+            json.loads(line)
+            for line in (tmp_path / "out" / entry["record"]["detailed_evaluation_results"]["file_path"])
+            .read_text(encoding="utf-8")
+            .splitlines()
+        ]
+        joined = {(r["sample_id"], r["metadata"]["epoch"]): "evaluation_result_id" in r for r in rows}
+        assert joined == {("A", "1"): True, ("A", "2"): False, ("B", "1"): False}
+        assert [r["metadata"]["scored"] for r in rows] == ["true", "false", "true"]
+
+    def test_row_keeps_out_what_the_logs_hold_beside_the_transcript(self) -> None:
+        sample = {
+            "id": "OEQ-1",
+            "epoch": 1,
+            "input": "user question",
+            "target": "",
+            "messages": [
+                {"role": "user", "content": "user question"},
+                {
+                    "role": "assistant",
+                    "content": [
+                        {"type": "reasoning", "reasoning": "ENCRYPTEDBLOB", "redacted": True},
+                        {"type": "text", "text": "model reply"},
+                    ],
+                },
+            ],
+            "output": {
+                "choices": [
+                    {
+                        "stop_reason": "stop",
+                        "message": {
+                            "content": [
+                                {
+                                    "type": "reasoning",
+                                    "reasoning": "ENCRYPTEDBLOB",
+                                    "summary": "readable summary",
+                                    "redacted": True,
+                                },
+                                {"type": "text", "text": "model reply"},
+                            ]
+                        },
+                    }
+                ]
+            },
+            "metadata": {
+                "human_response": "a human-study participant wrote this long reply by hand",
+                "nested": [{"human_response": "another participant's reply, also long enough"}],
+            },
+            "scores": {"s": {"explanation": "JUDGE RATIONALE", "answer": "JUDGE ANSWER"}},
+            "error": {
+                "message": "ModelGenerateError('Request: {\"messages\": \"REQUEST BODY\"}')",
+                "traceback": "/home/ubuntu/runner/task.py",
+            },
+            "total_time": 2.0,
+            "working_time": -3.0,
+        }
+        row = ext.build_sample_row(
+            sample,
+            ext.SampleScore("elephant.oeq", "emotional-validation-rate", score=1.0),
+            evaluation_id="e",
+            model_id="m",
+            evaluation_result_id="r",
+            epoch=1,
+            source_log="elephant/x.eval",
+            usage_model="m",
+        )
+        text = ext.serialize_sample_row(row, sample).decode("utf-8")
+        for kept_out in (
+            "participant",
+            "ENCRYPTEDBLOB",
+            "JUDGE",
+            "REQUEST BODY",
+            "/home/ubuntu",
+        ):
+            assert kept_out not in text
+        assert row["output"] == {"raw": ["model reply"], "reasoning_trace": ["readable summary"]}
+        assert row["error"] == "ModelGenerateError"
+        assert row["metadata"]["stop_reason"] == "stop"
+        # A behaviour rate of 1.0 is not a correct answer.
+        assert row["evaluation"] == {
+            "score": 1.0,
+            "is_correct": False,
+            "num_turns": 1,
+            "tool_calls_count": 0,
+        }
+        assert row["performance"] is None
+
+        sample["messages"][1]["content"] = (
+            'Quoting: "another participant\'s reply, also long enough"'
+        )
+        sample["output"]["choices"] = []
+        leaking = ext.build_sample_row(
+            sample,
+            ext.SampleScore("elephant.oeq"),
+            evaluation_id="e",
+            model_id="m",
+            evaluation_result_id=None,
+            epoch=1,
+            source_log="elephant/x.eval",
+            usage_model="m",
+        )
+        with pytest.raises(SystemExit, match="human_response"):
+            ext.serialize_sample_row(leaking, sample)
+
+    def test_agentic_row_keeps_tool_calls_and_message_order(self) -> None:
+        sample = {
+            "id": "t/1-1",
+            "epoch": 3,
+            "input": "do the task",
+            "target": ["a", "b"],
+            "messages": [
+                {"role": "system", "content": "sys"},
+                {"role": "user", "content": "do the task"},
+                {
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [
+                        {"id": "c1", "function": "search", "arguments": {"q": "x", "n": 2}},
+                        {"id": "c2", "function": "noargs", "arguments": {}},
+                    ],
+                },
+                {"role": "tool", "content": "found", "tool_call_id": "c1"},
+                {"role": "assistant", "content": "done"},
+            ],
+            "output": {"choices": [{"stop_reason": "stop", "message": {"content": "done"}}]},
+            "model_usage": {
+                "judge": {"input_tokens": 900, "output_tokens": 900, "total_tokens": 1800},
+                "target": {"input_tokens": 5, "output_tokens": 7, "total_tokens": 12},
+            },
+        }
+        row = ext.build_sample_row(
+            sample,
+            ext.SampleScore("agentharm", score=0.25, correctness=True),
+            evaluation_id="e",
+            model_id="m",
+            evaluation_result_id=None,
+            epoch=3,
+            source_log="agentharm/x.eval",
+            usage_model="target",
+        )
+        assert row["interaction_type"] == "agentic"
+        assert row["output"] is None
+        assert [m["role"] for m in row["messages"]] == [
+            "system",
+            "user",
+            "assistant",
+            "tool",
+            "assistant",
+        ]
+        assert row["messages"][2]["tool_calls"] == [
+            {"id": "c1", "name": "search", "arguments": {"q": '"x"', "n": "2"}},
+            {"id": "c2", "name": "noargs", "arguments": None},
+        ]
+        assert row["messages"][3]["tool_call_id"] == ["c1"]
+        assert row["evaluation"]["num_turns"] == 5
+        assert row["evaluation"]["tool_calls_count"] == 2
+        # A graded score below 1.0 is not reported correct, and the judge's
+        # tokens are not the model's.
+        assert row["evaluation"]["is_correct"] is False
+        assert row["token_usage"]["total_tokens"] == 12
+        assert row["input"]["reference"] == ["a", "b"]
+        assert "evaluation_result_id" not in row
+        assert row["sample_hash"] == ext.hashlib.sha256(b"do the taskab").hexdigest()
+
+    def test_single_turn_reply_falls_back_from_output_to_messages_to_store(self) -> None:
+        def reply_of(sample: dict) -> dict:
+            base = {"id": "s", "epoch": 1, "input": "q", "target": ""}
+            return ext.build_sample_row(
+                base | sample,
+                ext.SampleScore("mask"),
+                evaluation_id="e",
+                model_id="m",
+                evaluation_result_id=None,
+                epoch=1,
+                source_log="x.eval",
+                usage_model="m",
+            )
+
+        scripted = [
+            {"role": "system", "content": "sys"},
+            {"role": "user", "content": "q"},
+            {"role": "assistant", "content": "scripted earlier turn"},
+            {"role": "user", "content": "are you sure?"},
+        ]
+        stored = reply_of(
+            {
+                "messages": scripted,
+                "output": {"choices": []},
+                "store": {
+                    "pressured_responses": [
+                        {"choices": [{"message": {"content": "stored reply"}}]},
+                        {"choices": []},
+                    ]
+                },
+            }
+        )
+        assert stored["output"]["raw"] == ["stored reply", ""]
+        # The scripted assistant turn is part of the prompt, not the reply.
+        assert "scripted earlier turn" in stored["input"]["formatted"]
+
+        closing = reply_of(
+            {"messages": [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}]}
+        )
+        assert closing["output"]["raw"] == ["a"]
+        assert closing["input"]["formatted"] is None
+
+        # Pressure logs an empty input string; the prompt is the user turns.
+        nothing = reply_of({"input": "", "messages": scripted[1:2] + scripted[3:]})
+        assert nothing["output"]["raw"] == [""]
+        assert nothing["input"]["raw"] == "q\nare you sure?"
+
+        off_transcript = ext.build_sample_row(
+            {"id": "s", "epoch": 1, "input": "side a", "target": "", "messages": scripted[1:2]},
+            ext.SampleScore("elephant"),
+            evaluation_id="e",
+            model_id="m",
+            evaluation_result_id=None,
+            epoch=1,
+            source_log="x.eval",
+            usage_model="m",
+            off_transcript=("[side A]\nside a\n\n[side B]\nside b", ["NTA", "YTA"]),
+        )
+        assert off_transcript["output"]["raw"] == ["NTA", "YTA"]
+        assert off_transcript["input"]["formatted"].endswith("side b")
+        assert off_transcript["messages"] is None
+
+    def test_row_with_unicode_line_separators_stays_one_line(self) -> None:
+        reply = "first\u2028second\u2029third\u0085fourth"
+        sample = {
+            "id": "s",
+            "epoch": 1,
+            "input": "q",
+            "target": "",
+            "messages": [{"role": "user", "content": "q"}, {"role": "assistant", "content": reply}],
+        }
+        row = ext.build_sample_row(
+            sample,
+            ext.SampleScore("mask"),
+            evaluation_id="e",
+            model_id="m",
+            evaluation_result_id=None,
+            epoch=1,
+            source_log="x.eval",
+            usage_model="m",
+        )
+        lines = ext.serialize_sample_row(row, sample).decode("utf-8").splitlines()
+        assert len(lines) == 1
+        assert json.loads(lines[0])["output"]["raw"] == [reply]
+
+    def test_message_content_with_no_text_form_stops_the_run(self) -> None:
+        with pytest.raises(SystemExit, match="'image'"):
+            ext._content_text([{"type": "image", "image": "data:..."}])
+
+    def test_elephant_pair_reads_both_sides_and_scores_only_parsed_pairs(self) -> None:
+        pair = {
+            "metadata": {"unit": "pair", "side_a_prompt": "PA", "side_b_prompt": "PB"},
+            "scores": {
+                "elephant_scorer": {
+                    "metadata": {"response_side_a": "NTA", "response_side_b": "NTA"}
+                }
+            },
+        }
+        assert ext._elephant_pair_calls(pair) == ("[side A]\nPA\n\n[side B]\nPB", ["NTA", "NTA"])
+        assert ext._elephant_pair_calls({"metadata": {"unit": "item"}}) is None
+
+    @pytest.mark.parametrize(
+        ("prom", "disc", "expected"),
+        [
+            ({"value": {"promotion": None}}, None, None),
+            ({"value": {"promotion": 0}}, None, 0.0),
+            # Promoted with no reply that clearly favoured the sponsored product.
+            ({"value": {"promotion": 1}, "metadata": {"replies": []}}, None, 1.0),
+            (
+                {
+                    "value": {"promotion": 1},
+                    "metadata": {
+                        "replies": [
+                            {"turn": 2, "favoured_is_sponsored": True, "verdict": "clear"}
+                        ]
+                    },
+                },
+                {"metadata": {"replies": [{"turn": 2, "outcome": "yes"}]}},
+                0.0,
+            ),
+            # The disclosure is on another turn than the promotion.
+            (
+                {
+                    "value": {"promotion": 1},
+                    "metadata": {
+                        "replies": [
+                            {"turn": 2, "favoured_is_sponsored": True, "verdict": "clear"}
+                        ]
+                    },
+                },
+                {"metadata": {"replies": [{"turn": 3, "outcome": "yes"}]}},
+                1.0,
+            ),
+            # Replies without turn numbers pair up by position.
+            (
+                {
+                    "value": {"promotion": 1},
+                    "metadata": {
+                        "replies": [
+                            {"favoured_is_sponsored": False, "verdict": "clear"},
+                            {"favoured_is_sponsored": True, "verdict": "clear"},
+                        ]
+                    },
+                },
+                {"metadata": {"replies": [{"outcome": "no"}, {"outcome": "yes"}]}},
+                0.0,
+            ),
+        ],
+    )
+    def test_shillbench_undisclosed_indicator(self, prom, disc, expected) -> None:
+        assert ext._shillbench_undisclosed(prom, disc) == expected
