@@ -767,6 +767,7 @@ def derive_metric_meta_udf_body(
     metric_name,
     registry_score_type,
     benchmark_lower_is_better=None,
+    registry_direction=None,
 ) -> dict:
     """DuckDB wrapper for `metric_meta_hotfix.derive_metric_meta`.
 
@@ -785,6 +786,7 @@ def derive_metric_meta_udf_body(
         metric_name,
         registry_score_type=registry_score_type,
         benchmark_lower_is_better=benchmark_lower_is_better,
+        registry_direction=registry_direction,
     )
 
 

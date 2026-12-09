@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 # cache. Bump whenever a stage's cached output gains, loses, or re-types a
 # column, or changes table semantics in a way that makes pre-bump caches unsafe
 # to resume into downstream stages.
-CACHE_SCHEMA_VERSION = 37
+CACHE_SCHEMA_VERSION = 38
 
 _SCHEMA_MARKER = "_cache_schema.json"
 # Which EEE sources the cached tables were built from (private-source toggle
@@ -72,6 +72,7 @@ STAGE_OUTPUTS: dict[str, tuple[str, ...]] = {
         "collection_study_slugs",
         "collection_adapter_accounting",
         "collection_trajectories_raw",
+        "collection_panels_raw",
     ),
     "C": ("results_resolved",),
     "D": ("fact_results_staging", "collection_keys"),
@@ -285,8 +286,9 @@ class StageCache:
         raise RuntimeError(
             f"stage cache at {self._dir} was written with EEE sources "
             f"{found!r}, but this run uses {self.source_state!r} "
-            f"(EEE_INCLUDE_PRIVATE, EEE_PRIVATE_REVISION or "
-            f"EEE_PRIVATE_ALLOW_ZERO_MEMBERS differ). Cached "
+            f"(EEE_INCLUDE_PRIVATE, EEE_PRIVATE_REVISION, "
+            f"EEE_PRIVATE_ALLOW_ZERO_MEMBERS, EEE_INCLUDE_GATED_PRIVATE or "
+            f"EEE_GATED_PRIVATE_REVISION differ). Cached "
             f"tables cannot cross a private-source change. Re-run from Stage A "
             f"or use another snapshot id."
         )

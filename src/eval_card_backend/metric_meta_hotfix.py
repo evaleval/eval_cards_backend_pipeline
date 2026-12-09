@@ -226,6 +226,7 @@ def derive_metric_meta(
     metric_name: str | None,
     registry_score_type: Any = None,
     benchmark_lower_is_better: Any = None,
+    registry_direction: Any = None,
 ) -> dict:
     """Return resolved metric meta for a single fact row.
 
@@ -284,10 +285,21 @@ def derive_metric_meta(
         else:
             _record(field, "default_null_under_unbounded_registry" if unbounded else "default_null")
 
-    # Direction: the benchmark's own override for this metric, then the
-    # registry metric's direction, then the record's declaration, then
-    # higher-is-better. `lower_is_better_source` names the layer that decided.
-    if benchmark_lower_is_better is not None:
+    # Direction: explicit directionless declaration (registry metadata or
+    # record additional_details `direction: "none"`), then the benchmark's own
+    # override for this metric, then the registry metric's direction, then the
+    # record's declaration, then higher-is-better. `lower_is_better_source`
+    # names the layer that decided.
+    eee_additional = eee_metric_config.get("additional_details")
+    eee_direction = (
+        eee_additional.get("direction")
+        if isinstance(eee_additional, dict)
+        else None
+    )
+    if registry_direction == "none" or eee_direction == "none":
+        lower_is_better = None
+        lower_is_better_source = "directionless"
+    elif benchmark_lower_is_better is not None:
         lower_is_better = bool(benchmark_lower_is_better)
         lower_is_better_source = "benchmark"
     elif registry_lower_is_better is not None:

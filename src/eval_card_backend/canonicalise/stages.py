@@ -1986,21 +1986,54 @@ def stage_c_resolve_identities(con) -> None:
 
     _apply_slice_key(con)
 
-    # Collection-synthetic rows are exempt from slice-key minting:
+    # Collection-synthetic rows are exempt from slice-key minting by default:
     # they carry the clean benchmark name as evaluation_name, but other
     # sources' raw strings under the same benchmark would otherwise turn
-    # them into pseudo-slices. Discriminator: manifest membership — after
-    # the Stage B drop, every surviving row with a member evaluation_id is
-    # synthetic.
+    # them into pseudo-slices. Curated collections declaring `slices: explicit`
+    # opt in to keeping slice_key on structured dotted part rows while still
+    # keeping their bare whole rows unsliced.
     collections_src.create_collection_tables(con)
-    con.execute(
-        """
-        UPDATE results_resolved
-        SET slice_key = NULL, slice_name = NULL
-        WHERE evaluation_id IN
-              (SELECT evaluation_id FROM collection_member_ids)
-        """
+    explicit_slice_cids = sorted(
+        cid
+        for cid, entry in collections_src.load_active_curated_for_con(con).items()
+        if entry.get("slices") == "explicit"
     )
+    if explicit_slice_cids:
+        quoted_explicit = ", ".join(
+            "'" + cid.replace("'", "''") + "'" for cid in explicit_slice_cids
+        )
+        con.execute(
+            f"""
+            UPDATE results_resolved
+            SET slice_key = NULL, slice_name = NULL
+            WHERE evaluation_id IN (
+                SELECT evaluation_id FROM collection_member_ids
+                WHERE collection_id NOT IN ({quoted_explicit})
+            )
+            """
+        )
+        con.execute(
+            f"""
+            UPDATE results_resolved
+            SET slice_key = NULL, slice_name = NULL
+            WHERE evaluation_id IN (
+                SELECT evaluation_id FROM collection_member_ids
+                WHERE collection_id IN ({quoted_explicit})
+            )
+              AND resolve_structured_benchmark_subset(
+                  evaluation_name, source_config, _metric_id_resolved
+              ) IS NULL
+            """
+        )
+    else:
+        con.execute(
+            """
+            UPDATE results_resolved
+            SET slice_key = NULL, slice_name = NULL
+            WHERE evaluation_id IN
+                  (SELECT evaluation_id FROM collection_member_ids)
+            """
+        )
 
 
 def _apply_metric_folds(con) -> None:
@@ -2265,6 +2298,7 @@ def stage_d_join_dims_and_flatten(
     strict_collections: bool = False,
     include_private: bool = False,
     allow_zero_private_members: bool = False,
+    loaded_gated_private_ids: frozenset[str] = frozenset(),
 ) -> None:
     """Flatten + JOIN.
 
@@ -2449,7 +2483,8 @@ def stage_d_join_dims_and_flatten(
                        AND bd.lower_is_better IS NOT NULL
                        AND (bd.source_config IS NULL OR bd.source_config = rr.source_config)
                      ORDER BY bd.source_config IS NULL
-                     LIMIT 1)
+                     LIMIT 1),
+                    json_extract_string(cmet.metadata, '$.direction')
                 )                                                      AS _meta,
                 co_org.display_name                                    AS org_display_canonical,
                 -- Raw collection key: slug(org)/slug(source_name)
@@ -2765,6 +2800,12 @@ def stage_d_join_dims_and_flatten(
             j.score_details.uncertainty.confidence_interval.confidence_level            AS score_ci_level,
             CAST(j.score_details.uncertainty.num_samples AS INTEGER)                    AS n_samples,
             {stated_items_sql("j.score_details", "j.source_data")},
+            CASE
+                WHEN j.score_details.details IS NOT NULL
+                 AND cardinality(j.score_details.details) > 0
+                THEN CAST(to_json(j.score_details.details) AS VARCHAR)
+                ELSE NULL
+            END                                                                         AS score_details_json,
 
             -- source / provenance
             -- The submitter's own declaration is the answer. Every EEE record
@@ -3160,6 +3201,7 @@ def stage_d_join_dims_and_flatten(
         strict_collections,
         include_private,
         allow_zero_private_members,
+        loaded_gated_private_ids,
     )
 
 
@@ -3390,6 +3432,7 @@ def _build_collection_keys(
     con, collection_raw_key: str, strict_collections: bool,
     include_private: bool = False,
     allow_zero_private_members: bool = False,
+    loaded_gated_private_ids: frozenset[str] = frozenset(),
 ) -> None:
     """Materialise `collection_keys` — one row per observed raw collection
     key with its post-merge collection_id, a representative source_name
@@ -3459,7 +3502,9 @@ def _build_collection_keys(
     active = collections_src.active_collections(
         include_private,
         allow_zero_private_members=allow_zero_private_members,
+        loaded_gated_private_ids=loaded_gated_private_ids,
     )
+    collections_src.validate_curated_organizations(con, active.curated)
     collections_src.assert_curated_keys_observed(
         con,
         active.curated,
@@ -5484,26 +5529,71 @@ def _page_metric_order_sql(*, base_metric: str, preferred_metric: str,
     )
 
 
+def _headline_protocol_order_sql(alias: str) -> str | None:
+    """ORDER BY term preferring curated `headline_protocol` arms when declared.
+
+    Returns None when no curated collection declares `headline_protocol`,
+    keeping the arm ordering SQL unchanged for collections without one.
+    """
+    clauses: list[str] = []
+    for cid, entry in sorted(collections_src.load_curated().items()):
+        hp = entry.get("headline_protocol")
+        if not isinstance(hp, dict) or not hp:
+            continue
+        cid_q = cid.replace("'", "''")
+        mismatch_terms: list[str] = []
+        match_terms: list[str] = []
+        for key, val in sorted(hp.items()):
+            key_q = str(key).replace("'", "''")
+            val_str = ("true" if val else "false") if isinstance(val, bool) else str(val)
+            val_q = val_str.replace("'", "''")
+            extracted = f"json_extract_string({alias}.protocol_condition, '$.{key_q}')"
+            mismatch_terms.append(
+                f"CASE WHEN {extracted} IS NOT NULL AND {extracted} <> '{val_q}' "
+                f"THEN 1 ELSE 0 END"
+            )
+            match_terms.append(
+                f"CASE WHEN {extracted} = '{val_q}' THEN 1 ELSE 0 END"
+            )
+        mismatches = " + ".join(mismatch_terms)
+        matches = " + ".join(match_terms)
+        clauses.append(
+            f"WHEN {alias}.collection_id = '{cid_q}' AND ({mismatches}) = 0 "
+            f"AND ({matches}) > 0 THEN 0 "
+            f"WHEN {alias}.collection_id = '{cid_q}' AND ({mismatches}) > 0 THEN 2"
+        )
+    if not clauses:
+        return None
+    return "CASE " + " ".join(clauses) + " ELSE 1 END ASC"
+
+
 def _arm_order_sql(alias: str, first: str) -> str:
     """ORDER BY terms that rank a model's protocol arms over `_erv_page_arms`
     rows, with `first` (the caller's own leading term) slotted in after the
-    one rule nothing overrides.
+    rules nothing overrides.
 
     An arm whose feedback could not be read sorts after a known-clean one,
-    whatever else recommends it. Then `first`. Then the best-scoring arm, and
-    the condition's name so the order is total over arms. Answer-feedback
+    whatever else recommends it. Then any curated `headline_protocol` arm
+    preference for that collection. Then `first`. Then the best-scoring arm,
+    and the condition's name so the order is total over arms. Answer-feedback
     arms never reach this order: `_erv_page_arms` leaves them out, and it
     never holds a reported and a derived row for one cell, so no term here
     chooses between the two. One definition, because the run condition and
     the headline row have to rank arms the same way or the run condition
     names a row that does not win."""
-    return (
+    terms = [
         f"CASE WHEN COALESCE(json_extract_string({alias}.protocol_condition, "
-        f"'$.feedback'), 'none') = 'unknown' THEN 1 ELSE 0 END ASC, "
-        f"{first}, "
-        f"{alias}._arm_best DESC NULLS LAST, "
-        f"COALESCE({alias}.protocol_condition, '') ASC"
-    )
+        f"'$.feedback'), 'none') = 'unknown' THEN 1 ELSE 0 END ASC",
+    ]
+    hp_term = _headline_protocol_order_sql(alias)
+    if hp_term is not None:
+        terms.append(hp_term)
+    terms.extend([
+        first,
+        f"{alias}._arm_best DESC NULLS LAST",
+        f"COALESCE({alias}.protocol_condition, '') ASC",
+    ])
+    return ", ".join(terms)
 
 
 def _diagnostic_role_sql(metadata_expr: str) -> str:
@@ -5680,6 +5770,14 @@ def _ensure_merged_view_inputs(con) -> None:
     ):
         ddl = ", ".join(f"{c} {t}" for c, t in _DIM_SCHEMAS[shape])
         con.execute(f"CREATE TABLE IF NOT EXISTS {table} ({ddl})")
+    cols = {
+        r[0] for r in con.execute(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'fact_results'"
+        ).fetchall()
+    }
+    if cols and "score_details_json" not in cols:
+        con.execute("ALTER TABLE fact_results ADD COLUMN score_details_json VARCHAR")
 
 
 def stage_j_eval_results_view(
@@ -6265,6 +6363,7 @@ def stage_j_eval_results_view(
                 -- several source labels, and there is no page-level answer.
                 tr.metric_source_label        AS rep_metric_source_label,
                 tr.n_samples                  AS rep_n_samples,
+                tr.score_details_json         AS rep_score_details_json,
                 tr.lower_is_better            AS rep_lower_is_better,
                 tr.lower_is_better_source     AS rep_lower_is_better_source,
                 tr.metric_unit                AS rep_metric_unit,
@@ -6409,6 +6508,8 @@ def stage_j_eval_results_view(
                     AS rep_ci_upper_canonical,
                 CASE WHEN _value_single_fact THEN rep_n_samples END
                     AS rep_n_samples,
+                CASE WHEN _value_single_fact THEN rep_score_details_json END
+                    AS rep_score_details_json,
                 CASE WHEN _value_single_fact THEN rep_temperature END
                     AS rep_temperature,
                 CASE WHEN _value_single_fact THEN rep_top_p END
@@ -6628,8 +6729,9 @@ def stage_j_eval_results_view(
                 -- and AVG skips it, so the page average covers only the rows
                 -- that really have a scale.
                 WHEN cmet_min_score IS NULL OR cmet_max_score IS NULL THEN NULL
+                WHEN rep_lower_is_better IS NULL THEN NULL
                 WHEN (cmet_max_score - cmet_min_score) <= 0 THEN 0
-                WHEN COALESCE(rep_lower_is_better, FALSE)
+                WHEN rep_lower_is_better
                     THEN GREATEST(0, LEAST(1,
                         1.0 - (_score_canonical - cmet_min_score)
                               / (cmet_max_score - cmet_min_score)))
@@ -6676,12 +6778,48 @@ def stage_j_eval_results_view(
                                               THEN rep_ci_upper_canonical
                                               ELSE rep_ci_upper END,
                     'confidence_level':  rep_ci_level
-                }}
+                }},
+                'population': CASE
+                    WHEN rep_score_details_json IS NOT NULL
+                     AND (
+                         json_extract_string(rep_score_details_json, '$.conditioning_label') IS NOT NULL
+                         OR json_extract_string(rep_score_details_json, '$.conditioned_on') IS NOT NULL
+                         OR json_extract_string(rep_score_details_json, '$.n_engaged') IS NOT NULL
+                         OR json_extract_string(rep_score_details_json, '$.n_scored') IS NOT NULL
+                         OR json_extract_string(rep_score_details_json, '$.n_total') IS NOT NULL
+                         OR json_extract_string(rep_score_details_json, '$.cluster_unit') IS NOT NULL
+                         OR json_extract_string(rep_score_details_json, '$.n_clusters') IS NOT NULL
+                     )
+                    THEN {{
+                        'n_scored': TRY_CAST(COALESCE(
+                            json_extract_string(rep_score_details_json, '$.n_scored'),
+                            json_extract_string(rep_score_details_json, '$.n_engaged')
+                        ) AS INTEGER),
+                        'n_engaged': TRY_CAST(
+                            json_extract_string(rep_score_details_json, '$.n_engaged')
+                        AS INTEGER),
+                        'n_total': TRY_CAST(
+                            json_extract_string(rep_score_details_json, '$.n_total')
+                        AS INTEGER),
+                        'n_clusters': TRY_CAST(
+                            json_extract_string(rep_score_details_json, '$.n_clusters')
+                        AS INTEGER),
+                        'cluster_unit': json_extract_string(rep_score_details_json, '$.cluster_unit'),
+                        'conditioned_on': json_extract_string(rep_score_details_json, '$.conditioned_on'),
+                        'conditioning_label': json_extract_string(rep_score_details_json, '$.conditioning_label')
+                    }}
+                    ELSE NULL
+                END
             }} AS STRUCT(
                 score DOUBLE, standard_error DOUBLE, standard_deviation DOUBLE,
                 sample_size INTEGER,
                 confidence_interval STRUCT(
                     lower DOUBLE, upper DOUBLE, confidence_level DOUBLE
+                ),
+                population STRUCT(
+                    n_scored INTEGER, n_engaged INTEGER, n_total INTEGER,
+                    n_clusters INTEGER, cluster_unit VARCHAR,
+                    conditioned_on VARCHAR, conditioning_label VARCHAR
                 )
             )) AS score_details,
             fact_row_count,
@@ -6897,7 +7035,8 @@ def stage_j_eval_results_view(
             -- could be placed).
             rep_fact_id              AS _rep_fact_id,
             (rep_score IS NOT NULL
-             AND scale_conversion IS DISTINCT FROM 'flagged') AS _rankable
+             AND scale_conversion IS DISTINCT FROM 'flagged'
+             AND rep_lower_is_better IS NOT NULL) AS _rankable
         FROM contexted
         """
     )
@@ -6960,9 +7099,11 @@ def _materialise_headline_pick(con) -> None:
             SELECT composite_slug, benchmark_key, metric_key, metric_base_key,
                    model_aggregation_key AS model_key,
                    protocol_condition, judge_condition, split,
+                   rep_collection_id AS collection_id,
                    FALSE AS _derived,
                    rep_score IS NULL AS _unscored,
-                   CASE WHEN COALESCE(rep_lower_is_better, FALSE)
+                   CASE WHEN rep_lower_is_better IS NULL THEN NULL
+                        WHEN rep_lower_is_better
                         THEN -_score_canonical ELSE _score_canonical
                    END AS _signed_score,
                    scale_conversion, rep_fact_id,
@@ -6996,8 +7137,10 @@ def _materialise_headline_pick(con) -> None:
             SELECT r.composite_slug, r.parent_benchmark_id, r.metric_id,
                    r.metric_base_id, r.model_key,
                    r.protocol_condition, r.judge_condition, r.split,
+                   r.collection_id,
                    TRUE, r.score IS NULL,
-                   CASE WHEN COALESCE(r.lower_is_better, FALSE)
+                   CASE WHEN r.lower_is_better IS NULL THEN NULL
+                        WHEN r.lower_is_better
                         THEN -r.score_canonical ELSE r.score_canonical END,
                    'none', CAST(NULL AS VARCHAR), 0, CAST(NULL AS VARCHAR)
             FROM _erv_parent_candidates r
@@ -7214,9 +7357,12 @@ def _assemble_eval_results_view(con) -> None:
                             model_key ASC
                     ) AS INTEGER)
                 END AS position,
-                CAST(SUM(CASE WHEN {pool} THEN 1 ELSE 0 END) OVER (
-                    PARTITION BY composite_slug, benchmark_id, metric_id
-                ) AS INTEGER) AS total
+                CASE
+                    WHEN lower_is_better IS NULL THEN NULL
+                    ELSE CAST(SUM(CASE WHEN {pool} THEN 1 ELSE 0 END) OVER (
+                        PARTITION BY composite_slug, benchmark_id, metric_id
+                    ) AS INTEGER)
+                END AS total
             )
             FROM headlined
         )
@@ -7395,9 +7541,13 @@ def _build_slice_parent_candidates(con) -> None:
                 -- resolve different directions. The layer that decided is
                 -- `benchmark` under an override, else named only when the
                 -- children all share it.
-                BOOL_OR(COALESCE(lower_is_better, FALSE)) AS _children_lower,
-                BOOL_OR(COALESCE(_parent_override, COALESCE(lower_is_better, FALSE)))
-                                          AS lower_is_better,
+                CASE WHEN BOOL_OR(lower_is_better IS NULL) THEN NULL
+                     ELSE BOOL_OR(lower_is_better)
+                END AS _children_lower,
+                CASE WHEN COUNT(_parent_override) > 0 THEN BOOL_OR(_parent_override)
+                     WHEN BOOL_OR(lower_is_better IS NULL) THEN NULL
+                     ELSE BOOL_OR(lower_is_better)
+                END AS lower_is_better,
                 CASE WHEN COUNT(_parent_override) > 0 THEN 'benchmark'
                      WHEN COUNT(DISTINCT lower_is_better_source) > 1 THEN 'mixed'
                      ELSE MIN(lower_is_better_source)
@@ -7439,9 +7589,13 @@ def _build_slice_parent_candidates(con) -> None:
             -- A mean of a higher-is-better part and a lower-is-better part
             -- has no direction, so no parent value is synthesized from them.
             HAVING COUNT(*) > 0
-               AND COUNT(DISTINCT COALESCE(lower_is_better, FALSE)) = 1
-               AND COUNT(DISTINCT COALESCE(_parent_override,
-                                           COALESCE(lower_is_better, FALSE))) = 1
+               AND COUNT(DISTINCT CASE WHEN lower_is_better IS NULL THEN 'NULL'
+                                       ELSE CAST(lower_is_better AS VARCHAR)
+                                  END) = 1
+               AND COUNT(DISTINCT CASE WHEN COALESCE(_parent_override, lower_is_better) IS NULL
+                                       THEN 'NULL'
+                                       ELSE CAST(COALESCE(_parent_override, lower_is_better) AS VARCHAR)
+                                  END) = 1
         ),
         candidates AS (
             -- A parent that reports this cell itself keeps its own number —
@@ -7579,12 +7733,18 @@ def _insert_slice_parent_rows(
                 'sample_size':       NULL,
                 'confidence_interval': {{
                     'lower': NULL, 'upper': NULL, 'confidence_level': NULL
-                }}
+                }},
+                'population':        NULL
             }} AS STRUCT(
                 score DOUBLE, standard_error DOUBLE, standard_deviation DOUBLE,
                 sample_size INTEGER,
                 confidence_interval STRUCT(
                     lower DOUBLE, upper DOUBLE, confidence_level DOUBLE
+                ),
+                population STRUCT(
+                    n_scored INTEGER, n_engaged INTEGER, n_total INTEGER,
+                    n_clusters INTEGER, cluster_unit VARCHAR,
+                    conditioned_on VARCHAR, conditioning_label VARCHAR
                 )
             ))                                          AS score_details,
             r.fact_row_count,
@@ -8359,6 +8519,7 @@ def stage_j_models_view(con, snapshot_id: str) -> None:
               ON b.composite_slug = erv.composite_slug
              AND b.benchmark_id   = erv.benchmark_id
             WHERE erv.score_canonical IS NOT NULL
+              AND erv.lower_is_better IS NOT NULL
               AND erv.derived_tags IS NOT NULL
               -- best-style rollup: only the cell's headline reading, and
               -- (redundantly, since answer-feedback rows are never
@@ -8701,7 +8862,8 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
                 -- `mixed` cell publishes the canonical number outright), so a
                 -- max over it returns whichever row happened to be on the
                 -- larger scale.
-                CASE WHEN COALESCE(ANY_VALUE(erv.lower_is_better), FALSE)
+                CASE WHEN ANY_VALUE(erv.lower_is_better) IS NULL THEN NULL
+                     WHEN ANY_VALUE(erv.lower_is_better)
                      THEN MIN(erv.score_canonical) FILTER (
                          WHERE {protocol_exclusion_sql("erv.protocol_condition")})
                      ELSE MAX(erv.score_canonical) FILTER (
@@ -8764,7 +8926,8 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
             -- or adding them across models is arithmetic on mixed units.
             SELECT
                 erv.*,
-                CASE WHEN COALESCE(pm.lower_is_better, FALSE)
+                CASE WHEN pm.lower_is_better IS NULL THEN NULL
+                     WHEN pm.lower_is_better
                      THEN -erv.score_canonical ELSE erv.score_canonical
                 END AS scoring_score
             FROM eval_results_view erv
@@ -8859,11 +9022,13 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
                 -- varied run-to-run); the primary key stays scoring_score.
                 arg_max(pt.model_key,
                         struct_pack(s := pt.scoring_score, k := pt.model_key))
-                    FILTER (WHERE {protocol_exclusion_sql("pt.protocol_condition")})
+                    FILTER (WHERE pt.scoring_score IS NOT NULL
+                              AND {protocol_exclusion_sql("pt.protocol_condition")})
                                                                        AS top_model_id,
                 arg_min(pt.model_key,
                         struct_pack(s := pt.scoring_score, k := pt.model_key))
-                    FILTER (WHERE {protocol_exclusion_sql("pt.protocol_condition")})
+                    FILTER (WHERE pt.scoring_score IS NOT NULL
+                              AND {protocol_exclusion_sql("pt.protocol_condition")})
                                                                        AS bottom_model_id,
                 ROUND(AVG(CASE WHEN pt.has_reproducibility_gap THEN 1.0 ELSE 0.0 END), 12)
                                                                        AS gap_rate,
@@ -9065,7 +9230,8 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
                 -- top of 100.0 under a metric the same row declares to be a
                 -- proportion. The canonical scale is the only one every row
                 -- here shares, so the extreme is taken on it.
-                CASE WHEN COALESCE(MAX(fr.lower_is_better), FALSE)
+                CASE WHEN MAX(fr.lower_is_better) IS NULL THEN NULL
+                     WHEN MAX(fr.lower_is_better)
                      THEN MIN(fr.score_canonical)
                      ELSE MAX(fr.score_canonical)
                 END AS top_score
@@ -9181,15 +9347,19 @@ def stage_j_evals_view(con, snapshot_id: str) -> None:
             pf.latest_source_name,
             pf.third_party_ratio,
             pf.missing_generation_config_count,
-            CAST(struct_pack(
-                "name" := COALESCE(top_m.display_name, pf.top_model_id),
-                score  := pm.top_score
-            ) AS STRUCT("name" VARCHAR, score DOUBLE)) AS best_model,
-            CAST(struct_pack(
-                "name" := COALESCE(bot_m.display_name, pf.bottom_model_id),
-                score  := CASE WHEN COALESCE(pm.lower_is_better, FALSE)
-                               THEN pf.max_score_seen ELSE pf.min_score_seen END
-            ) AS STRUCT("name" VARCHAR, score DOUBLE)) AS worst_model,
+            CASE WHEN pm.lower_is_better IS NULL THEN NULL
+                 ELSE CAST(struct_pack(
+                     "name" := COALESCE(top_m.display_name, pf.top_model_id),
+                     score  := pm.top_score
+                 ) AS STRUCT("name" VARCHAR, score DOUBLE))
+            END AS best_model,
+            CASE WHEN pm.lower_is_better IS NULL THEN NULL
+                 ELSE CAST(struct_pack(
+                     "name" := COALESCE(bot_m.display_name, pf.bottom_model_id),
+                     score  := CASE WHEN pm.lower_is_better
+                                    THEN pf.max_score_seen ELSE pf.min_score_seen END
+                 ) AS STRUCT("name" VARCHAR, score DOUBLE))
+            END AS worst_model,
             pf.avg_score,
             pf.avg_score_normalized                      AS avg_score_norm,
             pm.top_score                                 AS top_score,
@@ -9522,8 +9692,9 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
                    -- (benchmark override, registry, record), not the
                    -- registry default for the metric. NULL when the cells
                    -- disagree: the page then states no direction.
-                   CASE WHEN COUNT(DISTINCT COALESCE(lower_is_better, FALSE)) = 1
-                        THEN BOOL_OR(COALESCE(lower_is_better, FALSE))
+                   CASE WHEN BOOL_OR(lower_is_better IS NULL) THEN NULL
+                        WHEN COUNT(DISTINCT lower_is_better) = 1
+                        THEN BOOL_OR(lower_is_better)
                    END                             AS lower_is_better,
                    COUNT(*)                        AS results_count,
                    COUNT(DISTINCT model_key)       AS models_count,
@@ -9862,7 +10033,8 @@ def stage_j_saturation(con) -> None:
                    any_value(benchmark_id) AS benchmark_id,
                    bool_or(is_slice) AS is_slice,
                    COUNT(DISTINCT model) AS models_count,
-                   bool_or(fraction IS NULL) AS any_unbounded,
+                   bool_or(fraction IS NULL AND lower_is_better IS NOT NULL)
+                       AS any_unbounded,
                    bool_or(fraction IS NOT NULL
                            AND (reading < min_score - {sat.BOUNDS_TOLERANCE}
                                 OR reading > max_score + {sat.BOUNDS_TOLERANCE}))

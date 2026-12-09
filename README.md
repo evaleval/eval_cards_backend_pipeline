@@ -141,6 +141,10 @@ them.
 | `EEE_PRIVATE_DATASET_REPO` | `evaleval/aisi-inference-scaling-data` | The private dataset. |
 | `EEE_PRIVATE_REVISION` | unset | Commit sha of the private dataset; branches and tags are rejected. Unset resolves HEAD to a sha once per run. |
 | `EEE_PRIVATE_LOCAL_DATASET_DIR` | `.cache/eee_private` | Local cache for the private extracts, separate from the public snapshot. |
+| `EEE_INCLUDE_GATED_PRIVATE` | unset | Set to `1` to load pre-release gated collection extracts from `EEE_GATED_PRIVATE_DATASET_REPO`. Default off and unset in production workflows; snapshots built with it are refused by `scripts/ci_publish_warehouse.py`. |
+| `EEE_GATED_PRIVATE_DATASET_REPO` | `evaleval/collab-euaio_harmful-manipulations-2026` | Private dataset holding gated pre-release collection extracts. |
+| `EEE_GATED_PRIVATE_REVISION` | unset | Commit sha of the gated private dataset; branches and tags are rejected. Unset resolves HEAD to a sha once per run. |
+| `EEE_GATED_PRIVATE_LOCAL_DATASET_DIR` | `.cache/eee_gated_private` | Local cache for gated private extracts, isolated from public and production-private caches. |
 
 ### Processed private collection extract
 

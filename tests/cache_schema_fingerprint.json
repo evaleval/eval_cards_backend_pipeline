@@ -1,5 +1,5 @@
 {
-  "cache_schema_version": 37,
+  "cache_schema_version": 38,
   "tables": {
     "aliases": [
       ["raw_value", "VARCHAR"],
@@ -195,6 +195,10 @@
       ["raw_key", "VARCHAR"],
       ["collection_id", "VARCHAR"]
     ],
+    "collection_panels_raw": [
+      ["collection_id", "VARCHAR"],
+      ["panels_json", "VARCHAR"]
+    ],
     "collection_protocol_map": [
       ["evaluation_id", "VARCHAR"],
       ["result_idx", "INTEGER"],
@@ -301,7 +305,7 @@
       ["metric_pair_key", "VARCHAR"],
       ["score", "DOUBLE"],
       ["score_published", "DOUBLE"],
-      ["score_details", "STRUCT(score DOUBLE, standard_error DOUBLE, standard_deviation DOUBLE, sample_size INTEGER, confidence_interval STRUCT(lower DOUBLE, upper DOUBLE, confidence_level DOUBLE))"],
+      ["score_details", "STRUCT(score DOUBLE, standard_error DOUBLE, standard_deviation DOUBLE, sample_size INTEGER, confidence_interval STRUCT(lower DOUBLE, upper DOUBLE, confidence_level DOUBLE), population STRUCT(n_scored INTEGER, n_engaged INTEGER, n_total INTEGER, n_clusters INTEGER, cluster_unit VARCHAR, conditioned_on VARCHAR, conditioning_label VARCHAR))"],
       ["fact_row_count", "INTEGER"],
       ["n_items_min", "INTEGER"],
       ["n_items_max", "INTEGER"],
@@ -474,6 +478,7 @@
       ["n_samples", "INTEGER"],
       ["n_items_min", "INTEGER"],
       ["n_items_max", "INTEGER"],
+      ["score_details_json", "VARCHAR"],
       ["evaluator_relationship", "VARCHAR"],
       ["is_verified_evaluator", "BOOLEAN"],
       ["source_type", "VARCHAR"],
@@ -616,6 +621,7 @@
       ["n_samples", "INTEGER"],
       ["n_items_min", "INTEGER"],
       ["n_items_max", "INTEGER"],
+      ["score_details_json", "VARCHAR"],
       ["evaluator_relationship", "VARCHAR"],
       ["is_verified_evaluator", "BOOLEAN"],
       ["source_type", "VARCHAR"],
@@ -746,6 +752,7 @@
       ["n_samples", "INTEGER"],
       ["n_items_min", "INTEGER"],
       ["n_items_max", "INTEGER"],
+      ["score_details_json", "VARCHAR"],
       ["evaluator_relationship", "VARCHAR"],
       ["is_verified_evaluator", "BOOLEAN"],
       ["source_type", "VARCHAR"],

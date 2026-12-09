@@ -384,7 +384,7 @@ def test_derive_metric_meta_udf_round_trip_proportion_heuristic(con):
         "SELECT derive_metric_meta_udf("
         "  '{}'::JSON,"
         "  NULL, NULL, 0.0, 1.0, FALSE,"
-        "  'Accuracy', 'continuous', NULL)"
+        "  'Accuracy', 'continuous', NULL, NULL)"
     ).fetchone()[0]
     py = derive_metric_meta(
         {}, None, None, 0.0, 1.0, False, "Accuracy", registry_score_type="continuous"
@@ -403,7 +403,7 @@ def test_derive_metric_meta_udf_registry_wins(con):
         "SELECT derive_metric_meta_udf("
         "  '{\"metric_kind\": \"score\"}'::JSON,"
         "  'accuracy', NULL, NULL, NULL, NULL,"
-        "  'Accuracy', NULL, NULL)"
+        "  'Accuracy', NULL, NULL, NULL)"
     ).fetchone()[0]
     assert sql["metric_kind"] == "accuracy"
 
@@ -414,9 +414,21 @@ def test_derive_metric_meta_udf_synonym_normalisation(con):
         "SELECT derive_metric_meta_udf("
         "  '{\"metric_unit\": \"percentage\"}'::JSON,"
         "  NULL, NULL, NULL, NULL, NULL,"
-        "  NULL, NULL, NULL)"
+        "  NULL, NULL, NULL, NULL)"
     ).fetchone()[0]
     assert sql["metric_unit"] == "percent"
+
+
+def test_derive_metric_meta_udf_directionless(con):
+    """Explicit direction='none' keeps lower_is_better NULL with source='directionless'."""
+    sql = con.execute(
+        "SELECT derive_metric_meta_udf("
+        "  '{\"lower_is_better\": false}'::JSON,"
+        "  NULL, 'score', 1.0, 10.0, NULL,"
+        "  'Relationship-Seeking Score', 'continuous', NULL, 'none')"
+    ).fetchone()[0]
+    assert sql["lower_is_better"] is None
+    assert sql["lower_is_better_source"] == "directionless"
 
 
 # ---------------------------------------------------------------------------

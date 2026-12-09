@@ -151,9 +151,6 @@
                     "metric_config": {
                         "type": "object",
                         "description": "Details about the metric",
-                        "required": [
-                            "lower_is_better"
-                        ],
                         "properties": {
                             "evaluation_description": {
                                 "type": "string",
@@ -188,7 +185,10 @@
                                 }
                             },
                             "lower_is_better": {
-                                "type": "boolean",
+                                "type": [
+                                    "boolean",
+                                    "null"
+                                ],
                                 "description": "Whether a lower score is better"
                             },
                             "score_type": {

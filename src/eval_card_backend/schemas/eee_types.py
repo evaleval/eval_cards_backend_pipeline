@@ -413,8 +413,9 @@ class MetricConfig(BaseModel):
         None,
         description='Metric-specific parameters (e.g. {"k": 1} for pass@k).',
     )
-    lower_is_better: bool = Field(
-        ..., description='Whether a lower score is better'
+    lower_is_better: bool | None = Field(
+        None,
+        description='Whether a lower score is better; null for directionless metrics',
     )
     score_type: ScoreType | None = Field(None, description='Type of score')
     level_names: list[str] | None = Field(

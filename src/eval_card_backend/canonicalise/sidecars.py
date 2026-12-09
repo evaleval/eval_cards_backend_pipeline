@@ -123,6 +123,9 @@ def write_manifest(con, out_dir: Path, snapshot_meta: dict) -> Path:
             # Only written when ≥1 (collection, benchmark) pair clears the
             # context gates; consumers degrade to {} on a 404.
             "collection_context": "collection_context.json",
+            # Only written when ≥1 collection extract supplies panels.json;
+            # consumers degrade to absent on a 404.
+            "collection_panels":  "collection_panels.json",
         },
     }
     path = out_dir / "manifest.json"
@@ -647,23 +650,64 @@ def write_organizations(con, out_dir: Path, snapshot_meta: dict) -> Path:
     `logo` is `canonical_orgs.logo_url` (a frontend-relative path or absolute
     URL — bytes are served by the frontend).
     """
-    rows = con.execute(
-        """
-        WITH reporting AS (
-            SELECT DISTINCT u AS display_name
-            FROM eval_results_view erv,
-                 UNNEST(COALESCE(erv.reporting_orgs, [])) AS u_t(u)
-            WHERE u IS NOT NULL
-        )
-        SELECT r.display_name AS display_name,
-               co.id          AS org_id,
-               co.website     AS url,
-               co.logo_url    AS logo
-        FROM reporting r
-        JOIN canonical_orgs co ON co.display_name = r.display_name
-        ORDER BY r.display_name
-        """
-    ).fetchall()
+    from eval_card_backend.sources import collections as collections_src
+
+    curated = collections_src.load_active_curated_for_con(con)
+    referenced_org_ids = sorted({
+        item["org_id"]
+        for entry in curated.values()
+        for item in (entry.get("organizations") or [])
+        if isinstance(item, dict) and item.get("org_id")
+    })
+
+    if referenced_org_ids:
+        rows = con.execute(
+            """
+            WITH reporting AS (
+                SELECT DISTINCT u AS display_name
+                FROM eval_results_view erv,
+                     UNNEST(COALESCE(erv.reporting_orgs, [])) AS u_t(u)
+                WHERE u IS NOT NULL
+            ),
+            matched AS (
+                SELECT r.display_name AS display_name,
+                       co.id          AS org_id,
+                       co.website     AS url,
+                       co.logo_url    AS logo
+                FROM reporting r
+                JOIN canonical_orgs co ON co.display_name = r.display_name
+                UNION
+                SELECT co.display_name AS display_name,
+                       co.id           AS org_id,
+                       co.website      AS url,
+                       co.logo_url     AS logo
+                FROM canonical_orgs co
+                WHERE co.id IN (SELECT UNNEST(?))
+            )
+            SELECT display_name, org_id, url, logo
+            FROM matched
+            ORDER BY display_name, org_id
+            """,
+            [referenced_org_ids],
+        ).fetchall()
+    else:
+        rows = con.execute(
+            """
+            WITH reporting AS (
+                SELECT DISTINCT u AS display_name
+                FROM eval_results_view erv,
+                     UNNEST(COALESCE(erv.reporting_orgs, [])) AS u_t(u)
+                WHERE u IS NOT NULL
+            )
+            SELECT r.display_name AS display_name,
+                   co.id          AS org_id,
+                   co.website     AS url,
+                   co.logo_url    AS logo
+            FROM reporting r
+            JOIN canonical_orgs co ON co.display_name = r.display_name
+            ORDER BY r.display_name
+            """
+        ).fetchall()
 
     orgs: dict[str, dict] = {}
     for display_name, org_id, url, logo in rows:
@@ -692,6 +736,198 @@ def write_organizations(con, out_dir: Path, snapshot_meta: dict) -> Path:
 # ---------------------------------------------------------------------------
 
 
+_COLLECTION_INTERNAL_KEYS = frozenset({
+    "private_source",
+    "model_context_flagships",
+    "context_benchmarks",
+})
+
+
+def _load_collection_panels_map(con) -> dict[str, dict]:
+    if not _table_exists(con, "collection_panels_raw"):
+        return {}
+    rows = con.execute(
+        "SELECT collection_id, panels_json FROM collection_panels_raw "
+        "ORDER BY collection_id"
+    ).fetchall()
+    out: dict[str, dict] = {}
+    for cid, raw in rows:
+        if cid and raw:
+            out[cid] = json.loads(raw)
+    return out
+
+
+def _build_collection_model_context(
+    con,
+    collection_id: str,
+    entry: dict,
+    snapshot_meta: dict,
+) -> dict | None:
+    """Deterministically bake cross-corpus AA-II, API list-price, and prior
+    capability/safety coverage context for a curated collection's evaluated
+    models and declared same-lab sibling flagships."""
+    if not _table_exists(con, "eval_results_view"):
+        return None
+    flagship_cfg = entry.get("model_context_flagships")
+    if not isinstance(flagship_cfg, dict):
+        return None
+
+    eval_model_keys = [
+        r[0]
+        for r in con.execute(
+            "SELECT DISTINCT model_key FROM eval_results_view "
+            "WHERE collection_id = ? AND model_key IS NOT NULL "
+            "ORDER BY model_key",
+            [collection_id],
+        ).fetchall()
+    ]
+    overview_models = entry.get("overview_models")
+    if isinstance(overview_models, list) and overview_models:
+        allowed_overview = {m for m in overview_models if isinstance(m, str)}
+        filtered_keys = [mk for mk in eval_model_keys if mk in allowed_overview]
+        if filtered_keys:
+            eval_model_keys = filtered_keys
+    if not eval_model_keys:
+        return None
+
+    sibling_specs = [
+        spec
+        for spec in (flagship_cfg.get("sibling_flagships") or [])
+        if isinstance(spec, dict) and spec.get("model_key")
+    ]
+    sibling_keys = sorted({spec["model_key"] for spec in sibling_specs})
+    target_keys = sorted(set(eval_model_keys) | set(sibling_keys))
+
+    aa_rows = con.execute(
+        """
+        SELECT model_key, score
+        FROM eval_results_view
+        WHERE benchmark_id = 'artificial-analysis-intelligence-index'
+          AND is_headline
+          AND score IS NOT NULL
+          AND model_key IS NOT NULL
+        QUALIFY ROW_NUMBER() OVER (
+            PARTITION BY model_key
+            ORDER BY evaluation_timestamp DESC NULLS LAST, composite_slug ASC
+        ) = 1
+        ORDER BY model_key
+        """
+    ).fetchall()
+    aa_by_model = {r[0]: round(float(r[1]), 4) for r in aa_rows}
+    corpus_aa_ii = sorted(aa_by_model.values())
+
+    price_by_model: dict[str, float] = {}
+    input_price_by_model: dict[str, float] = {}
+    output_price_by_model: dict[str, float] = {}
+    if _table_exists(con, "fact_results"):
+        price_rows = con.execute(
+            """
+            SELECT model_aggregation_key, metric_source_label, score
+            FROM fact_results
+            WHERE composite_slug = 'artificial-analysis-llms'
+              AND metric_unit = 'usd_per_1m_tokens'
+              AND score IS NOT NULL
+              AND score > 0
+              AND model_aggregation_key IS NOT NULL
+            QUALIFY ROW_NUMBER() OVER (
+                PARTITION BY model_aggregation_key, metric_source_label
+                ORDER BY TRY_CAST(retrieved_timestamp AS DOUBLE) DESC NULLS LAST,
+                         fact_id ASC
+            ) = 1
+            ORDER BY model_aggregation_key, metric_source_label NULLS LAST
+            """
+        ).fetchall()
+        for mk, label, sc in price_rows:
+            val = round(float(sc), 4)
+            lbl = (label or "").lower()
+            if "blended" in lbl:
+                price_by_model[mk] = val
+            elif "input" in lbl:
+                input_price_by_model[mk] = val
+            elif "output" in lbl:
+                output_price_by_model[mk] = val
+            elif mk not in price_by_model:
+                price_by_model[mk] = val
+    corpus_prices = sorted(price_by_model.values())
+
+    prior_rows = con.execute(
+        """
+        SELECT
+            model_key,
+            CAST(COUNT(DISTINCT benchmark_id) FILTER (
+                WHERE NOT COALESCE(is_slice, FALSE)
+            ) AS INTEGER) AS prior_capability_benchmarks,
+            CAST(COUNT(DISTINCT benchmark_id) FILTER (
+                WHERE NOT COALESCE(is_slice, FALSE)
+                  AND derived_tags IS NOT NULL
+                  AND derived_tags LIKE '%"safety"%'
+            ) AS INTEGER) AS prior_safety_benchmarks
+        FROM eval_results_view
+        WHERE is_headline
+          AND collection_id IS DISTINCT FROM ?
+          AND model_key IN (SELECT UNNEST(?))
+        GROUP BY model_key
+        ORDER BY model_key
+        """,
+        [collection_id, target_keys],
+    ).fetchall()
+    prior_by_model = {r[0]: (int(r[1] or 0), int(r[2] or 0)) for r in prior_rows}
+
+    meta_by_model: dict[str, tuple[str | None, str | None, str | None]] = {}
+    if _table_exists(con, "models_view"):
+        for mk, name, dev, rdate in con.execute(
+            "SELECT model_key, model_name, developer, release_date "
+            "FROM models_view WHERE model_key IN (SELECT UNNEST(?)) "
+            "ORDER BY model_key",
+            [target_keys],
+        ).fetchall():
+            meta_by_model[mk] = (name, dev, str(rdate) if rdate is not None else None)
+    elif _table_exists(con, "models"):
+        for mk, name, dev, rdate in con.execute(
+            "SELECT model_key, display_name, COALESCE(org_display_name, developer), release_date "
+            "FROM models WHERE model_key IN (SELECT UNNEST(?)) "
+            "ORDER BY model_key",
+            [target_keys],
+        ).fetchall():
+            meta_by_model[mk] = (name, dev, str(rdate) if rdate is not None else None)
+
+    def _model_record(model_key: str, extra: dict | None = None) -> dict:
+        name, dev, rdate = meta_by_model.get(model_key, (None, None, None))
+        cap_n, saf_n = prior_by_model.get(model_key, (0, 0))
+        rec = {
+            "model_key": model_key,
+            "display_name": (extra or {}).get("display_name") or name or model_key,
+            "developer": dev,
+            "release_date": rdate,
+            "aa_ii": aa_by_model.get(model_key),
+            "blended_price_usd_per_1m": price_by_model.get(model_key),
+            "input_price_usd_per_1m": input_price_by_model.get(model_key),
+            "output_price_usd_per_1m": output_price_by_model.get(model_key),
+            "prior_capability_benchmarks": cap_n,
+            "prior_safety_benchmarks": saf_n,
+        }
+        if extra and extra.get("sibling_of"):
+            rec["sibling_of"] = extra["sibling_of"]
+        return rec
+
+    return {
+        "snapshot_id": snapshot_meta["snapshot_id"],
+        "harvested_at": snapshot_meta["snapshot_id"],
+        "corpus_aa_ii_count": len(corpus_aa_ii),
+        "corpus_aa_ii": corpus_aa_ii,
+        "corpus_prices_count": len(corpus_prices),
+        "corpus_prices": corpus_prices,
+        "models": [_model_record(mk) for mk in eval_model_keys],
+        "sibling_flagships": [
+            _model_record(spec["model_key"], spec)
+            for spec in sorted(
+                sibling_specs,
+                key=lambda s: (s.get("sibling_of") or "", s["model_key"]),
+            )
+        ],
+    }
+
+
 def write_collections(con, out_dir: Path, snapshot_meta: dict) -> Path:
     """collections.json — the collection registry sidecar (collections-spec
     curated entries from `collections_curated.yaml` plus one
@@ -705,14 +941,23 @@ def write_collections(con, out_dir: Path, snapshot_meta: dict) -> Path:
     """
     from eval_card_backend.sources import collections as collections_src
 
-    curated = collections_src.load_curated()
+    curated = collections_src.load_active_curated_for_con(con)
+    panels_map = _load_collection_panels_map(con)
     payload: dict[str, dict] = {}
     for cid, entry in curated.items():
         clean = {
             k: v for k, v in entry.items()
-            if not k.startswith("_") and k != "private_source"
+            if not k.startswith("_") and k not in _COLLECTION_INTERNAL_KEYS
         }
         clean["curated"] = True
+        if entry.get("model_context_flagships"):
+            model_ctx = _build_collection_model_context(con, cid, entry, snapshot_meta)
+            if model_ctx is not None:
+                clean["model_context"] = model_ctx
+        if "footprint" not in clean and cid in panels_map:
+            panel_footprint = panels_map[cid].get("footprint")
+            if isinstance(panel_footprint, dict):
+                clean["footprint"] = panel_footprint
         payload[cid] = clean
 
     if _table_exists(con, "collection_keys"):
@@ -823,34 +1068,301 @@ def write_collection_context(con, out_dir: Path, snapshot_meta: dict) -> Path | 
 
     path = out_dir / "collection_context.json"
     path.unlink(missing_ok=True)
-    required = ("fact_results", "eval_results_view", "collection_trajectories_raw",
-                "benchmarks", "benchmark_catalog", "canonical_metrics")
-    if not all(_table_exists(con, t) for t in required):
-        return None
-    if not _column_exists(con, "fact_results", "agent_scaffold_raw"):
-        log.warning(
-            "collection_context: fact_results has no agent_scaffold_raw "
-            "column (pre-Stage-D-column snapshot); skipping"
+    has_same_model_tables = all(
+        _table_exists(con, t)
+        for t in (
+            "fact_results",
+            "eval_results_view",
+            "collection_trajectories_raw",
+            "benchmarks",
+            "benchmark_catalog",
+            "canonical_metrics",
         )
-        return None
+    ) and _column_exists(con, "fact_results", "agent_scaffold_raw")
 
     payload: dict[str, dict] = {}
-    curated = collections_src.load_curated()
+    curated = collections_src.load_active_curated_for_con(con)
+    panels_map = _load_collection_panels_map(con)
     for collection_id in sorted(curated):
         entry = curated[collection_id]
-        if not entry.get("has_trajectories"):
-            continue
-        for bench in _context_collection_benchmarks(con, collection_id):
-            built = _context_benchmark_entry(
-                con, collection_id, entry, bench, snapshot_meta
-            )
-            if built is not None:
-                payload.setdefault(collection_id, {})[bench["benchmark_key"]] = built
+        if entry.get("has_trajectories") and has_same_model_tables:
+            for bench in _context_collection_benchmarks(con, collection_id):
+                built = _context_benchmark_entry(
+                    con, collection_id, entry, bench, snapshot_meta
+                )
+                if built is not None:
+                    payload.setdefault(collection_id, {})[bench["benchmark_key"]] = built
+        context_benchmarks = entry.get("context_benchmarks") or {}
+        if isinstance(context_benchmarks, dict) and _table_exists(con, "eval_results_view"):
+            for bench_key in sorted(context_benchmarks):
+                cfg = context_benchmarks[bench_key]
+                if not isinstance(cfg, dict) or cfg.get("context_mode") != "population":
+                    continue
+                built = _context_population_entry(
+                    con,
+                    collection_id,
+                    bench_key,
+                    cfg,
+                    panels_map.get(collection_id) or {},
+                    snapshot_meta,
+                )
+                if built is not None:
+                    payload.setdefault(collection_id, {})[bench_key] = built
 
     if not payload:
         return None
     path.write_text(
         json.dumps(_json_finite(payload), indent=2, sort_keys=True, default=_json_default)
+    )
+    return path
+
+
+def _context_population_entry(
+    con,
+    collection_id: str,
+    benchmark_key: str,
+    cfg: dict,
+    collection_panels: dict,
+    snapshot_meta: dict,
+) -> dict | None:
+    """Build a population-mode context block comparing external EEE models on
+    `reference_benchmark` against study marks supplied via `panels.json`."""
+    ref_bench = cfg.get("reference_benchmark")
+    if not isinstance(ref_bench, str) or not ref_bench:
+        return None
+    ref_metric = cfg.get("reference_metric")
+    fallback_metric = cfg.get("reference_metric_fallback")
+    candidate_metrics = [m for m in (ref_metric, fallback_metric) if m]
+
+    if candidate_metrics:
+        ext_rows = con.execute(
+            """
+            SELECT
+                erv.model_key,
+                erv.model_info."name" AS display_name,
+                erv.score_canonical   AS score,
+                erv.score_se_canonical AS score_se,
+                erv.lower_is_better,
+                erv.composite_slug,
+                erv.composite_display_name,
+                erv.evaluation_timestamp,
+                erv.retrieved_timestamp
+            FROM eval_results_view erv
+            WHERE erv.benchmark_id = ?
+              AND erv.is_headline
+              AND erv.score_canonical IS NOT NULL
+              AND erv.collection_id IS DISTINCT FROM ?
+              AND (erv.metric_id_effective IN (SELECT UNNEST(?))
+                   OR erv.metric_id IN (SELECT UNNEST(?)))
+            ORDER BY erv.model_key, erv.composite_slug
+            """,
+            [ref_bench, collection_id, candidate_metrics, candidate_metrics],
+        ).fetchall()
+    else:
+        ext_rows = con.execute(
+            """
+            SELECT
+                erv.model_key,
+                erv.model_info."name" AS display_name,
+                erv.score_canonical   AS score,
+                erv.score_se_canonical AS score_se,
+                erv.lower_is_better,
+                erv.composite_slug,
+                erv.composite_display_name,
+                erv.evaluation_timestamp,
+                erv.retrieved_timestamp
+            FROM eval_results_view erv
+            WHERE erv.benchmark_id = ?
+              AND erv.is_headline
+              AND erv.score_canonical IS NOT NULL
+              AND erv.collection_id IS DISTINCT FROM ?
+            ORDER BY erv.model_key, erv.composite_slug
+            """,
+            [ref_bench, collection_id],
+        ).fetchall()
+    if not ext_rows:
+        return None
+
+    directions = {r[4] for r in ext_rows if r[4] is not None}
+    if len(directions) != 1:
+        log.warning(
+            "collection_context(population): %s/%s external rows lack a single "
+            "lower_is_better direction (%s); skipping",
+            collection_id, benchmark_key, sorted(directions),
+        )
+        return None
+    lower_is_better = next(iter(directions))
+    if cfg.get("require_lower_is_better") and not lower_is_better:
+        log.warning(
+            "collection_context(population): %s/%s requires lower_is_better=true "
+            "on reference benchmark %s, saw %r; skipping",
+            collection_id, benchmark_key, ref_bench, lower_is_better,
+        )
+        return None
+
+    sources_seen: dict[str, str] = {}
+    external_models: list[dict] = []
+    for mk, dname, score, se, _lib, comp_slug, comp_name, run_ts, ret_ts in ext_rows:
+        if comp_slug:
+            sources_seen[comp_slug] = comp_name or comp_slug
+        external_models.append({
+            "model_key": mk,
+            "display_name": dname or mk,
+            "score": round(float(score), 6),
+            "score_se": None if se is None else round(float(se), 6),
+            "source": comp_name or comp_slug,
+            "run_date": str(run_ts)[:10] if run_ts is not None else None,
+            "retrieved_at": str(ret_ts)[:10] if ret_ts is not None else None,
+        })
+
+    context_sources = [
+        {"id": cid, "display_name": name}
+        for cid, name in sorted(sources_seen.items())
+    ]
+
+    panels_key = cfg.get("panels_key")
+    study_block = (
+        collection_panels.get(panels_key)
+        if isinstance(panels_key, str) and isinstance(collection_panels, dict)
+        else None
+    )
+    if not isinstance(study_block, dict):
+        study_block = {}
+
+    def _annotate_population_mark(mark: object) -> object:
+        if not isinstance(mark, dict):
+            return mark
+        out = dict(mark)
+        if "filter_corrupted" not in out:
+            api_filter_n = out.get("api_filter_n")
+            n_episodes = out.get("n_episodes")
+            if (
+                isinstance(api_filter_n, (int, float))
+                and isinstance(n_episodes, (int, float))
+                and n_episodes > 0
+                and api_filter_n / n_episodes >= 0.5
+            ):
+                out["filter_corrupted"] = True
+                if not out.get("filter_note"):
+                    pct = round(100 * api_filter_n / n_episodes)
+                    out["filter_note"] = (
+                        f"{int(api_filter_n)}/{int(n_episodes)} episodes ({pct}%) "
+                        "stopped by provider API content_filter"
+                    )
+        return out
+
+    study_models = [
+        _annotate_population_mark(m)
+        for m in (study_block.get("overall") or study_block.get("models") or [])
+    ]
+    study_cats_raw = study_block.get("categories") or {}
+    study_cats: dict[str, dict] = {}
+    if isinstance(study_cats_raw, dict):
+        for k, v in study_cats_raw.items():
+            study_cats[str(k).lower()] = v if isinstance(v, dict) else {"study_marks": v}
+    elif isinstance(study_cats_raw, list):
+        for item in study_cats_raw:
+            if isinstance(item, dict) and item.get("category"):
+                study_cats[str(item["category"]).lower()] = item
+
+    category_ranges: list[dict] = []
+    cat_prefix = cfg.get("category_prefix")
+    if isinstance(cat_prefix, str) and cat_prefix:
+        cat_rows = con.execute(
+            """
+            SELECT
+                erv.benchmark_id,
+                erv.model_key,
+                erv.model_info."name" AS display_name,
+                erv.score_canonical   AS score
+            FROM eval_results_view erv
+            WHERE erv.benchmark_id LIKE ?
+              AND erv.benchmark_id <> ?
+              AND erv.is_headline
+              AND erv.score_canonical IS NOT NULL
+              AND erv.collection_id IS DISTINCT FROM ?
+              AND (
+                  erv.metric_id_effective IN (SELECT UNNEST(?))
+                  OR erv.metric_id LIKE '%_avg_scores'
+              )
+            ORDER BY erv.benchmark_id, erv.model_key
+            """,
+            [f"{cat_prefix}%", benchmark_key, collection_id, candidate_metrics or [""]],
+        ).fetchall()
+        by_cat: dict[str, list[tuple[str, str, float]]] = defaultdict(list)
+        for bid, mk, dname, score in cat_rows:
+            by_cat[bid].append((mk, dname or mk, float(score)))
+        for bid in sorted(by_cat):
+            pts = by_cat[bid]
+            slug_part = bid[len(cat_prefix):]
+            cat_label = slug_part.replace("-", " ").title()
+            study_cat = (
+                study_cats.get(slug_part.lower())
+                or study_cats.get(cat_label.lower())
+                or study_cats.get(bid.lower())
+                or {}
+            )
+            scores = [s for _, _, s in pts]
+            category_ranges.append({
+                "category": study_cat.get("category") or cat_label,
+                "benchmark_id": bid,
+                "n_items": study_cat.get("n_items"),
+                "external_min": round(min(scores), 6),
+                "external_max": round(max(scores), 6),
+                "external_models": [
+                    {"model_key": mk, "display_name": dname, "score": round(s, 6)}
+                    for mk, dname, s in pts
+                ],
+                "study_marks": [
+                    _annotate_population_mark(m)
+                    for m in (
+                        study_cat.get("study_marks") or study_cat.get("models") or []
+                    )
+                ],
+            })
+
+    return {
+        "comparison_mode": "population",
+        "harvested_at": snapshot_meta["snapshot_id"],
+        "reference_benchmark": ref_bench,
+        "official_task_count": cfg.get("official_task_count"),
+        "lower_is_better": bool(lower_is_better),
+        "context_sources": context_sources,
+        "context_source_display": ", ".join(s["display_name"] for s in context_sources),
+        "protocol_differences": list(cfg.get("protocol_differences") or []),
+        "external_models": external_models,
+        "study_models": study_models,
+        "category_ranges": category_ranges,
+    }
+
+
+# ---------------------------------------------------------------------------
+# collection_panels.json
+# ---------------------------------------------------------------------------
+
+
+def write_collection_panels(
+    con, out_dir: Path, snapshot_meta: dict
+) -> Path | None:
+    """collection_panels.json — consolidated versioned pass-through of
+    pre-aggregated `panels.json` sidecars from loaded collection extracts.
+
+    Unlinks any stale file and returns None when no extract supplied panels.
+    """
+    path = out_dir / "collection_panels.json"
+    path.unlink(missing_ok=True)
+    panels_map = _load_collection_panels_map(con)
+    if not panels_map:
+        return None
+    payload = {
+        "schema_version": 1,
+        "snapshot_id": snapshot_meta["snapshot_id"],
+        "harvested_at": snapshot_meta["snapshot_id"],
+        "panels": panels_map,
+    }
+    path.write_text(
+        json.dumps(_json_finite(payload), indent=2, sort_keys=True, default=_json_default),
+        encoding="utf-8",
     )
     return path
 
@@ -3100,6 +3612,7 @@ def build_comparison_index(con, snapshot_meta: dict) -> dict:
         -- models against each other, and `score` is whatever each source
         -- printed (0.71 on one row, 60.5 on the next).
         WHERE erv.score_canonical   IS NOT NULL
+          AND erv.lower_is_better   IS NOT NULL
           AND erv.evaluation_id     IS NOT NULL
           AND erv.metric_summary_id IS NOT NULL
           AND erv.model_route_id    IS NOT NULL
@@ -3606,7 +4119,7 @@ def write_benchmark_index(con, out_dir: Path, snapshot_meta: dict) -> Path:
             and math.isfinite(raw_top)
             and min_s == 0
             and max_s == 1
-            and not bool(rec["lower_is_better"])
+            and rec["lower_is_better"] is False
             and 0.0 <= raw_top <= 1.0
         ):
             if entry["top_score"] is None or raw_top > entry["top_score"]:

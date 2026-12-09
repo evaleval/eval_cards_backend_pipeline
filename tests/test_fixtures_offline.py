@@ -337,9 +337,10 @@ def test_every_pin_the_suite_strips_has_a_loader_here():
     from tests.conftest import _PINNED_ENV_VARS
 
     pins = {v for v in _PINNED_ENV_VARS if v.endswith("_REVISION")}
-    # The private extract's pin names a commit of a different repo; its
+    # Private extract pins name commits of separate private repos; their
     # loader keeps a hand-built directory as-is and is tested with it.
     pins.discard("EEE_PRIVATE_REVISION")
+    pins.discard("EEE_GATED_PRIVATE_REVISION")
     assert pins == {entry[2] for entry in LOADERS.values()}
 
 
@@ -405,7 +406,11 @@ def _env_vars_settings_reads(monkeypatch) -> set[str]:
 def _selects_upstream_data(field: str) -> bool:
     return (
         field.startswith("refresh_") or field.endswith("_revision")
-        or field in ("include_private_eee", "eee_private_allow_zero_members")
+        or field in (
+            "include_private_eee",
+            "eee_private_allow_zero_members",
+            "include_gated_private_eee",
+        )
     )
 
 

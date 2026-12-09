@@ -47,6 +47,7 @@ from eval_card_backend.canonicalise.resolver_setup import (
 from eval_card_backend.config import (
     BENCHMARK_METADATA_DATASET_REPO,
     EEE_DATASET_REPO,
+    EEE_GATED_PRIVATE_DATASET_REPO,
     EEE_PRIVATE_DATASET_REPO,
     ENTITY_REGISTRY_DATASET_REPO,
     IGNORED_CONFIGS,
@@ -69,6 +70,9 @@ from eval_card_backend.sources import (
 from eval_card_backend.sources._revision_cache import is_hand_built
 
 log = logging.getLogger(__name__)
+
+PRIVATE_BUILD_MARKER = "PRIVATE_BUILD"
+BUILD_COMPLETE_FILE = "BUILD_COMPLETE.json"
 
 
 def _hf_dataset_snapshot(
@@ -343,9 +347,73 @@ def run(
             EEE_PRIVATE_DATASET_REPO, private_collections_dir,
             private_revision, sorted(private_collection_ids),
         )
+    gated_private_collections_dir: Path | None = None
+    gated_private_revision: str | None = None
+    gated_private_collection_ids: frozenset[str] = frozenset()
+    if settings.include_gated_private_eee:
+        gated_private_collections_dir, gated_private_revision = (
+            collections_src.ensure_private_collections(
+                settings.eee_gated_private_local_dir,
+                settings.hf_token,
+                settings.refresh_eee,
+                revision=settings.eee_gated_private_revision,
+                repo_id=EEE_GATED_PRIVATE_DATASET_REPO,
+                gated=True,
+            )
+        )
+        gated_private_collection_ids = frozenset(
+            json.loads(p.read_text(encoding="utf-8"))["collection_id"]
+            for p in sorted(gated_private_collections_dir.glob("*/manifest.json"))
+        )
+        log.info(
+            "gated private collections from %s at %s (revision=%s): %s",
+            EEE_GATED_PRIVATE_DATASET_REPO,
+            gated_private_collections_dir,
+            gated_private_revision,
+            sorted(gated_private_collection_ids),
+        )
+    overlap_ids = private_collection_ids & gated_private_collection_ids
+    if overlap_ids:
+        raise RuntimeError(
+            f"duplicate collection_id across production private and gated private "
+            f"channels: {sorted(overlap_ids)}"
+        )
+    all_private_collection_ids = private_collection_ids | gated_private_collection_ids
+
+    # Enforce strict separation between gated pre-release and public build roots:
+    # a gated build stamps PRIVATE_BUILD into its cache and warehouse roots,
+    # and public builds refuse any root carrying that marker.
+    is_gated_private_build = gated_private_collections_dir is not None
+    cache_marker = Path(cache_root) / PRIVATE_BUILD_MARKER
+    warehouse_marker = Path(warehouse_dir) / PRIVATE_BUILD_MARKER
+    if is_gated_private_build:
+        if not no_cache:
+            Path(cache_root).mkdir(parents=True, exist_ok=True)
+            cache_marker.write_text(
+                f"gated_private_collections={','.join(sorted(gated_private_collection_ids))}\n",
+                encoding="utf-8",
+            )
+        Path(warehouse_dir).mkdir(parents=True, exist_ok=True)
+        warehouse_marker.write_text(
+            f"gated_private_collections={','.join(sorted(gated_private_collection_ids))}\n",
+            encoding="utf-8",
+        )
+    else:
+        if cache_marker.exists():
+            raise RuntimeError(
+                f"refusing public build against PRIVATE_BUILD cache root {cache_root}. "
+                f"Use a clean public cache root."
+            )
+        if warehouse_marker.exists():
+            raise RuntimeError(
+                f"refusing public build against PRIVATE_BUILD warehouse root {warehouse_dir}. "
+                f"Use a clean public warehouse root."
+            )
+
     active = collections_src.active_collections(
         settings.include_private_eee,
         allow_zero_private_members=settings.eee_private_allow_zero_members,
+        loaded_gated_private_ids=gated_private_collection_ids,
     )
     cache = StageCache(
         cache_root, snapshot_id, enabled=not no_cache,
@@ -355,6 +423,9 @@ def run(
                 settings.eee_private_allow_zero_members
             ),
             "eee_private_revision": private_revision,
+            "include_gated_private_eee": settings.include_gated_private_eee,
+            "eee_gated_private_revision": gated_private_revision,
+            "gated_private_collections": sorted(gated_private_collection_ids),
         },
     )
     cards_root = benchmark_cards.ensure_snapshot(
@@ -457,7 +528,9 @@ def run(
         # adapter's stage (B); a from-stage B run re-runs the adapter.
         if STAGE_ORDER.index(from_stage) > STAGE_ORDER.index("B"):
             collections_src.assert_cache_has_collections(
-                con, private_collections_dir
+                con,
+                private_collections_dir,
+                gated_private_collections_dir,
             )
         # The composite_config_map cache is one of stage A's outputs. A 0-row
         # restoration means a prior run wrote an empty map (e.g. taxonomy
@@ -564,6 +637,8 @@ def run(
                 con, eee_root=eee_root, eee_revision=settings.eee_revision,
                 private_collections_dir=private_collections_dir,
                 private_revision=private_revision,
+                gated_private_collections_dir=gated_private_collections_dir,
+                gated_private_revision=gated_private_revision,
                 strict_membership=(configs is None and config_limit is None),
                 allow_zero_private_members=(
                     settings.eee_private_allow_zero_members
@@ -589,6 +664,7 @@ def run(
                 allow_zero_private_members=(
                     settings.eee_private_allow_zero_members
                 ),
+                loaded_gated_private_ids=gated_private_collection_ids,
             )
         elif letter == "E":
             stage_e_stats = stages.stage_e_per_row_signals(
@@ -617,13 +693,14 @@ def run(
         elif letter == "I":
             out_dir = Path(warehouse_dir) / _snapshot_dir_name(snapshot_id)
             out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / BUILD_COMPLETE_FILE).unlink(missing_ok=True)
             log.info("Stage I: emitting parquets to %s", out_dir)
             stages.stage_i_emit_warehouse_parquets(con, out_dir, snapshot_id)
         elif letter == "J":
             log.info("Stage J: building view layer …")
             stages.stage_j_eval_results_view(
                 con, snapshot_id, eee_revision=settings.eee_revision,
-                unlinked_collections=private_collection_ids,
+                unlinked_collections=all_private_collection_ids,
             )
             # Must precede the views that read from eval_results_view, and
             # the parquet emit at the end of this branch.
@@ -639,6 +716,7 @@ def run(
             if out_dir is None:
                 out_dir = Path(warehouse_dir) / _snapshot_dir_name(snapshot_id)
                 out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / BUILD_COMPLETE_FILE).unlink(missing_ok=True)
             log.info("Stage J: emitting view parquets to %s", out_dir)
             stages.stage_j_emit_view_parquets(con, out_dir, snapshot_id)
 
@@ -723,8 +801,10 @@ def run(
         registry_root=registry_root,
         cards_root=cards_root,
         private_revision=private_revision,
+        gated_private_revision=gated_private_revision,
         n_fact_results=_table_count(con, "fact_results"),
         collection_adapter_accounting=collection_adapter_accounting,
+        gated_private_collection_ids=gated_private_collection_ids,
     )
     # Same non-finite wire form as every other sidecar (nothing in the meta
     # carries a registry float today; the invariant is what matters).
@@ -743,11 +823,23 @@ def run(
         sidecars.write_organizations(con, out_dir, meta)
         sidecars.write_collections(con, out_dir, meta)
         context_path = sidecars.write_collection_context(con, out_dir, meta)
+        panels_path = sidecars.write_collection_panels(con, out_dir, meta)
+        # Written last, only after Stage J and every sidecar succeeded, so a
+        # partial or interrupted build is never mistaken for publishable.
+        (out_dir / BUILD_COMPLETE_FILE).write_text(
+            json.dumps(
+                {"snapshot_id": snapshot_id, "stages": list(STAGE_ORDER)},
+                indent=2,
+                sort_keys=True,
+            ),
+            encoding="utf-8",
+        )
         log.info(
             "Stage J: wrote sidecars (manifest, headline, hierarchy, "
             "comparison tables, benchmark_index, peer-ranks, organizations, "
-            "collections%s) to %s",
+            "collections%s%s) to %s",
             ", collection_context" if context_path else "",
+            ", collection_panels" if panels_path else "",
             out_dir,
         )
 
@@ -815,8 +907,10 @@ def _build_snapshot_meta(
     registry_root: Path | None,
     cards_root: Path | None,
     private_revision: str | None = None,
+    gated_private_revision: str | None = None,
     n_fact_results: int | None = None,
     collection_adapter_accounting: dict[str, dict] | None = None,
+    gated_private_collection_ids: frozenset[str] = frozenset(),
 ) -> dict:
     """Assemble `snapshot_meta.json` payload. Pure data: doesn't touch
     DuckDB. The HF-revision lookups talk to HF's HTTP API and are best-
@@ -890,6 +984,14 @@ def _build_snapshot_meta(
             # hand-built dir, which it keeps as is.
             hand_built=private_revision is None,
         )
+    if settings.include_gated_private_eee:
+        upstream_pins["eee_gated_private"] = _upstream_pin(
+            EEE_GATED_PRIVATE_DATASET_REPO,
+            pinned=settings.eee_gated_private_revision,
+            cached=gated_private_revision,
+            hf_token=settings.hf_token,
+            hand_built=gated_private_revision is None,
+        )
 
     row_counts = {
         "eee_records": n_eee,
@@ -919,6 +1021,8 @@ def _build_snapshot_meta(
         # diagnose stale-input runs without re-querying HF.
         "upstream_pins": upstream_pins,
         "collection_adapter_accounting": collection_adapter_accounting or {},
+        "gated_private_collections": sorted(gated_private_collection_ids),
+        "curated_path_overridden": bool(os.environ.get("COLLECTIONS_CURATED_PATH")),
         "tables": tables,
         "sidecars": sidecars,
         # Not a row count: this is what the datafix overlay corrected in the

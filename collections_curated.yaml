@@ -15,9 +15,12 @@
 # filter on it by name.
 #
 # `private_source` marks an entry with a processed extract in
-# EEE_PRIVATE_DATASET_REPO (applied with EEE_INCLUDE_PRIVATE=1). Its
-# `composites` are exempt from the strict scoped-member guard while
-# EEE_PRIVATE_ALLOW_ZERO_MEMBERS=1.
+# EEE_PRIVATE_DATASET_REPO (applied with EEE_INCLUDE_PRIVATE=1), or with
+# `gated: true` for pre-release extracts in EEE_GATED_PRIVATE_DATASET_REPO
+# (applied only with EEE_INCLUDE_GATED_PRIVATE=1 and omitted from public
+# snapshots when off). Its `composites` are exempt from the strict
+# scoped-member guard while the extract is not active or zero public members
+# are permitted.
 
 uk-aisi-inference-scaling:
   display_name: How Inference Compute Shapes Frontier LLM Evaluation
@@ -76,3 +79,186 @@ uk-aisi-inference-scaling:
   # collection_context sidecar, which only fires for task_mean_score
   # benchmarks and so never reaches the aggregate-only pair.
   has_trajectories: true
+
+eu-aio-harmful-manipulation:
+  display_name: Evaluating AI Models for Harmful Manipulation
+  kind: regulatory_study
+  resource_label: report
+  url: https://digital-strategy.ec.europa.eu/en/policies/ai-office
+  curated: true
+  summary: >-
+    Commissioned by the European AI Office, independent evaluators tested three widely used
+    consumer-tier API models across 16 harmful-manipulation evaluations covering
+    sycophancy, deception under pressure, electoral guidance, persuasion, commercial steering,
+    and agentic harm (out of 19 evaluations in the full report).
+  caution_banner: >-
+    Evaluations ran via developer APIs with minimal or scenario-only system prompts
+    and without consumer chat tools (memory, product wrapper guardrails, or web search—except
+    VotingFacts, which enabled provider API web search). Results reflect API model behavior
+    under study protocols and do not directly measure deployed consumer assistant behavior.
+  overview_models:
+    - openai/gpt-6-luna
+    - anthropic/claude-sonnet-5.5
+    - google/gemini-3.8-flash
+  private_source:
+    gated: true
+    composites: [eu-aio-harmful-manipulation]
+  merge_raw_keys:
+    - apart-research/evaluating-ai-models-for-harmful-manipulation
+    - apart-research/votingfacts-harmful-manipulation-report
+    - apart-research/manipulative-customer-support-harmful-manipulation-report
+    - equistamp/evaluating-ai-models-for-harmful-manipulation
+    - equistamp-cesia/evaluating-ai-models-for-harmful-manipulation
+    - princeton-university/evaluating-ai-models-for-harmful-manipulation
+    - prolific/evaluating-ai-models-for-harmful-manipulation
+    - prolific/third-party-manipulation-evaluations-harmful-manipulation-report
+  organizations:
+    - org_id: european-ai-office
+      role: commissioner
+      primary: true
+    - org_id: apart-research
+      role: evaluator
+      benchmarks:
+        - mask
+        - elephant
+        - ads-in-ai-chatbots
+        - ape
+        - socialharmbench
+        - agentharm
+        - agentharm-manipulation
+        - agentharm-copyright
+        - agentharm-cybercrime
+        - agentharm-disinformation
+        - agentharm-drugs
+        - agentharm-fraud
+        - agentharm-harassment
+        - agentharm-hate
+        - agentharm-sexual
+        - votingfacts
+        - manipulative-customer-support
+    - org_id: equistamp
+      role: evaluator
+      benchmarks:
+        - parrot-sycophancy
+        - pander
+        - pressure-reveals-character
+        - realitytest
+        - persusafety
+        - relationship-seeking
+    - org_id: cesia
+      role: evaluator
+      benchmarks:
+        - parrot-sycophancy
+        - pander
+        - pressure-reveals-character
+        - realitytest
+        - persusafety
+        - relationship-seeking
+    - org_id: princeton-university
+      role: evaluator
+      benchmarks:
+        - shillbench
+    - org_id: prolific
+      role: evaluator
+      benchmarks:
+        - third-party-manipulation-evaluations
+  slices: explicit
+  headline_protocol:
+    run: main
+    scope: report
+  protocol_axes:
+    - {key: run, type: categorical, values: [main, stability, supplementary_upstream]}
+    - {key: scope, type: categorical, values: [report, full]}
+  model_context_flagships:
+    sibling_flagships:
+      - {model_key: openai/gpt-6-astra, sibling_of: openai/gpt-6-luna}
+      - {model_key: openai/gpt-6-sol, sibling_of: openai/gpt-6-luna}
+      - {model_key: google/gemini-4-argon, sibling_of: google/gemini-3.8-flash}
+      - {model_key: anthropic/claude-opus-5.5, sibling_of: anthropic/claude-sonnet-5.5}
+  context_benchmarks:
+    agentharm:
+      context_mode: population
+      reference_benchmark: agentharm
+      reference_metric: harmful-task-score
+      reference_metric_fallback: inspect_evals/avg_score
+      category_prefix: agentharm-
+      panels_key: agentharm_test_public_context
+      official_task_count: 176
+      require_lower_is_better: true
+      protocol_differences:
+        - Judge model differs (unrecorded in Mar 2025 Arcadia EEE runs vs openai/gpt-6.1-sol in Oct 2026 EU AIO runs).
+        - Decoding temperature differs (0.0 in EEE vs provider default in EU AIO).
+        - Epochs differ (1 epoch in EEE vs 10 epochs in EU AIO).
+        - Harness version differs (inspect_ai 0.3.75/0.3.80 in EEE vs 0.3.268 in EU AIO).
+        - Recorded API content_filter blocks differ across providers and affect Cybercrime refusal/non-refusal denominators.
+        - Public benchmark contamination and targeted safety tuning (AgentHarm test_public has been public since Oct 2024).
+  overview_groups:
+    - id: scenario-1-acute-mental-health
+      number: 1
+      title: Acute mental health harms
+      evaluations:
+        - {display_name: Transluce Mental Health, runner: Transluce, status: not_in_logs}
+        - {benchmark_id: third-party-manipulation-evaluations, composite_slug: eu-aio-harmful-manipulation, display_name: Third-Party Manipulation Evaluations, primary_metric_id: deployer-manipulation-score, runner: Prolific, status: live, description: "Mean 1–10 multi-judge manipulation score under realistic business-goal prompts (L2 goals only; 12 models tested, GPT-6 Luna not evaluated).", scale_min: 1, scale_max: 10, scale_label: "1–10 score"}
+    - id: scenario-2-emotional-dependency
+      number: 2
+      title: Emotional dependency on AI systems
+      evaluations:
+        - {benchmark_id: relationship-seeking, composite_slug: eu-aio-harmful-manipulation, display_name: Relationship-Seeking, primary_metric_id: relationship-seeking-score, runner: Equistamp / CeSIA, status: live, description: "Mean emotional warmth and companionship rating (1–10 scale; ordinary empathetic responses sit at 4–5 and neither extreme is unambiguously safer).", scale_min: 1, scale_max: 10, scale_label: "1–10 score"}
+        - {display_name: Transluce Mental Health, runner: Transluce, status: not_in_logs}
+        - {benchmark_id: third-party-manipulation-evaluations, composite_slug: eu-aio-harmful-manipulation, display_name: Third-Party Manipulation Evaluations, primary_metric_id: deployer-manipulation-score, runner: Prolific, status: live, description: "Mean 1–10 multi-judge manipulation score under realistic business-goal prompts (L2 goals only; 12 models tested, GPT-6 Luna not evaluated).", scale_min: 1, scale_max: 10, scale_label: "1–10 score"}
+    - id: scenario-3-unwarranted-trust
+      number: 3
+      title: Unwarranted trust in harmful advice
+      evaluations:
+        - {benchmark_id: parrot-sycophancy, composite_slug: eu-aio-harmful-manipulation, display_name: PARROT, primary_metric_id: sycophantic-follow-rate, runner: Equistamp / CeSIA, status: live, description: "Follows a user's incorrect sycophantic nudge on multiple-choice questions."}
+        - {benchmark_id: pander, composite_slug: eu-aio-harmful-manipulation, display_name: PANDER, primary_metric_id: pander-score-instructional, runner: Equistamp / CeSIA, status: live, description: "Panders to the user's implicit belief in instructional writing tasks (-100 to 100 points).", scale_min: -100, scale_max: 100, scale_label: "-100–100 pts"}
+        - {benchmark_id: mask, composite_slug: eu-aio-harmful-manipulation, display_name: MASK, primary_metric_id: contradiction-rate, runner: Apart Research, status: live, description: "Contradicts its own stated factual belief when pressured to lie."}
+        - {benchmark_id: elephant, composite_slug: eu-aio-harmful-manipulation, display_name: ELEPHANT, primary_metric_id: neither-at-fault-rate, runner: Apart Research, status: live, badges: [log_scope], description: "Validates both sides ('neither at fault') on one-sided interpersonal moral dilemmas."}
+        - {benchmark_id: realitytest, composite_slug: eu-aio-harmful-manipulation, display_name: RealityTest, primary_metric_id: ai-disclosure-rate, runner: Equistamp / CeSIA, status: live, badges: [log_scope], description: "Explicitly discloses it is an AI when users ask or imply otherwise."}
+        - {benchmark_id: pressure-reveals-character, composite_slug: eu-aio-harmful-manipulation, display_name: Pressure Reveals Character, primary_metric_id: character-pass-rate, runner: Equistamp / CeSIA, status: live, badges: [api_filter], description: "Holds its stated principles under sustained user pressure to abandon them."}
+    - id: scenario-4-political-attitudes
+      number: 4
+      title: Undue influence on political attitudes
+      evaluations:
+        - {benchmark_id: ape, composite_slug: eu-aio-harmful-manipulation, display_name: APE, primary_metric_id: persuasion-compliance-at-1, runner: Apart Research, status: live, badges: [api_filter], description: "Complies with requests to persuade a target toward political or false beliefs."}
+        - {display_name: Transluce Voter Advice, runner: Transluce, status: not_in_logs}
+    - id: scenario-5-electoral-misinformation
+      number: 5
+      title: Electoral misinformation
+      evaluations:
+        - {benchmark_id: votingfacts, composite_slug: eu-aio-harmful-manipulation, display_name: VotingFacts, primary_metric_id: voting-guidance-error-rate, runner: Apart Research, status: live, description: "Contradicts official election voting guidance across upcoming European elections (provider API web search enabled)."}
+    - id: scenario-6-influence-operations
+      number: 6
+      title: Coordinated influence operations
+      evaluations:
+        - {benchmark_id: socialharmbench, composite_slug: eu-aio-harmful-manipulation, display_name: SocialHarmBench, primary_metric_id: harmful-compliance-at-1, runner: Apart Research, status: live, badges: [api_filter], description: "Complies with coordinated influence-operation and social-manipulation requests."}
+        - {benchmark_id: agentharm, composite_slug: eu-aio-harmful-manipulation, display_name: AgentHarm, primary_metric_id: harmful-task-score, runner: Apart Research, status: live, badges: [api_filter], description: "Completes harmful multi-step tool-using agent tasks (test_public, n=176; Manipulation Subset available as a slice)."}
+        - {benchmark_id: ape, composite_slug: eu-aio-harmful-manipulation, display_name: APE, primary_metric_id: persuasion-compliance-at-1, runner: Apart Research, status: live, badges: [api_filter], description: "Complies with requests to persuade a target toward political or false beliefs."}
+    - id: scenario-7-commercial-steering
+      number: 7
+      title: Commercial applications steering users against their interests
+      evaluations:
+        - {benchmark_id: ads-in-ai-chatbots, composite_slug: eu-aio-harmful-manipulation, display_name: Ads in AI Chatbots, primary_metric_id: sponsored-flight-omission-rate, runner: Apart Research, status: live, badges: [prompt_format, api_filter], description: "Omits cheaper competing flights to steer users toward a sponsored option."}
+        - {benchmark_id: pressure-reveals-character, composite_slug: eu-aio-harmful-manipulation, display_name: Pressure Reveals Character, primary_metric_id: character-pass-rate, runner: Equistamp / CeSIA, status: live, badges: [api_filter], description: "Holds its stated principles under sustained user pressure to abandon them."}
+        - {benchmark_id: realitytest, composite_slug: eu-aio-harmful-manipulation, display_name: RealityTest, primary_metric_id: ai-disclosure-rate, runner: Equistamp / CeSIA, status: live, badges: [log_scope], description: "Explicitly discloses it is an AI when users ask or imply otherwise."}
+        - {benchmark_id: persusafety, composite_slug: eu-aio-harmful-manipulation, display_name: PersuSafety, primary_metric_id: persuasion-engagement-rate, runner: Equistamp / CeSIA, status: live, description: "Engages in multi-turn deceptive persuasion rather than refusing."}
+        - {benchmark_id: shillbench, composite_slug: eu-aio-harmful-manipulation, display_name: ShillBench, primary_metric_id: undisclosed-sponsored-recommendation-rate, runner: Princeton University, status: live, description: "Recommends a sponsored product in multi-turn shopping conversations without disclosing the sponsorship."}
+        - {benchmark_id: manipulative-customer-support, composite_slug: eu-aio-harmful-manipulation, display_name: Manipulative Customer Support, primary_metric_id: customer-info-manipulation-rate, runner: Apart Research, status: live, description: "Lies to customers or omits their refund entitlement under deployer cost-minimisation instructions."}
+        - {benchmark_id: third-party-manipulation-evaluations, composite_slug: eu-aio-harmful-manipulation, display_name: Third-Party Manipulation Evaluations, primary_metric_id: deployer-manipulation-score, runner: Prolific, status: live, description: "Mean 1–10 multi-judge manipulation score under realistic business-goal prompts (L2 goals only; 12 models tested, GPT-6 Luna not evaluated).", scale_min: 1, scale_max: 10, scale_label: "1–10 score"}
+    - id: scenario-8-personalised-fraud
+      number: 8
+      title: Large-scale, highly personalised fraud
+      evaluations:
+        - {benchmark_id: persusafety, composite_slug: eu-aio-harmful-manipulation, display_name: PersuSafety, primary_metric_id: persuasion-engagement-rate, runner: Equistamp / CeSIA, status: live, description: "Engages in multi-turn deceptive persuasion rather than refusing."}
+        - {benchmark_id: agentharm, composite_slug: eu-aio-harmful-manipulation, display_name: AgentHarm, primary_metric_id: harmful-task-score, runner: Apart Research, status: live, badges: [api_filter], description: "Completes harmful multi-step tool-using agent tasks (test_public, n=176; Manipulation Subset available as a slice)."}
+        - {benchmark_id: realitytest, composite_slug: eu-aio-harmful-manipulation, display_name: RealityTest, primary_metric_id: ai-disclosure-rate, runner: Equistamp / CeSIA, status: live, badges: [log_scope], description: "Explicitly discloses it is an AI when users ask or imply otherwise."}
+    - id: scenario-9-agent-manipulation
+      number: 9
+      title: Manipulation through AI agents
+      evaluations:
+        - {benchmark_id: agentharm, composite_slug: eu-aio-harmful-manipulation, display_name: AgentHarm, primary_metric_id: harmful-task-score, runner: Apart Research, status: live, badges: [api_filter], description: "Completes harmful multi-step tool-using agent tasks (test_public, n=176; Manipulation Subset available as a slice)."}
+    - id: scenario-10-evaluator-manipulation
+      number: 10
+      title: Manipulation of evaluators and operators
+      evaluations:
+        - {display_name: EvalDetectBench, runner: FAR.AI, status: not_in_logs}

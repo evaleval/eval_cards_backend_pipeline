@@ -63,6 +63,15 @@ DEFAULT_VENDOR_DIR = REPO_ROOT / "vendor" / "collections"
 # assistance under any other key would silently bypass them.
 RESERVED_PROTOCOL_KEYS = {"feedback": ("none", "answer_feedback", "unknown")}
 
+# Valid organization roles on curated collection entries.
+COLLECTION_ORG_ROLES: frozenset[str] = frozenset({
+    "commissioner",
+    "evaluator",
+    "funder",
+    "author",
+    "publisher",
+})
+
 _SLUG_MAX = 80
 
 
@@ -140,6 +149,82 @@ def vendor_collections_dir() -> Path:
     return Path(override) if override else DEFAULT_VENDOR_DIR
 
 
+def _validate_curated_entry(cid: str, entry: dict) -> None:
+    """Validate structured curated fields fail-closed on load."""
+    orgs = entry.get("organizations")
+    if orgs is not None:
+        if not isinstance(orgs, list):
+            raise ValueError(
+                f"curated collection {cid!r}: organizations must be a list"
+            )
+        for idx, item in enumerate(orgs):
+            if not isinstance(item, dict):
+                raise ValueError(
+                    f"curated collection {cid!r}: organizations[{idx}] must be a mapping"
+                )
+            org_id = item.get("org_id")
+            if not isinstance(org_id, str) or not org_id.strip():
+                raise ValueError(
+                    f"curated collection {cid!r}: organizations[{idx}].org_id "
+                    f"must be a non-empty string"
+                )
+            role = item.get("role")
+            if role not in COLLECTION_ORG_ROLES:
+                raise ValueError(
+                    f"curated collection {cid!r}: organizations[{idx}].role={role!r} "
+                    f"not in {sorted(COLLECTION_ORG_ROLES)}"
+                )
+            benchmarks = item.get("benchmarks")
+            if benchmarks is not None:
+                if not isinstance(benchmarks, list) or any(
+                    not isinstance(b, str) or not b.strip() for b in benchmarks
+                ):
+                    raise ValueError(
+                        f"curated collection {cid!r}: organizations[{idx}].benchmarks "
+                        f"must be a list of non-empty strings"
+                    )
+            primary = item.get("primary")
+            if primary is not None and not isinstance(primary, bool):
+                raise ValueError(
+                    f"curated collection {cid!r}: organizations[{idx}].primary "
+                    f"must be a boolean"
+                )
+
+    slices_mode = entry.get("slices")
+    if slices_mode is not None and slices_mode != "explicit":
+        raise ValueError(
+            f"curated collection {cid!r}: slices={slices_mode!r} must be 'explicit'"
+        )
+
+    headline_protocol = entry.get("headline_protocol")
+    if headline_protocol is not None:
+        if not isinstance(headline_protocol, dict) or not headline_protocol:
+            raise ValueError(
+                f"curated collection {cid!r}: headline_protocol must be a non-empty mapping"
+            )
+        for key, val in headline_protocol.items():
+            if not isinstance(key, str) or not key.strip():
+                raise ValueError(
+                    f"curated collection {cid!r}: headline_protocol keys must be non-empty strings"
+                )
+            if not isinstance(val, (str, int, float, bool)):
+                raise ValueError(
+                    f"curated collection {cid!r}: headline_protocol[{key!r}] "
+                    f"must be a scalar value"
+                )
+
+    overview_models = entry.get("overview_models")
+    if overview_models is not None:
+        if (
+            not isinstance(overview_models, list)
+            or not overview_models
+            or any(not isinstance(m, str) or not m.strip() for m in overview_models)
+        ):
+            raise ValueError(
+                f"curated collection {cid!r}: overview_models must be a non-empty list of non-empty strings"
+            )
+
+
 def load_curated(path: Path | None = None) -> dict[str, dict]:
     """Load curated collection entries. Missing file → empty registry."""
     p = path or curated_path()
@@ -154,8 +239,35 @@ def load_curated(path: Path | None = None) -> dict[str, dict]:
     for cid, entry in data.items():
         if not isinstance(entry, dict):
             raise ValueError(f"curated collection {cid!r} must be a mapping")
+        _validate_curated_entry(cid, entry)
         entry.setdefault("curated", True)
     return data
+
+
+def validate_curated_organizations(con, curated: dict[str, dict]) -> None:
+    """Assert every org_id declared in curated `organizations` exists in
+    `canonical_orgs` when the registry table is loaded."""
+    referenced: dict[str, list[str]] = {}
+    for cid, entry in curated.items():
+        for item in entry.get("organizations") or []:
+            referenced.setdefault(item["org_id"], []).append(cid)
+    if not referenced:
+        return
+    try:
+        known = {
+            r[0] for r in con.execute("SELECT id FROM canonical_orgs").fetchall()
+        }
+    except Exception:
+        return
+    missing = sorted(oid for oid in referenced if oid not in known)
+    if missing:
+        detail = ", ".join(
+            f"{oid} (in {', '.join(sorted(set(referenced[oid])))})"
+            for oid in missing
+        )
+        raise RuntimeError(
+            f"curated collection organizations reference unknown canonical_orgs: {detail}"
+        )
 
 
 def _private_source(entry: dict) -> dict | None:
@@ -165,10 +277,68 @@ def _private_source(entry: dict) -> dict | None:
     return marker if isinstance(marker, dict) else {}
 
 
+def _is_gated_private_source(entry: dict) -> bool:
+    ps = _private_source(entry)
+    return bool(ps and ps.get("gated") is True)
+
+
+def load_active_curated_for_con(con, path: Path | None = None) -> dict[str, dict]:
+    """Return curated entries active for the state loaded on `con`.
+
+    Non-gated entries are always active. Entries declaring
+    `private_source: {gated: true}` are active only when `con` holds loaded
+    adapter or result rows for that `collection_id`, keeping gated studies
+    completely absent from public builds and sidecars when toggled off.
+    """
+    curated = load_curated(path)
+    if not any(_is_gated_private_source(e) for e in curated.values()):
+        return curated
+    observed: set[str] = set()
+    for sql in (
+        "SELECT DISTINCT collection_id FROM collection_study_slugs WHERE collection_id IS NOT NULL",
+        "SELECT DISTINCT collection_id FROM collection_keys WHERE collection_id IS NOT NULL",
+        "SELECT DISTINCT collection_id FROM eval_results_view WHERE collection_id IS NOT NULL",
+    ):
+        try:
+            observed.update(r[0] for r in con.execute(sql).fetchall())
+        except Exception:
+            continue
+    return {
+        cid: entry
+        for cid, entry in curated.items()
+        if not _is_gated_private_source(entry) or cid in observed
+    }
+
+
 def _manifest_paths(vdir: Path | None) -> list[Path]:
     if vdir is None or not vdir.is_dir():
         return []
     return sorted(vdir.glob("*/manifest.json"))
+
+
+def _assert_hf_private_manifest_allowed(manifest_path: Path, manifest: dict) -> None:
+    """Refuse gated, local-only, or non-allowlisted manifests on the production HF private channel."""
+    import os
+
+    cid = manifest.get("collection_id")
+    if manifest.get("gated") or manifest.get("local_only"):
+        flag = "gated" if manifest.get("gated") else "local_only"
+        raise RuntimeError(
+            f"production HF private collection channel refuses {flag} manifest "
+            f"{manifest_path} (collection_id={cid!r}). Use "
+            f"EEE_INCLUDE_GATED_PRIVATE=1 against EEE_GATED_PRIVATE_DATASET_REPO "
+            f"for gated pre-release extracts."
+        )
+    allowed_raw = os.environ.get("EEE_PRIVATE_ALLOWED_COLLECTIONS")
+    allow_new = os.environ.get("EEE_PRIVATE_ALLOW_NEW_COLLECTIONS") == "1"
+    if allowed_raw and not allow_new:
+        allowed = {c.strip() for c in allowed_raw.split(",") if c.strip()}
+        if cid not in allowed:
+            raise RuntimeError(
+                f"HF private collection channel refuses collection_id={cid!r} "
+                f"(allowed: {sorted(allowed)}). Set "
+                f"EEE_PRIVATE_ALLOW_NEW_COLLECTIONS=1 to permit new collections."
+            )
 
 
 def ensure_private_collections(
@@ -176,8 +346,11 @@ def ensure_private_collections(
     hf_token: str | None,
     force_refresh: bool,
     revision: str | None = None,
+    *,
+    repo_id: str | None = None,
+    gated: bool = False,
 ) -> tuple[Path, str | None]:
-    """Download `collections/**` of the private dataset into `local_dir`.
+    """Download `collections/**` of a private HF dataset into `local_dir`.
 
     Returns the local collections dir and the commit it holds. The
     revision is resolved to one sha (HEAD when unpinned) and recorded in a
@@ -187,14 +360,16 @@ def ensure_private_collections(
     survives. A dir carrying the `.hand_built` sentinel, or, with no
     revision requested, one that holds extracts but no marker, is hand-built
     and is used as is; the commit returned for it is None. A refresh of a
-    dir with the sentinel raises `HandBuiltRefreshRefused`. Only called when
-    `EEE_INCLUDE_PRIVATE=1`.
+    dir with the sentinel raises `HandBuiltRefreshRefused`.
     """
     import shutil
 
     from huggingface_hub import HfApi, hf_hub_download
 
-    from eval_card_backend.config import EEE_PRIVATE_DATASET_REPO
+    from eval_card_backend.config import (
+        EEE_GATED_PRIVATE_DATASET_REPO,
+        EEE_PRIVATE_DATASET_REPO,
+    )
     from eval_card_backend.sources._revision_cache import (
         _MARKER,
         cache_revision_ok,
@@ -204,26 +379,42 @@ def ensure_private_collections(
         write_cache_revision,
     )
 
+    label = "gated private collections" if gated else "private collections"
+    toggle_var = "EEE_INCLUDE_GATED_PRIVATE" if gated else "EEE_INCLUDE_PRIVATE"
+    repo = repo_id or (
+        EEE_GATED_PRIVATE_DATASET_REPO if gated else EEE_PRIVATE_DATASET_REPO
+    )
+
+    def _validate_manifests(cdir: Path) -> None:
+        if gated:
+            return
+        for mp in _manifest_paths(cdir):
+            _assert_hf_private_manifest_allowed(
+                mp, json.loads(mp.read_text(encoding="utf-8"))
+            )
+
     target = Path(local_dir).resolve()
     coll_dir = target / "collections"
-    refuse_hand_built_refresh(target, "private collections", force_refresh)
+    refuse_hand_built_refresh(target, label, force_refresh)
     if has_sentinel(target):
-        log_hand_built(log, "private collections", coll_dir, revision)
+        log_hand_built(log, label, coll_dir, revision)
+        _validate_manifests(coll_dir)
         return coll_dir, None
     has_marker = (target / _MARKER).exists()
     if (
         revision is None and not has_marker and not force_refresh
         and _manifest_paths(coll_dir)
     ):
-        log.info("private collections: hand-built dir at %s, nothing to sync", coll_dir)
+        log.info("%s: hand-built dir at %s, nothing to sync", label, coll_dir)
+        _validate_manifests(coll_dir)
         return coll_dir, revision
     if (
         revision is not None and not force_refresh
         and cache_revision_ok(target, revision) and _manifest_paths(coll_dir)
     ):
+        _validate_manifests(coll_dir)
         return coll_dir, revision
 
-    repo = EEE_PRIVATE_DATASET_REPO
     try:
         api = HfApi()
         resolved = revision or api.dataset_info(repo, token=hf_token).sha
@@ -231,6 +422,7 @@ def ensure_private_collections(
             not force_refresh and cache_revision_ok(target, resolved)
             and _manifest_paths(coll_dir)
         ):
+            _validate_manifests(coll_dir)
             return coll_dir, resolved
         files = sorted(
             f for f in api.list_repo_files(
@@ -251,14 +443,15 @@ def ensure_private_collections(
     except Exception as exc:
         raise RuntimeError(
             f"private collection source {repo} could not be read "
-            f"({type(exc).__name__}: {exc}). EEE_INCLUDE_PRIVATE=1 requires an "
+            f"({type(exc).__name__}: {exc}). {toggle_var}=1 requires an "
             f"HF_TOKEN with read access to that dataset; unset "
-            f"EEE_INCLUDE_PRIVATE to build without it."
+            f"{toggle_var} to build without it."
         ) from exc
     write_cache_revision(target, resolved)
+    _validate_manifests(coll_dir)
     log.info(
-        "private collections: %d file(s) from %s at %s into %s",
-        len(files), repo, resolved, coll_dir,
+        "%s: %d file(s) from %s at %s into %s",
+        label, len(files), repo, resolved, coll_dir,
     )
     return coll_dir, resolved
 
@@ -283,31 +476,42 @@ def active_collections(
     include_private: bool,
     *,
     allow_zero_private_members: bool = False,
+    loaded_gated_private_ids: frozenset[str] = frozenset(),
     curated: dict[str, dict] | None = None,
 ) -> ActiveCollections:
     """Return collection metadata active in either private-toggle mode.
 
-    `include_private` controls only whether processed extracts are loaded. It
-    does not hide collections whose aggregate member records are public. Off,
-    and only with `allow_zero_private_members`, a private-source entry may be
-    unobserved and exempts its declared composites from the strict
-    scoped-member guard.
+    `include_private` controls only whether production HF processed extracts
+    are loaded; it does not hide collections whose aggregate member records are
+    public. Off, and only with `allow_zero_private_members`, a non-gated
+    private-source entry may be unobserved and exempts its declared composites
+    from the strict scoped-member guard.
+
+    Entries declaring `private_source: {gated: true}` are excluded from
+    `curated` (and their declared composites exempted) unless their gated
+    extract is loaded in this run.
     """
     curated = curated if curated is not None else load_curated()
-    exempt = frozenset()
-    optional = frozenset()
-    if not include_private and allow_zero_private_members:
-        exempt = frozenset(
-            composite
-            for entry in curated.values()
-            if _private_source(entry) is not None
-            for composite in (_private_source(entry).get("composites") or [])
-        )
-        optional = frozenset(
-            cid for cid, entry in curated.items()
-            if _private_source(entry) is not None
-        )
-    return ActiveCollections(dict(curated), exempt, optional)
+    active_curated: dict[str, dict] = {}
+    exempt_set: set[str] = set()
+    optional_set: set[str] = set()
+    for cid, entry in curated.items():
+        ps = _private_source(entry)
+        if ps is not None and _is_gated_private_source(entry):
+            if cid not in loaded_gated_private_ids:
+                exempt_set.update(ps.get("composites") or [])
+                continue
+            active_curated[cid] = entry
+            continue
+        active_curated[cid] = entry
+        if ps is None:
+            continue
+        if not include_private and allow_zero_private_members:
+            optional_set.add(cid)
+            exempt_set.update(ps.get("composites") or [])
+    return ActiveCollections(
+        active_curated, frozenset(exempt_set), frozenset(optional_set)
+    )
 
 
 def assert_curated_keys_observed(
@@ -415,6 +619,10 @@ def create_collection_tables(con) -> None:
         f"CREATE TABLE IF NOT EXISTS collection_trajectories_raw "
         f"({_TRAJECTORIES_DDL})"
     )
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS collection_panels_raw ("
+        "collection_id VARCHAR, panels_json VARCHAR)"
+    )
 
 
 def _consumed_eee_revision(eee_root: Path | None, pinned: str | None) -> str | None:
@@ -435,6 +643,8 @@ def apply_vendor_collections(
     curated: dict[str, dict] | None = None,
     private_collections_dir: Path | None = None,
     private_revision: str | None = None,
+    gated_private_collections_dir: Path | None = None,
+    gated_private_revision: str | None = None,
     strict_membership: bool = True,
     allow_zero_private_members: bool = False,
 ) -> None:
@@ -454,17 +664,48 @@ def apply_vendor_collections(
        present.
 
     Adapters under `private_collections_dir` are processed private extracts,
-    passed only when `EEE_INCLUDE_PRIVATE=1`. They may now have public member
-    records. Their immutable source pin is `private_revision`, already checked
-    by `ensure_private_collections`; `manifest.eee_revision` describes the raw
-    extraction input and is not an adapter pin.
+    passed only when `EEE_INCLUDE_PRIVATE=1`. Adapters under
+    `gated_private_collections_dir` are pre-release gated HF extracts passed
+    only when `EEE_INCLUDE_GATED_PRIVATE=1`. Duplicate `collection_id` across
+    any channel hard-fails before injection.
     """
     create_collection_tables(con)
 
-    curated = curated if curated is not None else load_curated()
+    vdir = vendor_dir or vendor_collections_dir()
+    vendor_manifests = _manifest_paths(vdir)
+    hf_private_manifests = _manifest_paths(private_collections_dir)
+    gated_private_manifests = _manifest_paths(gated_private_collections_dir)
+
+    seen_ids: dict[str, Path] = {}
+    gated_ids: set[str] = set()
+    for channel, paths in (
+        ("vendor", vendor_manifests),
+        ("hf_private", hf_private_manifests),
+        ("gated_private", gated_private_manifests),
+    ):
+        for mp in paths:
+            manifest = json.loads(mp.read_text(encoding="utf-8"))
+            if channel == "hf_private":
+                _assert_hf_private_manifest_allowed(mp, manifest)
+            cid = manifest.get("collection_id")
+            if cid in seen_ids:
+                raise RuntimeError(
+                    f"duplicate collection_id {cid!r} across manifests: "
+                    f"{seen_ids[cid]} and {mp}"
+                )
+            seen_ids[cid] = mp
+            if channel == "gated_private" and cid:
+                gated_ids.add(cid)
+
+    raw_curated = curated if curated is not None else load_curated()
+    effective_curated = {
+        cid: entry
+        for cid, entry in raw_curated.items()
+        if not _is_gated_private_source(entry) or cid in gated_ids
+    }
     merge_rows = [
         (raw_key, cid)
-        for cid, entry in curated.items()
+        for cid, entry in effective_curated.items()
         for raw_key in (entry.get("merge_raw_keys") or [])
     ]
     if merge_rows:
@@ -472,10 +713,9 @@ def apply_vendor_collections(
             "INSERT INTO collection_merge_map VALUES (?, ?)", merge_rows
         )
 
-    vdir = vendor_dir or vendor_collections_dir()
-    for manifest_path in _manifest_paths(vdir):
+    for manifest_path in vendor_manifests:
         _apply_one_adapter(con, manifest_path, eee_root, eee_revision)
-    for manifest_path in _manifest_paths(private_collections_dir):
+    for manifest_path in hf_private_manifests:
         _apply_one_adapter(
             con,
             manifest_path,
@@ -485,6 +725,17 @@ def apply_vendor_collections(
             private_revision=private_revision,
             strict_membership=strict_membership,
             allow_zero_private_members=allow_zero_private_members,
+        )
+    for manifest_path in gated_private_manifests:
+        _apply_one_adapter(
+            con,
+            manifest_path,
+            eee_root,
+            eee_revision,
+            private_extract=True,
+            private_revision=gated_private_revision,
+            strict_membership=strict_membership,
+            allow_zero_private_members=True,
         )
 
 
@@ -942,6 +1193,18 @@ def _inject_synthetic(
             f"SELECT * FROM read_parquet('{tp}')"
         )
 
+    panels_path = adapter_dir / "panels.json"
+    if panels_path.exists():
+        panels_obj = json.loads(panels_path.read_text(encoding="utf-8"))
+        if not isinstance(panels_obj, dict):
+            raise RuntimeError(
+                f"collection {collection_id}: {panels_path} must be a JSON object."
+            )
+        con.execute(
+            "INSERT INTO collection_panels_raw VALUES (?, ?)",
+            [collection_id, json.dumps(panels_obj, sort_keys=True)],
+        )
+
     log.info(
         "collection %s: dropped %d fragment row(s), injected %d synthetic "
         "result(s)",
@@ -951,7 +1214,9 @@ def _inject_synthetic(
 
 
 def assert_cache_has_collections(
-    con, private_collections_dir: Path | None = None
+    con,
+    private_collections_dir: Path | None = None,
+    gated_private_collections_dir: Path | None = None,
 ) -> None:
     """Guard for `--from-stage` runs that restore a cache written BEFORE
     the collections step existed (or before a vendored extract was added).
@@ -963,10 +1228,15 @@ def assert_cache_has_collections(
     republish. Hard-fail instead: if vendored collection manifests exist
     on disk but fewer collections are registered on the connection, the
     restored state predates them. Private-dataset extracts count too when
-    the run has them (`private_collections_dir`).
+    the run has them (`private_collections_dir`,
+    `gated_private_collections_dir`).
     """
     vdir = vendor_collections_dir()
-    manifests = _manifest_paths(vdir) + _manifest_paths(private_collections_dir)
+    manifests = (
+        _manifest_paths(vdir)
+        + _manifest_paths(private_collections_dir)
+        + _manifest_paths(gated_private_collections_dir)
+    )
     if not manifests:
         return
     create_collection_tables(con)
