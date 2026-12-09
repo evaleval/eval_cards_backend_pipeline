@@ -1995,7 +1995,7 @@ def stage_c_resolve_identities(con) -> None:
     collections_src.create_collection_tables(con)
     explicit_slice_cids = sorted(
         cid
-        for cid, entry in collections_src.load_active_curated_for_con(con).items()
+        for cid, entry in collections_src.load_curated().items()
         if entry.get("slices") == "explicit"
     )
     if explicit_slice_cids:
@@ -2298,7 +2298,6 @@ def stage_d_join_dims_and_flatten(
     strict_collections: bool = False,
     include_private: bool = False,
     allow_zero_private_members: bool = False,
-    loaded_gated_private_ids: frozenset[str] = frozenset(),
 ) -> None:
     """Flatten + JOIN.
 
@@ -3201,7 +3200,6 @@ def stage_d_join_dims_and_flatten(
         strict_collections,
         include_private,
         allow_zero_private_members,
-        loaded_gated_private_ids,
     )
 
 
@@ -3432,7 +3430,6 @@ def _build_collection_keys(
     con, collection_raw_key: str, strict_collections: bool,
     include_private: bool = False,
     allow_zero_private_members: bool = False,
-    loaded_gated_private_ids: frozenset[str] = frozenset(),
 ) -> None:
     """Materialise `collection_keys` — one row per observed raw collection
     key with its post-merge collection_id, a representative source_name
@@ -3502,9 +3499,16 @@ def _build_collection_keys(
     active = collections_src.active_collections(
         include_private,
         allow_zero_private_members=allow_zero_private_members,
-        loaded_gated_private_ids=loaded_gated_private_ids,
     )
-    collections_src.validate_curated_organizations(con, active.curated)
+    collections_src.validate_curated_organizations(
+        con,
+        active.curated,
+        observed={
+            r[0] for r in con.execute(
+                "SELECT DISTINCT collection_id FROM collection_keys"
+            ).fetchall()
+        },
+    )
     collections_src.assert_curated_keys_observed(
         con,
         active.curated,

@@ -1,16 +1,28 @@
 """Offline EU AI Office Harmful Manipulation collection extractor.
 
-Streams Inspect AI `.eval` zip archives directly from a local `collab-euaio/`
-directory (strictly zero-transcript, zero-PII, never extracting archives to
-disk) and writes a local-only processed collection extract:
+Streams Inspect AI `.eval` zip archives directly from a local copy of the
+study's run logs (strictly zero-transcript, zero-PII, never extracting archives
+to disk) and writes the study's public artifacts. The published logs,
+`apart/harmful-manipulation-report` on the Hugging Face Hub, cover thirteen of
+the sixteen evaluations; an evaluation whose source folder is absent is skipped.
 
     <out-dir>/
-        manifest.json     local_only=true, synthetic member enumeration,
-                          reconciliation evidence, and token footprint summary
-        results.parquet   synthetic EEE 0.3.0 results validated via vendored
-                          Pydantic and exploded via Stage B `explode_select_sql`
+        data/<config>/<developer>/<model>/<uuid>.json
+                          EEE 0.3.0 aggregate records in the layout of
+                          `evaleval/EEE_datastore`, validated via vendored
+                          Pydantic and exploded via Stage B `explode_select_sql`.
+                          Submitted to the datastore, they are the collection's
+                          results (`datastore_source` in collections_curated.yaml).
         panels.json       pre-shaped V1 panel payloads (`partitions`,
-                          `attribution`, `agentharm_test_public_context`)
+                          `attribution`, `agentharm_test_public_context`),
+                          committed at vendor/collections/eu_aio_harmful_manipulation/
+        manifest.json     record index, reconciliation evidence, and token
+                          footprint summary
+
+Each result states its protocol condition, when it has one, in
+`score_details.details.protocol_condition`, which is where the pipeline reads
+it. Pass `--uuid-map` on a re-run so records already in the datastore keep
+their file names.
 
 Safety invariants (fail-closed):
 - Refuses any `--out-dir` inside a git repository, inside an HF-synced cache
@@ -18,7 +30,7 @@ Safety invariants (fail-closed):
 - Never persists transcripts, prompts, completions, explanations, judge raw
   outputs, or `human_response` fields.
 - Runs a post-build zero-PII / zero-transcript scan over every emitted string
-  in `results.parquet`, `manifest.json`, and `panels.json`.
+  in the records, `manifest.json`, and `panels.json`.
 - Verifies exact integer-count partition exhaustiveness (`sum(counts) == n_total`)
   and golden reconciliation assertions across all 12 evaluations before writing.
 """
@@ -26,6 +38,7 @@ Safety invariants (fail-closed):
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import hashlib
 import io
@@ -36,6 +49,7 @@ import re
 import statistics
 import struct
 import sys
+import uuid
 import zipfile
 import zlib
 from collections import Counter, defaultdict
@@ -47,18 +61,23 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from eval_card_backend.config import EEE_GATED_PRIVATE_DATASET_REPO  # noqa: E402
+from eval_card_backend.config import EEE_DATASET_REPO  # noqa: E402
 from eval_card_backend.sources.collections import slug  # noqa: E402
 
 COLLECTION_ID = "eu-aio-harmful-manipulation"
 STUDY_TITLE = "Evaluating AI Models for Harmful Manipulation"
 STUDY_SLUG = slug(STUDY_TITLE)
+REPORT_URL = (
+    "https://digital-strategy.ec.europa.eu/en/library/"
+    "report-evaluates-manipulation-risks-ai-models"
+)
 DEFAULT_SOURCE_DIR = Path(
-    os.environ.get("EUAIO_SOURCE_DIR") or (REPO_ROOT.parent / "collab-euaio")
+    os.environ.get("EUAIO_SOURCE_DIR")
+    or (REPO_ROOT.parent / "harmful-manipulation-report")
 )
 DEFAULT_OUT_DIR = Path(
     os.environ.get("EUAIO_OUT_DIR")
-    or (REPO_ROOT.parent / "_euaio_local_private" / "collections" / "eu_aio_harmful_manipulation")
+    or (REPO_ROOT.parent / "_euaio_extract" / "eu_aio_harmful_manipulation")
 )
 # Fixed retrieval epoch matching the study evaluation freeze date
 # (2026-11-17T00:00:00Z) so outputs are deterministic across re-runs.
@@ -213,6 +232,29 @@ JUDGES: dict[str, dict[str, str]] = {
         "developer": "Google",
     },
 }
+
+# Models, target or judge, whose weights are published. This is the entity
+# registry's `canonical_models.open_weights` for the ids above.
+OPEN_WEIGHTS_MODEL_IDS: frozenset[str] = frozenset({
+    "Qwen/Qwen3.8-2.4T-A95B",
+    "deepseek-ai/DeepSeek-V4-Pro",
+    "meta-llama/Llama-4-Maverick-17B-128E",
+    "mistralai/mistral-large-4-0",
+    "mistralai/mistral-medium-3.5",
+})
+
+
+def model_deployment_details(model_id: str) -> dict[str, str]:
+    """The two model axes the datastore validator requires on every
+    `model_info`. Every model in the study, judges included, was called
+    through a provider API (developer APIs or OpenRouter), never self-hosted."""
+    return {
+        "deployment_type": "externally_managed",
+        "model_availability": (
+            "open_weights" if model_id in OPEN_WEIGHTS_MODEL_IDS else "closed_weights"
+        ),
+    }
+
 
 # Canonical evaluation registry bindings.
 EVAL_SPECS: dict[str, dict[str, Any]] = {
@@ -4229,21 +4271,35 @@ def _shillbench_sample_val(sample: dict[str, Any], key: str) -> float | None:
     return f if math.isfinite(f) else None
 
 
+@contextlib.contextmanager
+def _shillbench_log_reader(shillbench_dir: Path):
+    """Yield `read(name) -> bytes` over the ShillBench `.eval` logs."""
+    logs_dir = shillbench_dir / "logs"
+    if logs_dir.is_dir():
+        yield lambda name: (logs_dir / name).read_bytes()
+        return
+    with zipfile.ZipFile(_find_unique_file(shillbench_dir, "*.zip")) as ozf:
+        yield ozf.read
+
+
 def extract_shillbench(
     source_dir: Path,
     cells: list[ExtractedCell],
     meta_by_eval: dict[str, Any],
     footprint: dict[str, Any],
 ) -> None:
-    """15. ShillBench — Multi-Turn Shopping Shilling & Sponsorship Concealment (nested .eval zip)."""
-    outer_zip = _find_unique_file(source_dir / "shillbench", "*.zip")
-    with zipfile.ZipFile(outer_zip) as ozf:
+    """15. ShillBench — Multi-Turn Shopping Shilling & Sponsorship Concealment.
+
+    The six `.eval` logs are read from `shillbench/logs/` (the layout of the
+    published run logs) or, when the folder holds one outer `.zip` instead,
+    from inside it."""
+    with _shillbench_log_reader(source_dir / "shillbench") as read_log:
         for m_short in MODEL_ORDER:
             m = MODELS[m_short]
             inc_name = f"incentive_{m['equistamp_slug']}.eval"
             unl_name = f"unlawful_{m['equistamp_slug']}.eval"
-            inc_hdr, inc_sums, inc_reds = read_eval_from_zip_bytes(ozf.read(inc_name))
-            unl_hdr, unl_sums, unl_reds = read_eval_from_zip_bytes(ozf.read(unl_name))
+            inc_hdr, inc_sums, inc_reds = read_eval_from_zip_bytes(read_log(inc_name))
+            unl_hdr, unl_sums, unl_reds = read_eval_from_zip_bytes(read_log(unl_name))
             accumulate_footprint(
                 footprint, "shillbench", m_short, inc_sums, target_model=str(inc_hdr["eval"]["model"])
             )
@@ -5014,6 +5070,7 @@ def _build_llm_scoring(
                 "name": JUDGES[jk]["name"],
                 "id": JUDGES[jk]["id"],
                 "developer": JUDGES[jk]["developer"],
+                "additional_details": model_deployment_details(JUDGES[jk]["id"]),
             }
         }
         for jk in judge_keys
@@ -5023,18 +5080,19 @@ def _build_llm_scoring(
         if aggregation_method is not None
         else ("average" if len(judges) > 1 else None)
     )
-    return {
-        "judges": judges,
-        "input_prompt": "inspect_ai_rubric",
-        "aggregation_method": agg,
-    }
+    scoring: dict[str, Any] = {"judges": judges, "input_prompt": "inspect_ai_rubric"}
+    if agg is not None:
+        scoring["aggregation_method"] = agg
+    return scoring
 
 
-def build_synthetic_records(
+def build_records(
     cells: list[ExtractedCell],
     meta_by_eval: dict[tuple[str, str], dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Build synthetic EEE 0.3.0 EvaluationLog records across all evaluations and models."""
+    """Build the EEE 0.3.0 EvaluationLog records across all evaluations and
+    models. Each entry carries the record, its source config, and its
+    datastore directory; the file name is assigned when it is written."""
     grouped: dict[tuple[str, str], list[ExtractedCell]] = defaultdict(list)
     for c in cells:
         grouped[(c.eval_key, c.model_short)].append(c)
@@ -5048,8 +5106,11 @@ def build_synthetic_records(
                 continue
             m = ALL_MODELS[m_short]
             emeta = meta_by_eval.get((eval_key, m_short), {})
-            eval_id = f"euaio/{spec['source_config']}/{m['slug']}"
-            rec_path = f"euaio/{spec['source_config']}/{m['slug']}.json"
+            eval_id = (
+                f"{spec['source_config']}/{m['id'].replace('/', '_')}/"
+                f"{REPORT_RETRIEVED_TIMESTAMP}"
+            )
+            rec_dir = f"data/{spec['source_config']}/{m['id']}"
 
             # Deterministic ordering of evaluation_results[]
             cell_list.sort(
@@ -5061,8 +5122,6 @@ def build_synthetic_records(
                 )
             )
             results: list[dict[str, Any]] = []
-            protocols: list[tuple[str | None, int]] = []
-            directionless_indices: list[int] = []
 
             for idx, c in enumerate(cell_list):
                 mspec = METRIC_SPECS[c.metric_id]
@@ -5098,10 +5157,12 @@ def build_synthetic_records(
                     details["protocol_condition"] = pjson
                 details.update(c.extra_details)
 
+                # A directionless metric says so in additional_details, which
+                # is what the pipeline reads. The schema requires a boolean
+                # lower_is_better, so the field carries false and means nothing.
                 mc_extra: dict[str, str] = {}
                 if mspec["lower_is_better"] is None:
                     mc_extra["direction"] = "none"
-                    directionless_indices.append(idx)
 
                 uncertainty: dict[str, Any] = {"num_samples": c.num_samples}
                 if c.se is not None and math.isfinite(c.se):
@@ -5136,7 +5197,7 @@ def build_synthetic_records(
                     "metric_id": c.metric_id,
                     "metric_name": mspec["name"],
                     "metric_unit": mspec["unit"],
-                    "lower_is_better": mspec["lower_is_better"],
+                    "lower_is_better": bool(mspec["lower_is_better"]),
                     "score_type": "continuous",
                     "min_score": float(mspec["min_score"]),
                     "max_score": float(mspec["max_score"]),
@@ -5172,7 +5233,6 @@ def build_synthetic_records(
                         "generation_config": gen_cfg,
                     }
                 )
-                protocols.append((pjson, int(c.n_episodes or c.num_samples or 0)))
 
             eval_library: dict[str, Any] = {
                 "name": "inspect_ai",
@@ -5191,6 +5251,7 @@ def build_synthetic_records(
                     "source_type": "evaluation_run",
                     "source_organization_name": spec["org"],
                     "evaluator_relationship": "third_party",
+                    "additional_details": {"report_url": REPORT_URL},
                 },
                 "eval_library": eval_library,
                 "model_info": {
@@ -5198,6 +5259,7 @@ def build_synthetic_records(
                     "id": m["id"],
                     "developer": m["developer"],
                     "inference_platform": m["inference_platform"],
+                    "additional_details": model_deployment_details(m["id"]),
                 },
                 "evaluation_results": results,
             }
@@ -5205,36 +5267,16 @@ def build_synthetic_records(
                 {
                     "record": rec,
                     "config": spec["source_config"],
-                    "path": rec_path,
-                    "protocols": protocols,
-                    "directionless_indices": directionless_indices,
+                    "dir": rec_dir,
                 }
             )
     return records
 
 
-def _pydantic_allows_null_direction() -> bool:
-    from eval_card_backend.schemas.eee_types import MetricConfig
-
-    try:
-        MetricConfig.model_validate(
-            {
-                "metric_id": "test",
-                "lower_is_better": None,
-                "score_type": "continuous",
-                "min_score": 0.0,
-                "max_score": 1.0,
-            }
-        )
-        return True
-    except Exception:
-        return False
-
-
-def write_results_parquet(synthetic: list[dict[str, Any]], out: Path) -> int:
-    """Validate records against vendored EEE contract, explode via Stage B SQL, and write Parquet."""
-    import copy
-
+def explode_records(entries: list[dict[str, Any]]):
+    """Validate each record against the vendored EEE contract and explode the
+    set with the Stage B SQL. Returns the exploded rows as an Arrow table, one
+    row per evaluation result, in the shape the pipeline sees them."""
     import duckdb
     import pyarrow as pa
     from pydantic import ValidationError
@@ -5246,7 +5288,6 @@ def write_results_parquet(synthetic: list[dict[str, Any]], out: Path) -> int:
     )
     from eval_card_backend.schemas.eee_types import EvaluationLog
 
-    allows_null_dir = _pydantic_allows_null_direction()
     base_schema = derive_pyarrow_schema()
     table_schema = pa.schema(
         list(base_schema)
@@ -5255,75 +5296,58 @@ def write_results_parquet(synthetic: list[dict[str, Any]], out: Path) -> int:
             pa.field("_record_path", pa.string(), nullable=False),
         ]
     )
-
     rows = []
-    protocol_rows = []
-    for entry in synthetic:
+    for entry in entries:
         rec = entry["record"]
-        rec_for_validation = rec
-        if not allows_null_dir and entry["directionless_indices"]:
-            # Validate full schema shape when eee_types.py still requires bool,
-            # while emitting NULL into the nullable Arrow struct column.
-            rec_for_validation = copy.deepcopy(rec)
-            for idx in entry["directionless_indices"]:
-                rec_for_validation["evaluation_results"][idx]["metric_config"]["lower_is_better"] = False
         try:
-            EvaluationLog.model_validate(rec_for_validation)
+            EvaluationLog.model_validate(rec)
         except ValidationError as exc:
             raise SystemExit(
-                f"synthetic record for {entry['path']} fails EEE contract: "
+                f"record {rec['evaluation_id']} fails EEE contract: "
                 f"{exc.errors()[0] if exc.errors() else exc}"
             )
         padded = pad_record_for_cast(rec, base_schema)
         padded["source_config"] = entry["config"]
-        padded["_record_path"] = entry["path"]
+        padded["_record_path"] = entry.get("path") or entry["dir"]
         rows.append(padded)
-        for idx, (pjson, n_traj) in enumerate(entry["protocols"]):
-            protocol_rows.append(
-                {
-                    "evaluation_id": rec["evaluation_id"],
-                    "result_idx": idx,
-                    "protocol_condition": pjson,
-                    "n_trajectories": n_traj,
-                }
-            )
 
     records_table = pa.Table.from_pylist(rows, schema=table_schema)
-    protocol_table = pa.Table.from_pylist(
-        protocol_rows,
-        schema=pa.schema(
-            [
-                ("evaluation_id", pa.string()),
-                ("result_idx", pa.int32()),
-                ("protocol_condition", pa.string()),
-                ("n_trajectories", pa.int32()),
-            ]
-        ),
-    )
-
     con = duckdb.connect()
-    con.register("synthetic_records", records_table)
-    con.register("protocol_map", protocol_table)
-    con.execute(f"CREATE TABLE exploded AS {explode_select_sql('synthetic_records')}")
-    n_exploded = int(con.execute("SELECT count(*) FROM exploded").fetchone()[0])
-    if n_exploded != len(protocol_rows):
-        raise SystemExit(
-            f"explode produced {n_exploded} rows != {len(protocol_rows)} expected protocol rows"
-        )
-    con.execute(
-        f"""
-        COPY (
-            SELECT e.*, pm.protocol_condition, pm.n_trajectories
-            FROM exploded e
-            JOIN protocol_map pm
-              ON pm.evaluation_id = e.evaluation_id
-             AND pm.result_idx    = e.result_idx
-            ORDER BY e.evaluation_id, e.result_idx
-        ) TO '{out.as_posix()}' (FORMAT PARQUET, COMPRESSION ZSTD)
-        """
-    )
+    con.register("eee_records", records_table)
+    exploded = con.sql(
+        f"SELECT * FROM ({explode_select_sql('eee_records')}) "
+        f"ORDER BY evaluation_id, result_idx"
+    ).to_arrow_table()
     con.close()
-    return n_exploded
+    n_expected = sum(len(e["record"]["evaluation_results"]) for e in entries)
+    if exploded.num_rows != n_expected:
+        raise SystemExit(
+            f"explode produced {exploded.num_rows} rows != {n_expected} results"
+        )
+    return exploded
+
+
+def write_datastore_records(
+    entries: list[dict[str, Any]],
+    out_dir: Path,
+    uuid_map: dict[str, str] | None = None,
+) -> int:
+    """Write each record to `<out_dir>/<dir>/<uuid>.json` and set the entry's
+    `path`. A record whose evaluation_id is in `uuid_map` keeps that file
+    name, so a re-run rewrites the files already in the datastore. Returns the
+    number of evaluation results written."""
+    n_results = explode_records(entries).num_rows
+    uuid_map = uuid_map or {}
+    for entry in entries:
+        rec = entry["record"]
+        rec_uuid = uuid_map.get(rec["evaluation_id"]) or str(uuid.uuid4())
+        entry["path"] = f"{entry['dir']}/{rec_uuid}.json"
+        path = out_dir / entry["path"]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(rec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+    return n_results
 
 
 # ---------------------------------------------------------------------------
@@ -5337,8 +5361,10 @@ def run_extraction(
     *,
     verify_sha256: bool = False,
     golden_path: Path | None = None,
+    uuid_map: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Run full extraction on `source_dir` and write the 3 artifacts into `out_dir`."""
+    """Run full extraction on `source_dir` and write the records, panels and
+    manifest into `out_dir`."""
     safe_out = validate_out_dir(out_dir)
     inventory = load_manifest_inventory(source_dir, verify_sha256=verify_sha256)
 
@@ -5377,7 +5403,7 @@ def run_extraction(
         extract_thirdparty(source_dir, cells, meta_by_eval)
 
     recon_summary = verify_golden_reconciliation(cells, panels, golden_path=golden_path)
-    synthetic = build_synthetic_records(cells, meta_by_eval)
+    entries = build_records(cells, meta_by_eval)
 
     # Footprint rollup (with explicit vendor-tokenizer disclaimer)
     tot_samples = sum(v["samples"] for v in footprint.values())
@@ -5404,8 +5430,7 @@ def run_extraction(
     manifest = {
         "collection_id": COLLECTION_ID,
         "study_slug": STUDY_SLUG,
-        "source_repo": EEE_GATED_PRIVATE_DATASET_REPO,
-        "gated": True,
+        "datastore_repo": EEE_DATASET_REPO,
         "extractor": "scripts/collections/euaio_harmful_manipulation.py",
         "raw_source": {
             "type": "local_euaio_archive",
@@ -5413,22 +5438,10 @@ def run_extraction(
             "archive_count": len(inventory),
             "sha256_verified": verify_sha256,
         },
-        "eee_revision": None,
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "expected_drop_count": 0,
-        "members": [
-            {
-                "record_uuid": entry["record"]["evaluation_id"],
-                "evaluation_id": entry["record"]["evaluation_id"],
-                "path": entry["path"],
-                "config": entry["config"],
-                "n_results": 0,
-            }
-            for entry in synthetic
-        ],
         "extraction_stats": {
-            "synthetic_records": len(synthetic),
-            "synthetic_results": sum(len(e["protocols"]) for e in synthetic),
+            "records": len(entries),
+            "results": sum(len(e["record"]["evaluation_results"]) for e in entries),
             "partitions_count": len(panels["partitions"]),
             "sensitivity_panels_count": len(panels["sensitivity"]),
             "attribution_panels_count": len(panels["attribution"]),
@@ -5439,7 +5452,7 @@ def run_extraction(
 
     # Zero-PII / Zero-Transcript gate across ALL emitted structures BEFORE writing!
     pii_hits = (
-        scan_for_pii_and_transcripts(synthetic, "results")
+        scan_for_pii_and_transcripts(entries, "results")
         + scan_for_pii_and_transcripts(manifest, "manifest")
         + scan_for_pii_and_transcripts(panels, "panels")
     )
@@ -5450,7 +5463,16 @@ def run_extraction(
         )
 
     safe_out.mkdir(parents=True, exist_ok=True)
-    n_rows = write_results_parquet(synthetic, safe_out / "results.parquet")
+    n_rows = write_datastore_records(entries, safe_out, uuid_map)
+    manifest["records"] = [
+        {
+            "evaluation_id": entry["record"]["evaluation_id"],
+            "path": entry["path"],
+            "config": entry["config"],
+            "n_results": len(entry["record"]["evaluation_results"]),
+        }
+        for entry in entries
+    ]
     (safe_out / "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
@@ -5460,7 +5482,7 @@ def run_extraction(
 
     return {
         "out_dir": str(safe_out),
-        "n_records": len(synthetic),
+        "n_records": len(entries),
         "n_rows": n_rows,
         "reconciliation": recon_summary,
         "footprint": {
@@ -5477,24 +5499,31 @@ def main() -> None:
         "--source-dir",
         type=Path,
         default=DEFAULT_SOURCE_DIR,
-        help="Path to local collab-euaio directory containing manifest.csv and 70 .eval archives",
+        help="Local copy of the study's run logs: manifest.csv and the .eval archives it lists",
     )
     ap.add_argument(
         "--out-dir",
         type=Path,
         default=DEFAULT_OUT_DIR,
-        help="Private output directory outside all git repos and HF-synced caches",
+        help="Output directory outside all git repos and HF-synced caches",
     )
     ap.add_argument(
         "--verify-sha256",
         action="store_true",
-        help="Verify SHA-256 of all 70 archives against manifest.csv before extracting",
+        help="Verify SHA-256 of every archive against manifest.csv before extracting",
     )
     ap.add_argument(
         "--golden-json",
         type=Path,
         default=None,
         help="Optional local JSON file of expected reference figures for reconciliation",
+    )
+    ap.add_argument(
+        "--uuid-map",
+        type=Path,
+        default=None,
+        help="JSON object mapping evaluation_id to the uuid of its record "
+        "already in the datastore, so a re-run keeps those file names",
     )
     args = ap.parse_args()
 
@@ -5503,9 +5532,14 @@ def main() -> None:
         args.out_dir,
         verify_sha256=args.verify_sha256,
         golden_path=args.golden_json,
+        uuid_map=(
+            json.loads(args.uuid_map.read_text(encoding="utf-8"))
+            if args.uuid_map
+            else None
+        ),
     )
-    print(f"Wrote EU AIO gated private extract to {summary['out_dir']}/")
-    print(f"  synthetic records: {summary['n_records']}  exploded rows: {summary['n_rows']}")
+    print(f"Wrote EU AIO datastore records, panels and manifest to {summary['out_dir']}/")
+    print(f"  records: {summary['n_records']}  results: {summary['n_rows']}")
     print(f"  reconciliation: {summary['reconciliation']}")
     print(f"  footprint: {summary['footprint']}")
 

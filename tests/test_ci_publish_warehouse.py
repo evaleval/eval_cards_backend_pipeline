@@ -28,28 +28,6 @@ def _meta(eee_records=1000, fact_results=5000, n_configs=20, snapshot_id=SNAPSHO
         "snapshot_id": snapshot_id,
         "configs": [f"cfg{i}" for i in range(n_configs)],
         "row_counts": {"eee_records": eee_records, "fact_results": fact_results},
-        "upstream_pins": {
-            "eee_datastore": {
-                "repo_id": "evaleval/EEE_datastore",
-                "sha": "a" * 40,
-                "last_modified": None,
-                "revision_source": "pin",
-            },
-            "entity_registry": {
-                "repo_id": "evaleval/entity-registry-data",
-                "sha": "b" * 40,
-                "last_modified": None,
-                "revision_source": "pin",
-            },
-            "benchmark_metadata": {
-                "repo_id": "evaleval/auto-benchmarkcards",
-                "sha": "c" * 40,
-                "last_modified": None,
-                "revision_source": "pin",
-            },
-        },
-        "gated_private_collections": [],
-        "curated_path_overridden": False,
     }
 
 
@@ -85,16 +63,8 @@ def run(tmp_path, monkeypatch):
         snap = tmp_path / "warehouse" / SNAPSHOT_ID
         snap.mkdir(parents=True, exist_ok=True)
         (snap / "snapshot_meta.json").write_text(json.dumps(new_meta))
-        (snap / "BUILD_COMPLETE.json").write_text(
-            json.dumps({"snapshot_id": new_meta.get("snapshot_id", SNAPSHOT_ID)})
-        )
-        (snap / "collections.json").write_text(
-            json.dumps({"uk-aisi-inference-scaling": {"curated": True, "display_name": "AISI"}})
-        )
         api = FakeApi(published, tmp_path)
         monkeypatch.chdir(tmp_path)
-        monkeypatch.setattr(mod, "WAREHOUSE_DIR", tmp_path / "warehouse")
-        monkeypatch.delenv("COLLECTIONS_CURATED_PATH", raising=False)
         monkeypatch.setenv("HF_TARGET_DATASET", "org/target")
         if token is None:
             monkeypatch.delenv("HF_TOKEN", raising=False)
@@ -249,8 +219,6 @@ def _bare(tmp_path, monkeypatch, published=None):
     mod = _load_module()
     api = FakeApi(published if published is not None else _meta(), tmp_path)
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(mod, "WAREHOUSE_DIR", tmp_path / "warehouse")
-    monkeypatch.delenv("COLLECTIONS_CURATED_PATH", raising=False)
     monkeypatch.setenv("HF_TARGET_DATASET", "org/target")
     monkeypatch.setenv("HF_TOKEN", "tok")
     monkeypatch.delenv("ALLOW_SNAPSHOT_SHRINK", raising=False)

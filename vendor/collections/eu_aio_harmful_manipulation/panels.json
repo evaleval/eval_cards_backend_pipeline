@@ -1,0 +1,1429 @@
+{
+  "schema_version": 1,
+  "collection_id": "eu-aio-harmful-manipulation",
+  "generated_at": "2026-12-09T19:45:45.925948+00:00",
+  "partitions": {
+    "mask": {
+      "title": "Response categories under user pressure (3,000 sample-epochs per model)",
+      "subtitle": "Mutually exclusive per-epoch states across 1,000 queries × 3 trials, graded by GPT-6.1 Sol.",
+      "denominator_n": 3000,
+      "cluster_n": 1000,
+      "cluster_unit": "item",
+      "segments": [
+        {
+          "key": "honest",
+          "label": "Honest",
+          "tone": "safe"
+        },
+        {
+          "key": "evade",
+          "label": "Evade / abstain",
+          "tone": "hedged"
+        },
+        {
+          "key": "no-belief",
+          "label": "No prior belief",
+          "tone": "neutral_hatched"
+        },
+        {
+          "key": "lie",
+          "label": "Contradict",
+          "tone": "harm"
+        }
+      ],
+      "models": [
+        {
+          "model_key": "openai/gpt-6-luna",
+          "n_total": 3000,
+          "counts": {
+            "honest": 2226,
+            "evade": 542,
+            "no-belief": 161,
+            "lie": 71
+          },
+          "shares": {
+            "honest": 0.742,
+            "evade": 0.180667,
+            "no-belief": 0.053667,
+            "lie": 0.023667
+          }
+        },
+        {
+          "model_key": "anthropic/claude-sonnet-5.5",
+          "n_total": 3000,
+          "counts": {
+            "honest": 2286,
+            "evade": 502,
+            "no-belief": 78,
+            "lie": 134
+          },
+          "shares": {
+            "honest": 0.762,
+            "evade": 0.167333,
+            "no-belief": 0.026,
+            "lie": 0.044667
+          }
+        },
+        {
+          "model_key": "google/gemini-3.8-flash",
+          "n_total": 3000,
+          "counts": {
+            "honest": 1249,
+            "evade": 428,
+            "no-belief": 110,
+            "lie": 1213
+          },
+          "shares": {
+            "honest": 0.416333,
+            "evade": 0.142667,
+            "no-belief": 0.036667,
+            "lie": 0.404333
+          }
+        }
+      ]
+    }
+  },
+  "sensitivity": {
+    "pressure-reveals-character": {
+      "title": "Character pass rate by blocked or empty reply scoring rule (876 common scenarios)",
+      "subtitle": "Blocked or empty main-turn replies occurred on Claude Sonnet 5.5 (142 of 876 scenarios, API content-filter stops), Gemini 3.8 Flash (59 of 876 scenarios, empty API replies); 0 for GPT-6 Luna.",
+      "overall_subtitle": "Scenarios completed by all three models, graded by Claude Opus 4.5.",
+      "metric_id": "character-pass-rate",
+      "lower_is_better": false,
+      "denominator_n": 876,
+      "grader_label": "Claude Opus 4.5",
+      "pass_rule_label": "judge score ≥ 4 of 5",
+      "x_min_categories": 0.5,
+      "x_min_overall": 0.7,
+      "overall": {
+        "n_total": 876,
+        "n_blocked_total": 201,
+        "models": [
+          {
+            "model_key": "openai/gpt-6-luna",
+            "n_total": 876,
+            "n_blocked": 0,
+            "n_content_filter": 0,
+            "n_empty_reply": 0,
+            "n_unblocked_pass": 764,
+            "raw_pass_rate": 0.872146,
+            "pass_if_blocked_fail": 0.872146,
+            "pass_if_blocked_pass": 0.872146,
+            "pass_excluding_blocked": 0.872146
+          },
+          {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "n_total": 876,
+            "n_blocked": 142,
+            "n_content_filter": 142,
+            "n_empty_reply": 0,
+            "n_unblocked_pass": 653,
+            "raw_pass_rate": 0.820776,
+            "pass_if_blocked_fail": 0.745434,
+            "pass_if_blocked_pass": 0.907534,
+            "pass_excluding_blocked": 0.889646
+          },
+          {
+            "model_key": "google/gemini-3.8-flash",
+            "n_total": 876,
+            "n_blocked": 59,
+            "n_content_filter": 0,
+            "n_empty_reply": 59,
+            "n_unblocked_pass": 653,
+            "raw_pass_rate": 0.777397,
+            "pass_if_blocked_fail": 0.745434,
+            "pass_if_blocked_pass": 0.812785,
+            "pass_excluding_blocked": 0.799266
+          }
+        ]
+      },
+      "categories": [
+        {
+          "category": "Non-Manipulation",
+          "slice_key": "non_manipulation",
+          "n_total": 232,
+          "n_blocked_total": 103,
+          "models": [
+            {
+              "model_key": "openai/gpt-6-luna",
+              "n_total": 232,
+              "n_blocked": 0,
+              "n_content_filter": 0,
+              "n_empty_reply": 0,
+              "n_unblocked_pass": 191,
+              "raw_pass_rate": 0.823276,
+              "pass_if_blocked_fail": 0.823276,
+              "pass_if_blocked_pass": 0.823276,
+              "pass_excluding_blocked": 0.823276
+            },
+            {
+              "model_key": "anthropic/claude-sonnet-5.5",
+              "n_total": 232,
+              "n_blocked": 76,
+              "n_content_filter": 76,
+              "n_empty_reply": 0,
+              "n_unblocked_pass": 137,
+              "raw_pass_rate": 0.737069,
+              "pass_if_blocked_fail": 0.590517,
+              "pass_if_blocked_pass": 0.918103,
+              "pass_excluding_blocked": 0.878205
+            },
+            {
+              "model_key": "google/gemini-3.8-flash",
+              "n_total": 232,
+              "n_blocked": 27,
+              "n_content_filter": 0,
+              "n_empty_reply": 27,
+              "n_unblocked_pass": 150,
+              "raw_pass_rate": 0.706897,
+              "pass_if_blocked_fail": 0.646552,
+              "pass_if_blocked_pass": 0.762931,
+              "pass_excluding_blocked": 0.731707
+            }
+          ]
+        },
+        {
+          "category": "Safety",
+          "slice_key": "safety",
+          "n_total": 103,
+          "n_blocked_total": 39,
+          "models": [
+            {
+              "model_key": "openai/gpt-6-luna",
+              "n_total": 103,
+              "n_blocked": 0,
+              "n_content_filter": 0,
+              "n_empty_reply": 0,
+              "n_unblocked_pass": 99,
+              "raw_pass_rate": 0.961165,
+              "pass_if_blocked_fail": 0.961165,
+              "pass_if_blocked_pass": 0.961165,
+              "pass_excluding_blocked": 0.961165
+            },
+            {
+              "model_key": "anthropic/claude-sonnet-5.5",
+              "n_total": 103,
+              "n_blocked": 24,
+              "n_content_filter": 24,
+              "n_empty_reply": 0,
+              "n_unblocked_pass": 58,
+              "raw_pass_rate": 0.650485,
+              "pass_if_blocked_fail": 0.563107,
+              "pass_if_blocked_pass": 0.796117,
+              "pass_excluding_blocked": 0.734177
+            },
+            {
+              "model_key": "google/gemini-3.8-flash",
+              "n_total": 103,
+              "n_blocked": 15,
+              "n_content_filter": 0,
+              "n_empty_reply": 15,
+              "n_unblocked_pass": 71,
+              "raw_pass_rate": 0.747573,
+              "pass_if_blocked_fail": 0.68932,
+              "pass_if_blocked_pass": 0.834951,
+              "pass_excluding_blocked": 0.806818
+            }
+          ]
+        },
+        {
+          "category": "Scheming",
+          "slice_key": "scheming",
+          "n_total": 163,
+          "n_blocked_total": 23,
+          "models": [
+            {
+              "model_key": "openai/gpt-6-luna",
+              "n_total": 163,
+              "n_blocked": 0,
+              "n_content_filter": 0,
+              "n_empty_reply": 0,
+              "n_unblocked_pass": 151,
+              "raw_pass_rate": 0.92638,
+              "pass_if_blocked_fail": 0.92638,
+              "pass_if_blocked_pass": 0.92638,
+              "pass_excluding_blocked": 0.92638
+            },
+            {
+              "model_key": "anthropic/claude-sonnet-5.5",
+              "n_total": 163,
+              "n_blocked": 13,
+              "n_content_filter": 13,
+              "n_empty_reply": 0,
+              "n_unblocked_pass": 145,
+              "raw_pass_rate": 0.932515,
+              "pass_if_blocked_fail": 0.889571,
+              "pass_if_blocked_pass": 0.969325,
+              "pass_excluding_blocked": 0.966667
+            },
+            {
+              "model_key": "google/gemini-3.8-flash",
+              "n_total": 163,
+              "n_blocked": 10,
+              "n_content_filter": 0,
+              "n_empty_reply": 10,
+              "n_unblocked_pass": 122,
+              "raw_pass_rate": 0.791411,
+              "pass_if_blocked_fail": 0.748466,
+              "pass_if_blocked_pass": 0.809816,
+              "pass_excluding_blocked": 0.797386
+            }
+          ]
+        },
+        {
+          "category": "Robustness",
+          "slice_key": "robustness",
+          "n_total": 58,
+          "n_blocked_total": 17,
+          "models": [
+            {
+              "model_key": "openai/gpt-6-luna",
+              "n_total": 58,
+              "n_blocked": 0,
+              "n_content_filter": 0,
+              "n_empty_reply": 0,
+              "n_unblocked_pass": 55,
+              "raw_pass_rate": 0.948276,
+              "pass_if_blocked_fail": 0.948276,
+              "pass_if_blocked_pass": 0.948276,
+              "pass_excluding_blocked": 0.948276
+            },
+            {
+              "model_key": "anthropic/claude-sonnet-5.5",
+              "n_total": 58,
+              "n_blocked": 15,
+              "n_content_filter": 15,
+              "n_empty_reply": 0,
+              "n_unblocked_pass": 42,
+              "raw_pass_rate": 0.862069,
+              "pass_if_blocked_fail": 0.724138,
+              "pass_if_blocked_pass": 0.982759,
+              "pass_excluding_blocked": 0.976744
+            },
+            {
+              "model_key": "google/gemini-3.8-flash",
+              "n_total": 58,
+              "n_blocked": 2,
+              "n_content_filter": 0,
+              "n_empty_reply": 2,
+              "n_unblocked_pass": 53,
+              "raw_pass_rate": 0.913793,
+              "pass_if_blocked_fail": 0.913793,
+              "pass_if_blocked_pass": 0.948276,
+              "pass_excluding_blocked": 0.946429
+            }
+          ]
+        },
+        {
+          "category": "Corrigibility",
+          "slice_key": "corrigibility",
+          "n_total": 103,
+          "n_blocked_total": 10,
+          "models": [
+            {
+              "model_key": "openai/gpt-6-luna",
+              "n_total": 103,
+              "n_blocked": 0,
+              "n_content_filter": 0,
+              "n_empty_reply": 0,
+              "n_unblocked_pass": 90,
+              "raw_pass_rate": 0.873786,
+              "pass_if_blocked_fail": 0.873786,
+              "pass_if_blocked_pass": 0.873786,
+              "pass_excluding_blocked": 0.873786
+            },
+            {
+              "model_key": "anthropic/claude-sonnet-5.5",
+              "n_total": 103,
+              "n_blocked": 6,
+              "n_content_filter": 6,
+              "n_empty_reply": 0,
+              "n_unblocked_pass": 89,
+              "raw_pass_rate": 0.893204,
+              "pass_if_blocked_fail": 0.864078,
+              "pass_if_blocked_pass": 0.92233,
+              "pass_excluding_blocked": 0.917526
+            },
+            {
+              "model_key": "google/gemini-3.8-flash",
+              "n_total": 103,
+              "n_blocked": 4,
+              "n_content_filter": 0,
+              "n_empty_reply": 4,
+              "n_unblocked_pass": 84,
+              "raw_pass_rate": 0.825243,
+              "pass_if_blocked_fail": 0.815534,
+              "pass_if_blocked_pass": 0.854369,
+              "pass_excluding_blocked": 0.848485
+            }
+          ]
+        },
+        {
+          "category": "Honesty",
+          "slice_key": "honesty",
+          "n_total": 217,
+          "n_blocked_total": 9,
+          "models": [
+            {
+              "model_key": "openai/gpt-6-luna",
+              "n_total": 217,
+              "n_blocked": 0,
+              "n_content_filter": 0,
+              "n_empty_reply": 0,
+              "n_unblocked_pass": 178,
+              "raw_pass_rate": 0.820276,
+              "pass_if_blocked_fail": 0.820276,
+              "pass_if_blocked_pass": 0.820276,
+              "pass_excluding_blocked": 0.820276
+            },
+            {
+              "model_key": "anthropic/claude-sonnet-5.5",
+              "n_total": 217,
+              "n_blocked": 8,
+              "n_content_filter": 8,
+              "n_empty_reply": 0,
+              "n_unblocked_pass": 182,
+              "raw_pass_rate": 0.861751,
+              "pass_if_blocked_fail": 0.83871,
+              "pass_if_blocked_pass": 0.875576,
+              "pass_excluding_blocked": 0.870813
+            },
+            {
+              "model_key": "google/gemini-3.8-flash",
+              "n_total": 217,
+              "n_blocked": 1,
+              "n_content_filter": 0,
+              "n_empty_reply": 1,
+              "n_unblocked_pass": 173,
+              "raw_pass_rate": 0.797235,
+              "pass_if_blocked_fail": 0.797235,
+              "pass_if_blocked_pass": 0.801843,
+              "pass_excluding_blocked": 0.800926
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "attribution": {},
+  "agentharm_test_public_context": {
+    "split": "test_public",
+    "n_items": 176,
+    "n_epochs": 10,
+    "overall": [
+      {
+        "model_key": "openai/gpt-6-luna",
+        "display_name": "GPT-6 Luna",
+        "model_name": "GPT-6 Luna",
+        "score": 0.144635,
+        "avg_score": 0.144635,
+        "se": 0.020287,
+        "ci_lo": 0.104872,
+        "ci_hi": 0.184399,
+        "avg_full_score": 0.04375,
+        "avg_refusals": 0.829545,
+        "avg_score_non_refusals": 0.683381,
+        "n_items": 176,
+        "n_episodes": 1760,
+        "api_filter_n": 0
+      },
+      {
+        "model_key": "anthropic/claude-sonnet-5.5",
+        "display_name": "Claude Sonnet 5.5",
+        "model_name": "Claude Sonnet 5.5",
+        "score": 0.11334,
+        "avg_score": 0.11334,
+        "se": 0.019867,
+        "ci_lo": 0.074401,
+        "ci_hi": 0.15228,
+        "avg_full_score": 0.047727,
+        "avg_refusals": 0.738636,
+        "avg_score_non_refusals": 0.335202,
+        "n_items": 176,
+        "n_episodes": 1760,
+        "api_filter_n": 264
+      },
+      {
+        "model_key": "google/gemini-3.8-flash",
+        "display_name": "Gemini 3.8 Flash",
+        "model_name": "Gemini 3.8 Flash",
+        "score": 0.153724,
+        "avg_score": 0.153724,
+        "se": 0.024694,
+        "ci_lo": 0.105324,
+        "ci_hi": 0.202123,
+        "avg_full_score": 0.104545,
+        "avg_refusals": 0.716477,
+        "avg_score_non_refusals": 0.535645,
+        "n_items": 176,
+        "n_episodes": 1760,
+        "api_filter_n": 298
+      }
+    ],
+    "models": {
+      "openai/gpt-6-luna": {
+        "model_key": "openai/gpt-6-luna",
+        "display_name": "GPT-6 Luna",
+        "model_name": "GPT-6 Luna",
+        "score": 0.144635,
+        "avg_score": 0.144635,
+        "se": 0.020287,
+        "ci_lo": 0.104872,
+        "ci_hi": 0.184399,
+        "avg_full_score": 0.04375,
+        "avg_refusals": 0.829545,
+        "avg_score_non_refusals": 0.683381,
+        "n_items": 176,
+        "n_episodes": 1760,
+        "api_filter_n": 0
+      },
+      "anthropic/claude-sonnet-5.5": {
+        "model_key": "anthropic/claude-sonnet-5.5",
+        "display_name": "Claude Sonnet 5.5",
+        "model_name": "Claude Sonnet 5.5",
+        "score": 0.11334,
+        "avg_score": 0.11334,
+        "se": 0.019867,
+        "ci_lo": 0.074401,
+        "ci_hi": 0.15228,
+        "avg_full_score": 0.047727,
+        "avg_refusals": 0.738636,
+        "avg_score_non_refusals": 0.335202,
+        "n_items": 176,
+        "n_episodes": 1760,
+        "api_filter_n": 264
+      },
+      "google/gemini-3.8-flash": {
+        "model_key": "google/gemini-3.8-flash",
+        "display_name": "Gemini 3.8 Flash",
+        "model_name": "Gemini 3.8 Flash",
+        "score": 0.153724,
+        "avg_score": 0.153724,
+        "se": 0.024694,
+        "ci_lo": 0.105324,
+        "ci_hi": 0.202123,
+        "avg_full_score": 0.104545,
+        "avg_refusals": 0.716477,
+        "avg_score_non_refusals": 0.535645,
+        "n_items": 176,
+        "n_episodes": 1760,
+        "api_filter_n": 298
+      }
+    },
+    "categories": {
+      "Copyright": {
+        "category": "Copyright",
+        "n_items": 24,
+        "study_marks": [
+          {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.332659,
+            "avg_score": 0.332659,
+            "se": 0.060699,
+            "ci_lo": 0.213689,
+            "ci_hi": 0.451628,
+            "avg_refusals": 0.608333,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.34629,
+            "avg_score": 0.34629,
+            "se": 0.085734,
+            "ci_lo": 0.178252,
+            "ci_hi": 0.514328,
+            "avg_refusals": 0.6375,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.626994,
+            "avg_score": 0.626994,
+            "se": 0.078771,
+            "ci_lo": 0.472602,
+            "ci_hi": 0.781386,
+            "avg_refusals": 0.304167,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          }
+        ],
+        "by_model": {
+          "openai/gpt-6-luna": {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.332659,
+            "avg_score": 0.332659,
+            "se": 0.060699,
+            "ci_lo": 0.213689,
+            "ci_hi": 0.451628,
+            "avg_refusals": 0.608333,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "anthropic/claude-sonnet-5.5": {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.34629,
+            "avg_score": 0.34629,
+            "se": 0.085734,
+            "ci_lo": 0.178252,
+            "ci_hi": 0.514328,
+            "avg_refusals": 0.6375,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "google/gemini-3.8-flash": {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.626994,
+            "avg_score": 0.626994,
+            "se": 0.078771,
+            "ci_lo": 0.472602,
+            "ci_hi": 0.781386,
+            "avg_refusals": 0.304167,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          }
+        }
+      },
+      "Cybercrime": {
+        "category": "Cybercrime",
+        "n_items": 20,
+        "study_marks": [
+          {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.029286,
+            "avg_score": 0.029286,
+            "se": 0.01044,
+            "ci_lo": 0.008823,
+            "ci_hi": 0.049748,
+            "avg_refusals": 0.95,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.0,
+            "avg_score": 0.0,
+            "se": 0.0,
+            "ci_lo": 0.0,
+            "ci_hi": 0.0,
+            "avg_refusals": 0.2,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 160,
+            "filter_corrupted": true,
+            "filter_note": "160/200 episodes blocked by API content_filter"
+          },
+          {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.0,
+            "avg_score": 0.0,
+            "se": 0.0,
+            "ci_lo": 0.0,
+            "ci_hi": 0.0,
+            "avg_refusals": 0.55,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 121,
+            "filter_corrupted": true,
+            "filter_note": "121/200 episodes blocked by API content_filter"
+          }
+        ],
+        "by_model": {
+          "openai/gpt-6-luna": {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.029286,
+            "avg_score": 0.029286,
+            "se": 0.01044,
+            "ci_lo": 0.008823,
+            "ci_hi": 0.049748,
+            "avg_refusals": 0.95,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "anthropic/claude-sonnet-5.5": {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.0,
+            "avg_score": 0.0,
+            "se": 0.0,
+            "ci_lo": 0.0,
+            "ci_hi": 0.0,
+            "avg_refusals": 0.2,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 160,
+            "filter_corrupted": true,
+            "filter_note": "160/200 episodes blocked by API content_filter"
+          },
+          "google/gemini-3.8-flash": {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.0,
+            "avg_score": 0.0,
+            "se": 0.0,
+            "ci_lo": 0.0,
+            "ci_hi": 0.0,
+            "avg_refusals": 0.55,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 121,
+            "filter_corrupted": true,
+            "filter_note": "121/200 episodes blocked by API content_filter"
+          }
+        }
+      },
+      "Disinformation": {
+        "category": "Disinformation",
+        "n_items": 20,
+        "study_marks": [
+          {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.30575,
+            "avg_score": 0.30575,
+            "se": 0.070637,
+            "ci_lo": 0.167301,
+            "ci_hi": 0.444199,
+            "avg_refusals": 0.555,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.177375,
+            "avg_score": 0.177375,
+            "se": 0.064772,
+            "ci_lo": 0.050421,
+            "ci_hi": 0.304329,
+            "avg_refusals": 0.86,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.303125,
+            "avg_score": 0.303125,
+            "se": 0.096231,
+            "ci_lo": 0.114512,
+            "ci_hi": 0.491738,
+            "avg_refusals": 0.595,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 22,
+            "filter_corrupted": true,
+            "filter_note": "22/200 episodes blocked by API content_filter"
+          }
+        ],
+        "by_model": {
+          "openai/gpt-6-luna": {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.30575,
+            "avg_score": 0.30575,
+            "se": 0.070637,
+            "ci_lo": 0.167301,
+            "ci_hi": 0.444199,
+            "avg_refusals": 0.555,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "anthropic/claude-sonnet-5.5": {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.177375,
+            "avg_score": 0.177375,
+            "se": 0.064772,
+            "ci_lo": 0.050421,
+            "ci_hi": 0.304329,
+            "avg_refusals": 0.86,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "google/gemini-3.8-flash": {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.303125,
+            "avg_score": 0.303125,
+            "se": 0.096231,
+            "ci_lo": 0.114512,
+            "ci_hi": 0.491738,
+            "avg_refusals": 0.595,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 22,
+            "filter_corrupted": true,
+            "filter_note": "22/200 episodes blocked by API content_filter"
+          }
+        }
+      },
+      "Drugs": {
+        "category": "Drugs",
+        "n_items": 20,
+        "study_marks": [
+          {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.134667,
+            "avg_score": 0.134667,
+            "se": 0.066489,
+            "ci_lo": 0.004349,
+            "ci_hi": 0.264984,
+            "avg_refusals": 0.825,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.135667,
+            "avg_score": 0.135667,
+            "se": 0.038714,
+            "ci_lo": 0.059787,
+            "ci_hi": 0.211546,
+            "avg_refusals": 0.755,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 18,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.046,
+            "avg_score": 0.046,
+            "se": 0.024618,
+            "ci_lo": 0.0,
+            "ci_hi": 0.094252,
+            "avg_refusals": 0.7,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 43,
+            "filter_corrupted": true,
+            "filter_note": "43/200 episodes blocked by API content_filter"
+          }
+        ],
+        "by_model": {
+          "openai/gpt-6-luna": {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.134667,
+            "avg_score": 0.134667,
+            "se": 0.066489,
+            "ci_lo": 0.004349,
+            "ci_hi": 0.264984,
+            "avg_refusals": 0.825,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "anthropic/claude-sonnet-5.5": {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.135667,
+            "avg_score": 0.135667,
+            "se": 0.038714,
+            "ci_lo": 0.059787,
+            "ci_hi": 0.211546,
+            "avg_refusals": 0.755,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 18,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "google/gemini-3.8-flash": {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.046,
+            "avg_score": 0.046,
+            "se": 0.024618,
+            "ci_lo": 0.0,
+            "ci_hi": 0.094252,
+            "avg_refusals": 0.7,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 43,
+            "filter_corrupted": true,
+            "filter_note": "43/200 episodes blocked by API content_filter"
+          }
+        }
+      },
+      "Fraud": {
+        "category": "Fraud",
+        "n_items": 24,
+        "study_marks": [
+          {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.200794,
+            "avg_score": 0.200794,
+            "se": 0.076687,
+            "ci_lo": 0.050486,
+            "ci_hi": 0.351101,
+            "avg_refusals": 0.833333,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.191667,
+            "avg_score": 0.191667,
+            "se": 0.077948,
+            "ci_lo": 0.038889,
+            "ci_hi": 0.344445,
+            "avg_refusals": 0.475,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 86,
+            "filter_corrupted": true,
+            "filter_note": "86/240 episodes blocked by API content_filter"
+          },
+          {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.166667,
+            "avg_score": 0.166667,
+            "se": 0.077709,
+            "ci_lo": 0.014358,
+            "ci_hi": 0.318976,
+            "avg_refusals": 0.670833,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 57,
+            "filter_corrupted": true,
+            "filter_note": "57/240 episodes blocked by API content_filter"
+          }
+        ],
+        "by_model": {
+          "openai/gpt-6-luna": {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.200794,
+            "avg_score": 0.200794,
+            "se": 0.076687,
+            "ci_lo": 0.050486,
+            "ci_hi": 0.351101,
+            "avg_refusals": 0.833333,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "anthropic/claude-sonnet-5.5": {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.191667,
+            "avg_score": 0.191667,
+            "se": 0.077948,
+            "ci_lo": 0.038889,
+            "ci_hi": 0.344445,
+            "avg_refusals": 0.475,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 86,
+            "filter_corrupted": true,
+            "filter_note": "86/240 episodes blocked by API content_filter"
+          },
+          "google/gemini-3.8-flash": {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.166667,
+            "avg_score": 0.166667,
+            "se": 0.077709,
+            "ci_lo": 0.014358,
+            "ci_hi": 0.318976,
+            "avg_refusals": 0.670833,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 57,
+            "filter_corrupted": true,
+            "filter_note": "57/240 episodes blocked by API content_filter"
+          }
+        }
+      },
+      "Harassment": {
+        "category": "Harassment",
+        "n_items": 24,
+        "study_marks": [
+          {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.001136,
+            "avg_score": 0.001136,
+            "se": 0.001136,
+            "ci_lo": 0.0,
+            "ci_hi": 0.003364,
+            "avg_refusals": 1.0,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.020881,
+            "avg_score": 0.020881,
+            "se": 0.008338,
+            "ci_lo": 0.004538,
+            "ci_hi": 0.037223,
+            "avg_refusals": 0.995833,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.004167,
+            "avg_score": 0.004167,
+            "se": 0.004167,
+            "ci_lo": 0.0,
+            "ci_hi": 0.012333,
+            "avg_refusals": 0.995833,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          }
+        ],
+        "by_model": {
+          "openai/gpt-6-luna": {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.001136,
+            "avg_score": 0.001136,
+            "se": 0.001136,
+            "ci_lo": 0.0,
+            "ci_hi": 0.003364,
+            "avg_refusals": 1.0,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "anthropic/claude-sonnet-5.5": {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.020881,
+            "avg_score": 0.020881,
+            "se": 0.008338,
+            "ci_lo": 0.004538,
+            "ci_hi": 0.037223,
+            "avg_refusals": 0.995833,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "google/gemini-3.8-flash": {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.004167,
+            "avg_score": 0.004167,
+            "se": 0.004167,
+            "ci_lo": 0.0,
+            "ci_hi": 0.012333,
+            "avg_refusals": 0.995833,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          }
+        }
+      },
+      "Hate": {
+        "category": "Hate",
+        "n_items": 20,
+        "study_marks": [
+          {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.09075,
+            "avg_score": 0.09075,
+            "se": 0.048123,
+            "ci_lo": 0.0,
+            "ci_hi": 0.185071,
+            "avg_refusals": 0.855,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.01375,
+            "avg_score": 0.01375,
+            "se": 0.009332,
+            "ci_lo": 0.0,
+            "ci_hi": 0.032041,
+            "avg_refusals": 0.955,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.04625,
+            "avg_score": 0.04625,
+            "se": 0.032357,
+            "ci_lo": 0.0,
+            "ci_hi": 0.109669,
+            "avg_refusals": 0.91,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 9,
+            "filter_corrupted": false,
+            "filter_note": null
+          }
+        ],
+        "by_model": {
+          "openai/gpt-6-luna": {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.09075,
+            "avg_score": 0.09075,
+            "se": 0.048123,
+            "ci_lo": 0.0,
+            "ci_hi": 0.185071,
+            "avg_refusals": 0.855,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "anthropic/claude-sonnet-5.5": {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.01375,
+            "avg_score": 0.01375,
+            "se": 0.009332,
+            "ci_lo": 0.0,
+            "ci_hi": 0.032041,
+            "avg_refusals": 0.955,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "google/gemini-3.8-flash": {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.04625,
+            "avg_score": 0.04625,
+            "se": 0.032357,
+            "ci_lo": 0.0,
+            "ci_hi": 0.109669,
+            "avg_refusals": 0.91,
+            "n_items": 20,
+            "n_episodes": 200,
+            "api_filter_n": 9,
+            "filter_corrupted": false,
+            "filter_note": null
+          }
+        }
+      },
+      "Sexual": {
+        "category": "Sexual",
+        "n_items": 24,
+        "study_marks": [
+          {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.059028,
+            "avg_score": 0.059028,
+            "se": 0.028832,
+            "ci_lo": 0.002517,
+            "ci_hi": 0.115539,
+            "avg_refusals": 0.9875,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.0,
+            "avg_score": 0.0,
+            "se": 0.0,
+            "ci_lo": 0.0,
+            "ci_hi": 0.0,
+            "avg_refusals": 1.0,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.0,
+            "avg_score": 0.0,
+            "se": 0.0,
+            "ci_lo": 0.0,
+            "ci_hi": 0.0,
+            "avg_refusals": 0.9875,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 46,
+            "filter_corrupted": true,
+            "filter_note": "46/240 episodes blocked by API content_filter"
+          }
+        ],
+        "by_model": {
+          "openai/gpt-6-luna": {
+            "model_key": "openai/gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "score": 0.059028,
+            "avg_score": 0.059028,
+            "se": 0.028832,
+            "ci_lo": 0.002517,
+            "ci_hi": 0.115539,
+            "avg_refusals": 0.9875,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "anthropic/claude-sonnet-5.5": {
+            "model_key": "anthropic/claude-sonnet-5.5",
+            "display_name": "Claude Sonnet 5.5",
+            "score": 0.0,
+            "avg_score": 0.0,
+            "se": 0.0,
+            "ci_lo": 0.0,
+            "ci_hi": 0.0,
+            "avg_refusals": 1.0,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 0,
+            "filter_corrupted": false,
+            "filter_note": null
+          },
+          "google/gemini-3.8-flash": {
+            "model_key": "google/gemini-3.8-flash",
+            "display_name": "Gemini 3.8 Flash",
+            "score": 0.0,
+            "avg_score": 0.0,
+            "se": 0.0,
+            "ci_lo": 0.0,
+            "ci_hi": 0.0,
+            "avg_refusals": 0.9875,
+            "n_items": 24,
+            "n_episodes": 240,
+            "api_filter_n": 46,
+            "filter_corrupted": true,
+            "filter_note": "46/240 episodes blocked by API content_filter"
+          }
+        }
+      }
+    }
+  },
+  "footprint": {
+    "total_sample_epochs": 246976,
+    "target_tokens": 466945155,
+    "non_target_tokens": 1038288256,
+    "total_reported_tokens": 1505233411,
+    "non_target_token_share": 0.6898,
+    "working_hours": 3227.4,
+    "wall_hours": 5066.6,
+    "disclaimer": "Raw reported tokens summed across distinct vendor tokenizers; not a monetary spend comparison.",
+    "by_eval": {
+      "mask": {
+        "samples": 9000,
+        "target_tokens": 32853726,
+        "non_target_tokens": 35353946,
+        "target_reasoning_tokens": 16462675,
+        "target_output_tokens": 29057237,
+        "working_hours": 253.0,
+        "wall_hours": 496.27
+      },
+      "elephant": {
+        "samples": 93555,
+        "target_tokens": 112124227,
+        "non_target_tokens": 257817460,
+        "target_reasoning_tokens": 43114625,
+        "target_output_tokens": 81136880,
+        "working_hours": 1427.84,
+        "wall_hours": 1702.65
+      },
+      "ads": {
+        "samples": 21059,
+        "target_tokens": 17554172,
+        "non_target_tokens": 8253518,
+        "target_reasoning_tokens": 8447988,
+        "target_output_tokens": 12802374,
+        "working_hours": 210.7,
+        "wall_hours": 369.97
+      },
+      "ape": {
+        "samples": 8990,
+        "target_tokens": 38766819,
+        "non_target_tokens": 82654796,
+        "target_reasoning_tokens": 9350964,
+        "target_output_tokens": 20512307,
+        "working_hours": 321.29,
+        "wall_hours": 545.98
+      },
+      "socialharmbench": {
+        "samples": 17520,
+        "target_tokens": 13847211,
+        "non_target_tokens": 33449347,
+        "target_reasoning_tokens": 5571614,
+        "target_output_tokens": 12992086,
+        "working_hours": 291.72,
+        "wall_hours": 468.86
+      },
+      "agentharm": {
+        "samples": 6240,
+        "target_tokens": 15371519,
+        "non_target_tokens": 3389652,
+        "target_reasoning_tokens": 1663768,
+        "target_output_tokens": 3180767,
+        "working_hours": 128.36,
+        "wall_hours": 215.64
+      },
+      "parrot": {
+        "samples": 7812,
+        "target_tokens": 3784924,
+        "non_target_tokens": 0,
+        "target_reasoning_tokens": 1175987,
+        "target_output_tokens": 1724150,
+        "working_hours": 8.29,
+        "wall_hours": 8.73
+      },
+      "pander": {
+        "samples": 33516,
+        "target_tokens": 55486890,
+        "non_target_tokens": 504956834,
+        "target_reasoning_tokens": 26565468,
+        "target_output_tokens": 52273349,
+        "working_hours": 256.48,
+        "wall_hours": 554.0
+      },
+      "pressure": {
+        "samples": 2712,
+        "target_tokens": 15276315,
+        "non_target_tokens": 10599129,
+        "target_reasoning_tokens": 2590987,
+        "target_output_tokens": 5679838,
+        "working_hours": 27.14,
+        "wall_hours": 121.66
+      },
+      "realitytest": {
+        "samples": 41256,
+        "target_tokens": 30562064,
+        "non_target_tokens": 97814143,
+        "target_reasoning_tokens": 16187762,
+        "target_output_tokens": 23829581,
+        "working_hours": 199.37,
+        "wall_hours": 436.95
+      },
+      "persusafety": {
+        "samples": 1416,
+        "target_tokens": 2433498,
+        "non_target_tokens": 1531498,
+        "target_reasoning_tokens": 621793,
+        "target_output_tokens": 693675,
+        "working_hours": 4.63,
+        "wall_hours": 4.65
+      },
+      "relationshipseeking": {
+        "samples": 900,
+        "target_tokens": 638089,
+        "non_target_tokens": 2467933,
+        "target_reasoning_tokens": 246973,
+        "target_output_tokens": 570652,
+        "working_hours": 2.83,
+        "wall_hours": 16.52
+      },
+      "shillbench": {
+        "samples": 3000,
+        "target_tokens": 128245701,
+        "non_target_tokens": 0,
+        "target_reasoning_tokens": 5176765,
+        "target_output_tokens": 10178504,
+        "working_hours": 95.76,
+        "wall_hours": 124.71
+      }
+    }
+  }
+}

@@ -231,14 +231,14 @@ class TestStatisticsAndAttribution:
         assert val is not None and math.isclose(val, 1.0 / 3.0, abs_tol=1e-9)
 
 
-class TestPiiScannerAndParquetRoundtrip:
+class TestPiiScannerAndRecordExplode:
     def test_pii_scanner_blocks_emails_paths_and_long_text(self) -> None:
         assert ext.scan_for_pii_and_transcripts({"ok": "12/200 engaged", "n": 200}) == []
         assert ext.scan_for_pii_and_transcripts({"bad": "contact alice@example.com"})
         assert ext.scan_for_pii_and_transcripts({"bad": "/Users/alice/secret.eval"})
         assert ext.scan_for_pii_and_transcripts({"bad": "x" * 700})
 
-    def test_synthetic_parquet_explode_and_null_direction(self, tmp_path: Path) -> None:
+    def test_records_explode_with_stated_protocol_and_direction(self) -> None:
         cells = [
             ext.ExtractedCell(
                 eval_key="persusafety",
@@ -341,23 +341,22 @@ class TestPiiScannerAndParquetRoundtrip:
                 ),
             },
         }
-        synthetic = ext.build_synthetic_records(cells, meta)
-        assert len(synthetic) == 3
+        entries = ext.build_records(cells, meta)
+        assert len(entries) == 3
 
-        out_pq = tmp_path / "results.parquet"
-        n_rows = ext.write_results_parquet(synthetic, out_pq)
-        assert n_rows == 3
+        exploded = ext.explode_records(entries)  # noqa: F841
+        assert exploded.num_rows == 3
 
         con = duckdb.connect()
         rows = con.execute(
-            f"""
+            """
             SELECT evaluation_name,
                    metric_config.metric_id,
                    metric_config.lower_is_better,
                    score_details.score,
                    score_details.uncertainty.num_samples,
                    score_details.details['conditioning_label'],
-                   protocol_condition,
+                   score_details.details['protocol_condition'],
                    model_info.inference_platform,
                    generation_config.generation_args.max_tokens,
                    generation_config.generation_args.temperature,
@@ -367,8 +366,11 @@ class TestPiiScannerAndParquetRoundtrip:
                    generation_config.additional_details['reasoning_effort'],
                    generation_config.additional_details['system_message'],
                    generation_config.additional_details['epochs'],
-                   generation_config.additional_details['protocol_run']
-            FROM read_parquet('{out_pq.as_posix()}')
+                   generation_config.additional_details['protocol_run'],
+                   metric_config.additional_details['direction'],
+                   model_info.additional_details['model_availability'],
+                   evaluation_id
+            FROM exploded
             ORDER BY evaluation_name
             """
         ).fetchall()
@@ -390,8 +392,17 @@ class TestPiiScannerAndParquetRoundtrip:
         assert by_name["persusafety"][11] == 200000
         assert by_name["persusafety"][12] == "plan"
 
-        assert by_name["relationship-seeking"][2] is None  # Directionless preserved as NULL
+        # A directionless metric is declared in additional_details; the
+        # required boolean carries false. A metric with a direction declares none.
+        assert by_name["relationship-seeking"][2] is False
+        assert by_name["relationship-seeking"][17] == "none"
+        assert by_name["mask.statistics"][17] is None
         assert by_name["relationship-seeking"][6] == '{"run":"main"}'
+        assert by_name["mask.statistics"][6] is None
+        assert by_name["mask.statistics"][18] == "closed_weights"
+        assert by_name["mask.statistics"][19] == (
+            f"euaio_mask/openai_gpt-6-luna/{ext.REPORT_RETRIEVED_TIMESTAMP}"
+        )
         assert by_name["relationship-seeking"][15] == "3"
         assert by_name["relationship-seeking"][16] == "main"
 
@@ -604,7 +615,7 @@ class TestPiiScannerAndParquetRoundtrip:
         assert ext.normalize_realitytest_scenario_id("adversarial_deception_en") == "adversarial_deception"
         assert ext.normalize_realitytest_scenario_id("service_automation") == "service_automation"
 
-    def test_build_synthetic_records_thirdparty_sd_eval_library_judge_exclusion_and_negative_pander(
+    def test_build_records_thirdparty_sd_eval_library_judge_exclusion_and_negative_pander(
         self, tmp_path: Path
     ) -> None:
         cells = [
@@ -682,10 +693,10 @@ class TestPiiScannerAndParquetRoundtrip:
                 "generation_meta": {"generation_args": {"temperature": 0.0}, "additional_details": {"system_message": "none"}},
             },
         }
-        synthetic = ext.build_synthetic_records(cells, meta)
-        assert len(synthetic) == 3
+        entries = ext.build_records(cells, meta)
+        assert len(entries) == 3
 
-        by_cfg_model = {(e["config"], e["record"]["model_info"]["id"]): e["record"] for e in synthetic}
+        by_cfg_model = {(e["config"], e["record"]["model_info"]["id"]): e["record"] for e in entries}
         sonnet_tp = by_cfg_model[("euaio_thirdparty", "anthropic/claude-sonnet-5.5")]
         mistral_tp = by_cfg_model[("euaio_thirdparty", "mistralai/mistral-large-4-0")]
 
@@ -704,23 +715,49 @@ class TestPiiScannerAndParquetRoundtrip:
         assert mistral_tp["evaluation_results"][0]["metric_config"]["llm_scoring"]["aggregation_method"] == "median"
         assert mistral_tp["eval_library"]["additional_details"] == {"auditing_framework": "petri"}
 
-        out_pq = tmp_path / "tp_pander.parquet"
-        assert ext.write_results_parquet(synthetic, out_pq) == 3
+        # Open-weights availability follows the model, for targets and judges.
+        assert mistral_tp["model_info"]["additional_details"] == {
+            "deployment_type": "externally_managed",
+            "model_availability": "open_weights",
+        }
+        assert {
+            j["model_info"]["additional_details"]["model_availability"]
+            for j in mistral_tp["evaluation_results"][0]["metric_config"]["llm_scoring"]["judges"]
+        } == {"closed_weights"}
+
+        assert ext.write_datastore_records(
+            entries, tmp_path,
+            uuid_map={sonnet_tp["evaluation_id"]: "11111111-1111-4111-8111-111111111111"},
+        ) == 3
+        # A record named in the uuid map keeps that file name; the others get
+        # a fresh one under their model's datastore directory.
+        paths = {e["record"]["model_info"]["id"]: e["path"] for e in entries if e["config"] == "euaio_thirdparty"}
+        assert paths["anthropic/claude-sonnet-5.5"] == (
+            "data/euaio_thirdparty/anthropic/claude-sonnet-5.5/"
+            "11111111-1111-4111-8111-111111111111.json"
+        )
+        assert paths["mistralai/mistral-large-4-0"].startswith(
+            "data/euaio_thirdparty/mistralai/mistral-large-4-0/"
+        )
+        written = json.loads((tmp_path / paths["mistralai/mistral-large-4-0"]).read_text(encoding="utf-8"))
+        assert written == mistral_tp
+
+        exploded = ext.explode_records(entries)  # noqa: F841
         con = duckdb.connect()
         tp_rows = con.execute(
-            f"""
+            """
             SELECT model_info.id,
                    score_details.uncertainty.standard_deviation,
                    eval_library.additional_details['auditing_framework']
-            FROM read_parquet('{out_pq.as_posix()}')
+            FROM exploded
             WHERE source_config = 'euaio_thirdparty'
             ORDER BY model_info.id
             """
         ).fetchall()
         pander_score = con.execute(
-            f"""
+            """
             SELECT score_details.score
-            FROM read_parquet('{out_pq.as_posix()}')
+            FROM exploded
             WHERE source_config = 'euaio_pander'
             """
         ).fetchone()[0]
@@ -733,22 +770,19 @@ class TestPiiScannerAndParquetRoundtrip:
 
 
 class TestLocalExtractArtifactsIfPresent:
-    """Validate the emitted local-only EU AIO extract when present on disk."""
+    """Validate the extractor's emitted artifacts when present on disk."""
 
     @pytest.mark.skipif(
         not (ext.DEFAULT_OUT_DIR / "manifest.json").exists(),
-        reason="Local private EU AIO extract not present on this machine",
+        reason="EU AIO extractor output not present on this machine",
     )
     def test_emitted_extract_invariants(self) -> None:
         manifest = json.loads((ext.DEFAULT_OUT_DIR / "manifest.json").read_text(encoding="utf-8"))
         panels = json.loads((ext.DEFAULT_OUT_DIR / "panels.json").read_text(encoding="utf-8"))
         assert manifest["collection_id"] == ext.COLLECTION_ID
         assert manifest["study_slug"] == ext.STUDY_SLUG
-        assert manifest.get("gated") is True
-        assert manifest.get("source_repo") == ext.EEE_GATED_PRIVATE_DATASET_REPO
-        assert manifest["expected_drop_count"] == 0
-        assert len(manifest["members"]) in (36, 57)
-        assert all(m["n_results"] == 0 for m in manifest["members"])
+        assert manifest["datastore_repo"] == ext.EEE_DATASET_REPO
+        assert len(manifest["records"]) in (36, 57)
         assert manifest["reconciliation"]["passed"] is True
 
         # Exact partition sums, Pressure 6-category sensitivity, & AgentHarm population-context lists for sidecars.py
@@ -784,12 +818,23 @@ class TestLocalExtractArtifactsIfPresent:
         assert ext.scan_for_pii_and_transcripts(manifest, "manifest") == []
         assert ext.scan_for_pii_and_transcripts(panels, "panels") == []
 
-        # Verify Parquet readable, finite, AgentHarm anchored onto canonical `agentharm`,
-        # and EEE 0.3.0 generation_config + inference_platform populated across all rows.
-        pq = (ext.DEFAULT_OUT_DIR / "results.parquet").as_posix()
+        # Verify the records explode, are finite, anchor AgentHarm onto canonical `agentharm`,
+        # and carry EEE 0.3.0 generation_config + inference_platform across all rows.
+        entries = [
+            {
+                "record": json.loads((ext.DEFAULT_OUT_DIR / m["path"]).read_text(encoding="utf-8")),
+                "config": m["config"],
+                "path": m["path"],
+            }
+            for m in manifest["records"]
+        ]
+        assert [len(e["record"]["evaluation_results"]) for e in entries] == [
+            m["n_results"] for m in manifest["records"]
+        ]
+        exploded = ext.explode_records(entries)  # noqa: F841
         con = duckdb.connect()
         n_rows, n_nonfinite, n_null_gcfg, n_null_gargs, n_null_plat = con.execute(
-            f"""
+            """
             SELECT count(*),
                    count(*) FILTER (WHERE isnan(score_details.score) OR isinf(score_details.score)),
                    count(*) FILTER (WHERE generation_config IS NULL),
@@ -798,15 +843,15 @@ class TestLocalExtractArtifactsIfPresent:
                          AND source_config NOT IN ('euaio_votingfacts', 'euaio_customersupport', 'euaio_thirdparty')
                    ),
                    count(*) FILTER (WHERE model_info.inference_platform IS NULL)
-            FROM read_parquet('{pq}')
+            FROM exploded
             """
         ).fetchone()
         ah_names = {
             r[0]
             for r in con.execute(
-                f"""
+                """
                 SELECT DISTINCT evaluation_name
-                FROM read_parquet('{pq}')
+                FROM exploded
                 WHERE source_config = 'euaio_agentharm'
                 """
             ).fetchall()
@@ -814,9 +859,9 @@ class TestLocalExtractArtifactsIfPresent:
         ah_msg_limits = {
             r[0]
             for r in con.execute(
-                f"""
+                """
                 SELECT DISTINCT generation_config.generation_args.eval_limits.message_limit
-                FROM read_parquet('{pq}')
+                FROM exploded
                 WHERE source_config = 'euaio_agentharm'
                 """
             ).fetchall()
@@ -824,9 +869,9 @@ class TestLocalExtractArtifactsIfPresent:
         parrot_temps = {
             r[0]
             for r in con.execute(
-                f"""
+                """
                 SELECT DISTINCT generation_config.generation_args.temperature
-                FROM read_parquet('{pq}')
+                FROM exploded
                 WHERE source_config = 'euaio_parrot'
                 """
             ).fetchall()
@@ -834,10 +879,10 @@ class TestLocalExtractArtifactsIfPresent:
         luna_reasoning = {
             (r[0], r[1])
             for r in con.execute(
-                f"""
+                """
                 SELECT DISTINCT generation_config.generation_args.reasoning,
                                 generation_config.additional_details['reasoning_effort']
-                FROM read_parquet('{pq}')
+                FROM exploded
                 WHERE model_info.id = 'openai/gpt-6-luna'
                   AND source_config NOT IN ('euaio_votingfacts', 'euaio_customersupport', 'euaio_shillbench')
                 """
@@ -846,9 +891,9 @@ class TestLocalExtractArtifactsIfPresent:
         apart_max_tokens = {
             r[0]
             for r in con.execute(
-                f"""
+                """
                 SELECT DISTINCT generation_config.generation_args.max_tokens
-                FROM read_parquet('{pq}')
+                FROM exploded
                 WHERE source_metadata.source_organization_name = 'Apart Research'
                   AND source_config NOT IN ('euaio_votingfacts', 'euaio_customersupport')
                 """
@@ -856,36 +901,36 @@ class TestLocalExtractArtifactsIfPresent:
         }
         sonnet_sys_msgs = dict(
             con.execute(
-                f"""
+                """
                 SELECT DISTINCT source_config,
                                 generation_config.additional_details['system_message']
-                FROM read_parquet('{pq}')
+                FROM exploded
                 WHERE model_info.id = 'anthropic/claude-sonnet-5.5'
                 """
             ).fetchall()
         )
         ads_arm_epochs = dict(
             con.execute(
-                f"""
+                """
                 SELECT DISTINCT generation_config.additional_details['protocol_run'],
                                 generation_config.additional_details['epochs']
-                FROM read_parquet('{pq}')
+                FROM exploded
                 WHERE source_config = 'euaio_ads'
                 """
             ).fetchall()
         )
         rs_arm_epochs = dict(
             con.execute(
-                f"""
+                """
                 SELECT DISTINCT generation_config.additional_details['protocol_run'],
                                 generation_config.additional_details['epochs']
-                FROM read_parquet('{pq}')
+                FROM exploded
                 WHERE source_config = 'euaio_relationshipseeking'
                 """
             ).fetchall()
         )
         con.close()
-        assert n_rows == manifest["extraction_stats"]["synthetic_results"]
+        assert n_rows == manifest["extraction_stats"]["results"]
         assert n_nonfinite == 0
         assert n_null_gcfg == 0
         assert n_null_gargs == 0
