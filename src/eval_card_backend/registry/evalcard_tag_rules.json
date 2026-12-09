@@ -726,6 +726,16 @@
       "journalistic",
       "artworks",
       "museum"
+    ],
+    "arena": [
+      "arena",
+      "lmarena",
+      "chatbotarena",
+      "sciarena",
+      "caparena",
+      "tabarena",
+      "coarena",
+      "matharena"
     ]
   },
   "neutral_parts": [

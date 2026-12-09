@@ -1,7 +1,6 @@
 {
   "AA-Index": [
-    "knowledge",
-    "general"
+    "composite_index"
   ],
   "AA-LCR": [
     "general",
@@ -133,21 +132,21 @@
     "commonsense_reasoning"
   ],
   "Arena Hard": [
-    "general",
-    "applied_reasoning"
+    "applied_reasoning",
+    "arena"
   ],
   "Arena-Hard v2": [
-    "general",
-    "applied_reasoning"
+    "applied_reasoning",
+    "arena"
   ],
   "Artificial Analysis": [
-    "general"
+    "composite_index"
   ],
   "Artificial Analysis LLM API": [
-    "general"
+    "composite_index"
   ],
   "Artificial-Analysis": [
-    "general"
+    "composite_index"
   ],
   "AssistantBench": [
     "agentic",
@@ -317,10 +316,12 @@
     "knowledge"
   ],
   "Caparena": [
-    "agentic"
+    "agentic",
+    "arena"
   ],
   "Caparena Auto": [
-    "agentic"
+    "agentic",
+    "arena"
   ],
   "CaseLaw (v2) - Overall": [
     "law"
@@ -426,7 +427,8 @@
     "applied_reasoning"
   ],
   "DS-Arena-Code": [
-    "software_engineering"
+    "software_engineering",
+    "arena"
   ],
   "DS-FIM-Eval": [
     "software_engineering"
@@ -484,10 +486,12 @@
     "hallucination"
   ],
   "Fibble Arena": [
-    "logical_reasoning"
+    "logical_reasoning",
+    "arena"
   ],
   "Fibble arena": [
-    "logical_reasoning"
+    "logical_reasoning",
+    "arena"
   ],
   "FigQA": [
     "multimodal"
@@ -614,14 +618,14 @@
     "hallucination"
   ],
   "HELM": [
-    "general"
+    "composite_index"
   ],
   "HELM Instruct": [
     "applied_reasoning",
     "safety"
   ],
   "HF Open LLM Leaderboard v2": [
-    "general"
+    "composite_index"
   ],
   "HMMT 2025": [
     "mathematics"
@@ -653,16 +657,16 @@
     "safety"
   ],
   "Helm classic": [
-    "general"
+    "composite_index"
   ],
   "Helm lite": [
-    "general"
+    "composite_index"
   ],
   "HiddenMath": [
     "mathematics"
   ],
   "Holistic Evaluation of Language Models (HELM)": [
-    "general"
+    "composite_index"
   ],
   "HumanEval": [
     "software_engineering"
@@ -758,10 +762,10 @@
     "software_engineering"
   ],
   "LLM-Stats": [
-    "general"
+    "composite_index"
   ],
   "LMArena Text Leaderboard": [
-    "general"
+    "arena"
   ],
   "LSAT": [
     "law",
@@ -771,7 +775,7 @@
     "multimodal"
   ],
   "La Leaderboard composite dataset": [
-    "general"
+    "composite_index"
   ],
   "LegalBench": [
     "law"
@@ -826,7 +830,7 @@
     "software_engineering"
   ],
   "Llm Stats": [
-    "general"
+    "composite_index"
   ],
   "LongBench v2": [
     "linguistic_core"
@@ -1124,7 +1128,8 @@
     "applied_reasoning"
   ],
   "MathArena Apex": [
-    "mathematics"
+    "mathematics",
+    "arena"
   ],
   "MathVerse-Mini": [
     "mathematics",
@@ -1342,7 +1347,7 @@
     "applied_reasoning"
   ],
   "OpenEval": [
-    "general"
+    "composite_index"
   ],
   "OpenRCA": [
     "applied_reasoning"
@@ -1351,7 +1356,7 @@
     "commonsense_reasoning"
   ],
   "Openeval": [
-    "general"
+    "composite_index"
   ],
   "PIQA": [
     "commonsense_reasoning"
@@ -1558,11 +1563,13 @@
   ],
   "SciArena": [
     "natural_sciences",
-    "applied_reasoning"
+    "applied_reasoning",
+    "arena"
   ],
   "SciArena leaderboard API": [
     "natural_sciences",
-    "applied_reasoning"
+    "applied_reasoning",
+    "arena"
   ],
   "SciCode": [
     "natural_sciences",
@@ -1769,13 +1776,14 @@
     "multimodal"
   ],
   "Vals AI": [
-    "general"
+    "composite_index"
   ],
   "Vals Index": [
-    "general"
+    "composite_index"
   ],
   "Vals Multimodal Index": [
-    "multimodal"
+    "multimodal",
+    "composite_index"
   ],
   "Vending-Bench 2": [
     "agentic"
@@ -1853,7 +1861,8 @@
     "commonsense_reasoning"
   ],
   "Wordle Arena": [
-    "logical_reasoning"
+    "logical_reasoning",
+    "arena"
   ],
   "WorldVQA": [
     "multimodal"
@@ -2149,10 +2158,12 @@
     "law"
   ],
   "LMArena WebDev": [
-    "software_engineering"
+    "software_engineering",
+    "arena"
   ],
   "WebDev Arena": [
-    "software_engineering"
+    "software_engineering",
+    "arena"
   ],
   "SRE Bench": [
     "software_engineering",
@@ -2163,7 +2174,8 @@
     "safety"
   ],
   "RSI Index": [
-    "software_engineering"
+    "software_engineering",
+    "composite_index"
   ],
   "FrontierSWE": [
     "software_engineering"
@@ -2280,7 +2292,8 @@
   ],
   "LMArena Search": [
     "knowledge",
-    "agentic"
+    "agentic",
+    "arena"
   ],
   "Web Search Index": [
     "agentic",
@@ -2487,7 +2500,8 @@
     "applied_reasoning"
   ],
   "TabArena": [
-    "applied_reasoning"
+    "applied_reasoning",
+    "arena"
   ],
   "Typed Decisions": [
     "applied_reasoning"
@@ -2639,7 +2653,8 @@
     "applied_reasoning"
   ],
   "Coarena": [
-    "agentic"
+    "agentic",
+    "arena"
   ],
   "Foodtruck Bench": [
     "agentic"
@@ -2825,11 +2840,13 @@
   ],
   "LMArena Document": [
     "linguistic_core",
-    "multimodal"
+    "multimodal",
+    "arena"
   ],
   "LMArena Document Style Control": [
     "linguistic_core",
-    "multimodal"
+    "multimodal",
+    "arena"
   ],
   "RealKIE-FCC": [
     "multimodal",
@@ -3296,10 +3313,12 @@
     "finance"
   ],
   "RSI-Index": [
-    "software_engineering"
+    "software_engineering",
+    "composite_index"
   ],
   "RSI Index Overall": [
-    "software_engineering"
+    "software_engineering",
+    "composite_index"
   ],
   "Frontier RSI": [
     "software_engineering"
@@ -3351,7 +3370,8 @@
     "agentic"
   ],
   "artificial analysis decision index": [
-    "applied_reasoning"
+    "applied_reasoning",
+    "composite_index"
   ],
   "bixbench-mcq": [
     "natural_sciences"
@@ -4155,5 +4175,89 @@
   "CoFaithfulQA / TriviaQA / Vanilla RAG / Memory recall": [
     "hallucination",
     "knowledge"
+  ],
+  "Artificial Analysis Intelligence Index": [
+    "composite_index"
+  ],
+  "Artificial Analysis LLMs": [
+    "composite_index"
+  ],
+  "helm-capabilities-leaderboard": [
+    "composite_index"
+  ],
+  "helm-classic-leaderboard": [
+    "composite_index"
+  ],
+  "helm-lite-leaderboard": [
+    "composite_index"
+  ],
+  "personal-superintelligence-index": [
+    "composite_index"
+  ],
+  "vals router index overall": [
+    "composite_index"
+  ],
+  "Artificial Analysis Coding Index": [
+    "software_engineering",
+    "composite_index"
+  ],
+  "Artificial Analysis Math Index": [
+    "mathematics",
+    "composite_index"
+  ],
+  "artificial analysis agentic index": [
+    "agentic",
+    "composite_index"
+  ],
+  "finance index overall": [
+    "finance",
+    "composite_index"
+  ],
+  "legal index overall": [
+    "law",
+    "composite_index"
+  ],
+  "science index overall": [
+    "natural_sciences",
+    "composite_index"
+  ],
+  "Arena Elo - Overall": [
+    "arena"
+  ],
+  "lmarena-text": [
+    "arena"
+  ],
+  "lmarena_text_style_control": [
+    "arena"
+  ],
+  "Pre-Flight": [
+    "knowledge"
+  ],
+  "Suicide Memory Bench": [
+    "safety"
+  ],
+  "cua work blender": [
+    "agentic"
+  ],
+  "cua work carla": [
+    "agentic"
+  ],
+  "cua work freecad": [
+    "agentic"
+  ],
+  "cua work kicad": [
+    "agentic"
+  ],
+  "cua work obs": [
+    "agentic"
+  ],
+  "cua work overall": [
+    "agentic"
+  ],
+  "cua work resolve": [
+    "agentic"
+  ],
+  "cua work slicer": [
+    "agentic"
   ]
 }

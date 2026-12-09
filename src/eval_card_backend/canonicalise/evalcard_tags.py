@@ -24,8 +24,8 @@ evidence that decided them. Tags overlap: a benchmark can be
 The token, metric and source tables live in registry/evalcard_tag_rules.json.
 `name` through `source` are inferences; the frontend marks them as such.
 
-The 17-tag vocabulary:
-  general, knowledge, safety, agentic,
+The 19-tag vocabulary:
+  general, composite_index, arena, knowledge, safety, agentic,
   mathematics, logical_reasoning, commonsense_reasoning, applied_reasoning,
   software_engineering, linguistic_core,
   multimodal, natural_sciences, humanities_and_social_sciences,
@@ -43,7 +43,7 @@ TAGS_PATH = _REGISTRY / "evalcard_tags.json"
 RULES_PATH = _REGISTRY / "evalcard_tag_rules.json"
 
 VALID_TAGS: frozenset[str] = frozenset({
-    "general", "knowledge", "safety", "agentic",
+    "general", "composite_index", "arena", "knowledge", "safety", "agentic",
     "mathematics", "logical_reasoning", "commonsense_reasoning", "applied_reasoning",
     "software_engineering", "linguistic_core",
     "multimodal", "natural_sciences", "humanities_and_social_sciences",
@@ -52,6 +52,9 @@ VALID_TAGS: frozenset[str] = frozenset({
 
 GENERAL = "general"
 AGENTIC = "agentic"
+ARENA = "arena"
+COMPOSITE_INDEX = "composite_index"
+_MODIFIER_TAGS: tuple[str, ...] = (AGENTIC, ARENA, COMPOSITE_INDEX)
 
 BASES: tuple[str, ...] = (
     "curated", "parent", "name", "metric", "card", "dataset", "description",
@@ -137,22 +140,28 @@ class Categorisation:
 
 
 def primary_category(tags) -> str:
-    """The tag a benchmark is filed under: its first subject tag. "general"
-    is the catch-all and "agentic" an interaction style, so either is a
-    last resort."""
+    """The tag a benchmark is filed under: its first subject tag. Modifiers
+    ("agentic", "arena", "composite_index") apply when no narrower subject
+    tag is present; "general" is the catch-all last resort."""
+    non_primary = (GENERAL, *_MODIFIER_TAGS)
     for tag in tags:
-        if tag not in (GENERAL, AGENTIC):
+        if tag not in non_primary:
             return tag
-    return AGENTIC if AGENTIC in tags else GENERAL
+    for modifier in (COMPOSITE_INDEX, ARENA, AGENTIC):
+        if modifier in tags:
+            return modifier
+    return GENERAL
 
 
 def display_order(tags) -> tuple[str, ...]:
-    """Subject tags in the order found, then "agentic"; "general" only when
-    nothing else is known."""
+    """Subject tags in the order found, then modifiers ("agentic", "arena",
+    "composite_index"); "general" only when nothing else is known."""
     seen = list(dict.fromkeys(t for t in tags if t))
-    ordered = [t for t in seen if t not in (GENERAL, AGENTIC)]
-    if AGENTIC in seen:
-        ordered.append(AGENTIC)
+    non_primary = (GENERAL, *_MODIFIER_TAGS)
+    ordered = [t for t in seen if t not in non_primary]
+    for modifier in _MODIFIER_TAGS:
+        if modifier in seen:
+            ordered.append(modifier)
     return tuple(ordered) or (GENERAL,)
 
 
