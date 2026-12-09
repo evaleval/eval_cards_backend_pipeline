@@ -1772,10 +1772,30 @@ def stage_c_resolve_identities(con) -> None:
     )
     con.execute("DROP TABLE _model_keys")
     org_raw_clean = org_display_normalize_sql('source_metadata.source_organization_name')
+    metric_text = "COALESCE(metric_config.evaluation_description, metric_config.metric_name, evaluation_name)"
+    con.execute("""
+        CREATE TEMP TABLE _metric_map AS
+        WITH inputs AS MATERIALIZED (
+            SELECT DISTINCT metric_config.metric_id AS raw_id, source_config AS config_key
+            FROM results_exploded
+        )
+        SELECT *, resolve_structured_metric_id(raw_id, config_key) AS resolved,
+               CASE WHEN resolved IS NOT NULL
+                    THEN resolve_structured_metric_qualifier(raw_id, config_key)
+               END AS qualifier
+        FROM inputs
+    """)
+    con.execute(f"""
+        CREATE TEMP TABLE _description_map AS
+        WITH inputs AS MATERIALIZED (
+            SELECT DISTINCT {metric_text} AS metric_text FROM results_exploded
+        )
+        SELECT metric_text, extract_metric_udf(metric_text) AS extracted FROM inputs
+    """)
     resolved_body = f"""(
         WITH raw AS (
             SELECT
-                *,
+                results_exploded.*,
                 model_info.id                                                     AS _model_raw,
                 -- Structured-id pre-step: positionless registry-membership
                 -- resolution over the namespaced metric_config.metric_id
@@ -1783,7 +1803,7 @@ def stage_c_resolve_identities(con) -> None:
                 -- catch-all hit (raw field names like `.score`) and any
                 -- ambiguity return NULL, so those rows fall through to the
                 -- extract_metric path unchanged.
-                resolve_structured_metric_id(metric_config.metric_id, source_config) AS _metric_id_structured,
+                mm.resolved AS _metric_id_structured,
                 -- The tail of that same match: the scoring variant spelled
                 -- after the segment that named the metric
                 -- (`gpqa.accuracy.diamond`, `squadv2.f1.has_ans`). Aggregate
@@ -1792,15 +1812,8 @@ def stage_c_resolve_identities(con) -> None:
                 -- the observation key so variants a source publishes side by
                 -- side stay separate readings instead of pooling into one
                 -- median. NULL for every other resolution path.
-                CASE WHEN _metric_id_structured IS NOT NULL
-                     THEN resolve_structured_metric_qualifier(
-                              metric_config.metric_id, source_config)
-                     ELSE NULL
-                END                                                               AS _metric_qualifier,
-                extract_metric_udf(
-                    COALESCE(metric_config.evaluation_description,
-                             metric_config.metric_name,
-                             evaluation_name))                                    AS _metric_extracted,
+                mm.qualifier AS _metric_qualifier,
+                dm.extracted AS _metric_extracted,
                 -- Direct pre-step: the record's own metric_name decides the
                 -- row when it resolves to a non-catch-all metric and either
                 -- the record has no description, extraction found nothing or
@@ -1903,6 +1916,9 @@ def stage_c_resolve_identities(con) -> None:
                     END
                 )                                                                 AS _harness_raw
             FROM results_exploded
+            JOIN _metric_map mm ON mm.raw_id IS NOT DISTINCT FROM metric_config.metric_id
+                               AND mm.config_key IS NOT DISTINCT FROM source_config
+            JOIN _description_map dm ON dm.metric_text IS NOT DISTINCT FROM {metric_text}
             WHERE __BATCH_PRED__
         )
         SELECT
@@ -1958,7 +1974,8 @@ def stage_c_resolve_identities(con) -> None:
         source_table="results_exploded", key_col="source_record_path",
     )
 
-    con.execute("DROP TABLE _resolved_models")
+    for name in ("_metric_map", "_description_map", "_resolved_models"):
+        con.execute(f"DROP TABLE {name}")
 
     # v2-style slice promotion: for dot-notation aggregator records
     # (llm-stats, artificial-analysis, vals-ai, openeval) whose row-level
@@ -3585,8 +3602,8 @@ def stage_e_per_row_signals(
 
     Per-row signals computed: provenance source-type collapse, variant_key, score_scale_anomaly, reporting completeness.
     Completeness is per-row (3 of the 28 fields are EEE source_metadata
-    that vary across reports); the UDF is invoked once per row in the
-    `scored` CTE and destructured in the outer SELECT.
+    that vary across reports). Rows with identical completeness inputs share
+    one UDF result.
 
     After the drops, the composite org-partition pass re-keys multi-org
     configs over the surviving-row population (see
@@ -3620,6 +3637,18 @@ def stage_e_per_row_signals(
     # Per-row signals (Python UDFs over wide rows) run one source-config
     # batch at a time; the two dedup decisions run over a narrow projection
     # keyed by rowid; the survivors are then copied out per batch again.
+    con.execute(f"""
+        CREATE TEMP TABLE _completeness_map AS
+        WITH inputs AS MATERIALIZED (
+            SELECT DISTINCT benchmark_id, source_type, org_raw, evaluator_relationship
+            FROM fact_results_staging
+            WHERE score IS NOT NULL AND NOT ({_SENTINEL_DROP_PREDICATE})
+        )
+        SELECT *, compute_completeness_by_benchmark_udf(
+            benchmark_id, source_type, org_raw, evaluator_relationship, NULL, NULL
+        ) AS completeness
+        FROM inputs
+    """)
     signaled_body = f"""(
         WITH base AS (
             SELECT
@@ -3643,18 +3672,12 @@ def stage_e_per_row_signals(
               AND __BATCH_PRED__
         ),
         scored AS (
-            -- One UDF call per row; destructured below. Without the CTE,
-            -- DuckDB would invoke the UDF once per dereferenced field.
-            SELECT base.*,
-                compute_completeness_by_benchmark_udf(
-                    benchmark_id,
-                    source_type,
-                    org_raw,                         -- source_organization_name
-                    evaluator_relationship,
-                    lifecycle_status,
-                    preregistration_url
-                ) AS _completeness
-            FROM base
+            SELECT base.*, cm.completeness AS _completeness
+            FROM base JOIN _completeness_map cm
+              ON cm.benchmark_id IS NOT DISTINCT FROM base.benchmark_id
+             AND cm.source_type IS NOT DISTINCT FROM base.source_type
+             AND cm.org_raw IS NOT DISTINCT FROM base.org_raw
+             AND cm.evaluator_relationship IS NOT DISTINCT FROM base.evaluator_relationship
         ),
         signaled AS (
             SELECT
@@ -3897,6 +3920,7 @@ def stage_e_per_row_signals(
         ),
         source_table="_signaled_rows", key_col="source_record_path",
     )
+    con.execute("DROP TABLE _completeness_map")
     con.execute("DROP TABLE _signaled_rows")
     _apply_composite_partitions(
         con, strict=strict_composites, exempt=exempt_composites
