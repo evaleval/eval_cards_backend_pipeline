@@ -181,6 +181,40 @@ pinned until a flat rebuild includes them, then in one change move the pin to
 that commit and remove `EEE_PRIVATE_ALLOW_ZERO_MEMBERS` from the workflow, and
 check the accounting in the step summary.
 
+### Collection read from its datastore records
+
+A curated collection can instead take its results straight from its public
+records in `evaleval/EEE_datastore`. Its entry in `collections_curated.yaml`
+carries `datastore_source` in place of `private_source`, and no environment
+variable or extract is involved. The records under the entry's
+`merge_raw_keys` are the collection's members; they keep their own rows, so
+every cell links to its record.
+
+A result that belongs to a protocol arm states it as a JSON object in
+`score_details.details.protocol_condition`, over the entry's `protocol_axes`.
+A condition that is not a JSON object, or that uses an axis or categorical
+value the entry does not declare, fails the run. A metric with no better
+direction carries `metric_config.additional_details.direction: "none"` (the
+datastore requires `lower_is_better` to be a boolean) and is published
+unranked with a NULL `lower_is_better`.
+
+`datastore_source.panels` names a committed JSON file, relative to
+`collections_curated.yaml`, that is published in `collection_panels.json` when
+the run loads at least one member record.
+
+The EU AI Office harmful-manipulation study is read this way. Its records and
+panels are written by `scripts/collections/euaio_harmful_manipulation.py`; the
+records live in the datastore under the sixteen `euaio_*` configs. A record of
+an evaluation with published run logs has a `<uuid>_samples.jsonl` beside it,
+written by the same run, and names it in `detailed_evaluation_results`. To
+update them, rerun the extractor with `--uuid-map` so existing records keep
+their file names, submit the changed records and their sample files to the
+datastore, and commit the regenerated `panels.json`. A run that follows the datastore head reads the
+records once they are merged there; a pinned `EEE_REVISION` has to move to a
+commit that holds them. The records must be in the datastore before the entry
+is merged here, because a full run fails on a curated entry that observes none
+of its raw keys.
+
 ### Open-weights backfill
 
 The entity registry leaves `canonical_models.open_weights` unset for most

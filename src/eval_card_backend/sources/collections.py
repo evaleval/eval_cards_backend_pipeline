@@ -43,6 +43,13 @@ result and trajectory set; with `EEE_PRIVATE_ALLOW_ZERO_MEMBERS=1` it also
 accepts a corpus with no public members. With the toggle off, nothing private is read
 and public member records flow through as ordinary records. Curated collection
 metadata applies in both modes.
+
+Datastore-sourced collections: a curated entry declaring `datastore_source`
+has no extract at all. Its results are its public member records as they stand
+in `evaleval/EEE_datastore`, so nothing is dropped or injected and every cell
+links to its record. `_apply_datastore_source` registers the records under the
+entry's raw keys as members and takes each result's protocol condition from
+the record's own `score_details.details.protocol_condition`.
 """
 from __future__ import annotations
 
@@ -62,6 +69,15 @@ DEFAULT_VENDOR_DIR = REPO_ROOT / "vendor" / "collections"
 # the rollup exclusions filter on it by name, so a collection encoding
 # assistance under any other key would silently bypass them.
 RESERVED_PROTOCOL_KEYS = {"feedback": ("none", "answer_feedback", "unknown")}
+
+# Valid organization roles on curated collection entries.
+COLLECTION_ORG_ROLES: frozenset[str] = frozenset({
+    "commissioner",
+    "evaluator",
+    "funder",
+    "author",
+    "publisher",
+})
 
 _SLUG_MAX = 80
 
@@ -140,6 +156,100 @@ def vendor_collections_dir() -> Path:
     return Path(override) if override else DEFAULT_VENDOR_DIR
 
 
+def _validate_curated_entry(cid: str, entry: dict) -> None:
+    """Validate structured curated fields fail-closed on load."""
+    orgs = entry.get("organizations")
+    if orgs is not None:
+        if not isinstance(orgs, list):
+            raise ValueError(
+                f"curated collection {cid!r}: organizations must be a list"
+            )
+        for idx, item in enumerate(orgs):
+            if not isinstance(item, dict):
+                raise ValueError(
+                    f"curated collection {cid!r}: organizations[{idx}] must be a mapping"
+                )
+            org_id = item.get("org_id")
+            if not isinstance(org_id, str) or not org_id.strip():
+                raise ValueError(
+                    f"curated collection {cid!r}: organizations[{idx}].org_id "
+                    f"must be a non-empty string"
+                )
+            role = item.get("role")
+            if role not in COLLECTION_ORG_ROLES:
+                raise ValueError(
+                    f"curated collection {cid!r}: organizations[{idx}].role={role!r} "
+                    f"not in {sorted(COLLECTION_ORG_ROLES)}"
+                )
+            benchmarks = item.get("benchmarks")
+            if benchmarks is not None:
+                if not isinstance(benchmarks, list) or any(
+                    not isinstance(b, str) or not b.strip() for b in benchmarks
+                ):
+                    raise ValueError(
+                        f"curated collection {cid!r}: organizations[{idx}].benchmarks "
+                        f"must be a list of non-empty strings"
+                    )
+            primary = item.get("primary")
+            if primary is not None and not isinstance(primary, bool):
+                raise ValueError(
+                    f"curated collection {cid!r}: organizations[{idx}].primary "
+                    f"must be a boolean"
+                )
+
+    slices_mode = entry.get("slices")
+    if slices_mode is not None and slices_mode != "explicit":
+        raise ValueError(
+            f"curated collection {cid!r}: slices={slices_mode!r} must be 'explicit'"
+        )
+
+    headline_protocol = entry.get("headline_protocol")
+    if headline_protocol is not None:
+        if not isinstance(headline_protocol, dict) or not headline_protocol:
+            raise ValueError(
+                f"curated collection {cid!r}: headline_protocol must be a non-empty mapping"
+            )
+        for key, val in headline_protocol.items():
+            if not isinstance(key, str) or not key.strip():
+                raise ValueError(
+                    f"curated collection {cid!r}: headline_protocol keys must be non-empty strings"
+                )
+            if not isinstance(val, (str, int, float, bool)):
+                raise ValueError(
+                    f"curated collection {cid!r}: headline_protocol[{key!r}] "
+                    f"must be a scalar value"
+                )
+
+    datastore_source = entry.get("datastore_source")
+    if datastore_source is not None:
+        if not isinstance(datastore_source, dict):
+            raise ValueError(
+                f"curated collection {cid!r}: datastore_source must be a mapping"
+            )
+        if entry.get("private_source"):
+            raise ValueError(
+                f"curated collection {cid!r}: datastore_source and private_source "
+                f"are exclusive (a collection's results come from one place)"
+            )
+        panels = datastore_source.get("panels")
+        if panels is not None and (not isinstance(panels, str) or not panels.strip()):
+            raise ValueError(
+                f"curated collection {cid!r}: datastore_source.panels must be a "
+                f"non-empty path relative to the curated file"
+            )
+
+    overview_models = entry.get("overview_models")
+    if overview_models is not None:
+        if (
+            not isinstance(overview_models, list)
+            or not overview_models
+            or any(not isinstance(m, str) or not m.strip() for m in overview_models)
+        ):
+            raise ValueError(
+                f"curated collection {cid!r}: overview_models must be a non-empty list of non-empty strings"
+            )
+
+
 def load_curated(path: Path | None = None) -> dict[str, dict]:
     """Load curated collection entries. Missing file → empty registry."""
     p = path or curated_path()
@@ -154,8 +264,45 @@ def load_curated(path: Path | None = None) -> dict[str, dict]:
     for cid, entry in data.items():
         if not isinstance(entry, dict):
             raise ValueError(f"curated collection {cid!r} must be a mapping")
+        _validate_curated_entry(cid, entry)
         entry.setdefault("curated", True)
     return data
+
+
+def validate_curated_organizations(
+    con, curated: dict[str, dict], *, observed: set[str] | None = None
+) -> None:
+    """Assert every org_id declared in curated `organizations` exists in
+    `canonical_orgs` when the registry table is loaded.
+
+    `observed` limits the check to those collection ids. Stage C passes the
+    collections this run's corpus holds, so a config-subset run against a
+    registry without a study's organizations is not failed by a study it did
+    not load; a full run still fails on such an entry in
+    `assert_curated_keys_observed`."""
+    referenced: dict[str, list[str]] = {}
+    for cid, entry in curated.items():
+        if observed is not None and cid not in observed:
+            continue
+        for item in entry.get("organizations") or []:
+            referenced.setdefault(item["org_id"], []).append(cid)
+    if not referenced:
+        return
+    try:
+        known = {
+            r[0] for r in con.execute("SELECT id FROM canonical_orgs").fetchall()
+        }
+    except Exception:
+        return
+    missing = sorted(oid for oid in referenced if oid not in known)
+    if missing:
+        detail = ", ".join(
+            f"{oid} (in {', '.join(sorted(set(referenced[oid])))})"
+            for oid in missing
+        )
+        raise RuntimeError(
+            f"curated collection organizations reference unknown canonical_orgs: {detail}"
+        )
 
 
 def _private_source(entry: dict) -> dict | None:
@@ -415,6 +562,10 @@ def create_collection_tables(con) -> None:
         f"CREATE TABLE IF NOT EXISTS collection_trajectories_raw "
         f"({_TRAJECTORIES_DDL})"
     )
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS collection_panels_raw ("
+        "collection_id VARCHAR, panels_json VARCHAR)"
+    )
 
 
 def _consumed_eee_revision(eee_root: Path | None, pinned: str | None) -> str | None:
@@ -485,6 +636,147 @@ def apply_vendor_collections(
             private_revision=private_revision,
             strict_membership=strict_membership,
             allow_zero_private_members=allow_zero_private_members,
+        )
+    for cid, entry in curated.items():
+        if entry.get("datastore_source") is not None:
+            _apply_datastore_source(con, cid, entry)
+
+
+def _apply_datastore_source(con, collection_id: str, entry: dict) -> None:
+    """Register a curated collection whose results are its public member
+    records.
+
+    Members are the records under the entry's raw collection keys. They keep
+    their own rows, so every cell links to its datastore record. Registering
+    them as members gives them the slice-key treatment the entry's `slices`
+    mode asks for in Stage C, and each result's protocol condition is the one
+    its record states in `score_details.details.protocol_condition` (a result
+    without one has no protocol arm). `n_trajectories` is the record's
+    `details.n_episodes`, else its `uncertainty.num_samples`.
+
+    The entry's `panels` file is loaded only when a member is present, so a
+    run that does not load the study's configs emits no panels for it.
+    """
+    if con.execute(
+        "SELECT 1 FROM collection_study_slugs WHERE collection_id = ?",
+        [collection_id],
+    ).fetchone():
+        raise RuntimeError(
+            f"collection {collection_id}: the curated entry declares "
+            f"datastore_source, but a processed extract for the same "
+            f"collection is loaded. Its results must come from one place."
+        )
+    keys = list(entry.get("merge_raw_keys") or [collection_id])
+    raw_key = collection_raw_key_sql(
+        "e.source_metadata.source_organization_name",
+        "e.source_metadata.source_name",
+        "e.eval_library.name",
+        "e.source_config",
+    )
+    con.execute(
+        f"""
+        INSERT INTO collection_protocol_map
+        SELECT e.evaluation_id, CAST(e.result_idx AS INTEGER), ?,
+               map_extract(e.score_details.details, 'protocol_condition')[1],
+               COALESCE(
+                   TRY_CAST(map_extract(e.score_details.details, 'n_episodes')[1]
+                            AS INTEGER),
+                   CAST(e.score_details.uncertainty.num_samples AS INTEGER)
+               )
+        FROM results_exploded e
+        WHERE {raw_key} IN ({", ".join("?" for _ in keys)})
+        """,
+        [collection_id] + keys,
+    )
+    stated = [
+        r[0] for r in con.execute(
+            "SELECT DISTINCT protocol_condition FROM collection_protocol_map "
+            "WHERE collection_id = ? AND protocol_condition IS NOT NULL "
+            "ORDER BY 1",
+            [collection_id],
+        ).fetchall()
+    ]
+    _validate_stated_protocols(collection_id, entry, stated)
+    con.execute(
+        "INSERT INTO collection_member_ids "
+        "SELECT DISTINCT evaluation_id, collection_id "
+        "FROM collection_protocol_map WHERE collection_id = ?",
+        [collection_id],
+    )
+    n_members, n_results = con.execute(
+        "SELECT count(DISTINCT evaluation_id), count(*) "
+        "FROM collection_protocol_map WHERE collection_id = ?",
+        [collection_id],
+    ).fetchone()
+    if not n_members:
+        log.info(
+            "collection %s: no datastore member records in this run's corpus",
+            collection_id,
+        )
+        return
+
+    panels_rel = entry["datastore_source"].get("panels")
+    if panels_rel:
+        panels_path = curated_path().parent / panels_rel
+        try:
+            panels_obj = json.loads(panels_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise RuntimeError(
+                f"collection {collection_id}: datastore_source.panels "
+                f"{panels_path} could not be read ({type(exc).__name__}: {exc})."
+            ) from exc
+        if not isinstance(panels_obj, dict):
+            raise RuntimeError(
+                f"collection {collection_id}: {panels_path} must be a JSON object."
+            )
+        con.execute(
+            "INSERT INTO collection_panels_raw VALUES (?, ?)",
+            [collection_id, json.dumps(panels_obj, sort_keys=True)],
+        )
+    log.info(
+        "collection %s: %d datastore member record(s), %d result(s), "
+        "%d stated protocol condition(s)",
+        collection_id, n_members, n_results, len(stated),
+    )
+
+
+def _validate_stated_protocols(
+    collection_id: str, entry: dict, stated: list[str]
+) -> None:
+    """A protocol condition a record states must be a JSON object over the
+    entry's declared `protocol_axes`. Stage J reads arms out of it by key, so
+    a value of another shape, or an axis the entry does not declare, would
+    reach the page as an arm nothing can name."""
+    declared = {
+        axis.get("key"): axis
+        for axis in (entry.get("protocol_axes") or [])
+        if isinstance(axis, dict)
+    }
+    problems: list[str] = []
+    for raw in stated:
+        try:
+            value = json.loads(raw)
+        except ValueError:
+            problems.append(f"{raw!r} is not JSON")
+            continue
+        if not isinstance(value, dict) or not value:
+            problems.append(f"{raw!r} is not a non-empty JSON object")
+            continue
+        for key, val in value.items():
+            axis = declared.get(key)
+            if axis is None:
+                problems.append(f"{raw!r} uses undeclared axis {key!r}")
+            elif axis.get("type") == "categorical" and val not in (
+                axis.get("values") or []
+            ):
+                problems.append(
+                    f"{raw!r} gives axis {key!r} the undeclared value {val!r}"
+                )
+    if problems:
+        raise RuntimeError(
+            f"collection {collection_id}: member records state protocol "
+            f"conditions outside the entry's protocol_axes "
+            f"({sorted(declared)}): " + "; ".join(problems[:5])
         )
 
 
@@ -940,6 +1232,18 @@ def _inject_synthetic(
         con.execute(
             f"INSERT INTO collection_trajectories_raw BY NAME "
             f"SELECT * FROM read_parquet('{tp}')"
+        )
+
+    panels_path = adapter_dir / "panels.json"
+    if panels_path.exists():
+        panels_obj = json.loads(panels_path.read_text(encoding="utf-8"))
+        if not isinstance(panels_obj, dict):
+            raise RuntimeError(
+                f"collection {collection_id}: {panels_path} must be a JSON object."
+            )
+        con.execute(
+            "INSERT INTO collection_panels_raw VALUES (?, ?)",
+            [collection_id, json.dumps(panels_obj, sort_keys=True)],
         )
 
     log.info(

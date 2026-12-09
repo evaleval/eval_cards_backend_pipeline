@@ -743,11 +743,13 @@ def run(
         sidecars.write_organizations(con, out_dir, meta)
         sidecars.write_collections(con, out_dir, meta)
         context_path = sidecars.write_collection_context(con, out_dir, meta)
+        panels_path = sidecars.write_collection_panels(con, out_dir, meta)
         log.info(
             "Stage J: wrote sidecars (manifest, headline, hierarchy, "
             "comparison tables, benchmark_index, peer-ranks, organizations, "
-            "collections%s) to %s",
+            "collections%s%s) to %s",
             ", collection_context" if context_path else "",
+            ", collection_panels" if panels_path else "",
             out_dir,
         )
 

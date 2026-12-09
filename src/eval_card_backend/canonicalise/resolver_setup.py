@@ -332,6 +332,7 @@ def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) 
             "VARCHAR",   # metric_name (drives the regex heuristic)
             "VARCHAR",   # registry_score_type (binary|continuous|levels — feeds proportion-shape heuristic)
             "BOOLEAN",   # benchmark_lower_is_better (the benchmark's override)
+            "VARCHAR",   # registry_direction ('none' for directionless metrics)
         ],
         metric_meta_out_type,
         null_handling="special",
