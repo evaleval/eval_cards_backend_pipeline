@@ -31,6 +31,7 @@ import math
 import logging
 import re
 from collections import defaultdict
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -2671,6 +2672,9 @@ def _hierarchy_composites(con) -> list[dict]:
     for b in benchmarks:
         by_composite[b["composite_slug"]].append(b)
 
+    if not by_composite:
+        return []
+    lookups = _hierarchy_lookups(con)
     out: list[dict] = []
     for slug in sorted(by_composite):
         members = by_composite[slug]
@@ -2709,7 +2713,9 @@ def _hierarchy_composites(con) -> list[dict]:
         roots = navigable_roots
 
         bench_records = [
-            _hierarchy_composite_benchmark(con, slug, root, slices_by_root.get(root["benchmark_id"], []))
+            _hierarchy_composite_benchmark(
+                slug, root, slices_by_root.get(root["benchmark_id"], []), lookups
+            )
             for root in roots
         ]
         bench_records.sort(key=lambda r: r["key"])
@@ -2981,8 +2987,114 @@ def _pick_primary_metric_key(
     return best["key"]
 
 
+@dataclass
+class _HierarchyLookups:
+    metrics: dict
+    slices: dict
+    evaluation_ids: dict
+    child_evaluation_ids: dict
+    preferred_metrics: dict
+    merged_benchmarks: set
+
+
+def _group_hierarchy_rows(rows) -> dict:
+    grouped = defaultdict(list)
+    for composite, benchmark, *values in rows:
+        grouped[composite, benchmark].append(values)
+    return grouped
+
+
+def _hierarchy_slice_rows(con) -> dict:
+    """Index headline cuts by composite and canonical-or-raw benchmark key."""
+    return _group_hierarchy_rows(con.execute("""
+        WITH per_slice_metric AS (
+            SELECT
+                fr.composite_slug, fr.benchmark_key, fr.slice_key,
+                fr.metric_key                            AS metric_id,
+                MIN(fr.slice_name)                       AS slice_name_rep,
+                -- A slice is one evaluation_name family, so it sits at one
+                -- aggregation level; MAX picks that single value.
+                MAX(fr.aggregate_level)                  AS aggregate_level,
+                MAX(cmet.display_name)                   AS metric_display,
+                ARRAY_AGG(DISTINCT fr.org_raw ORDER BY fr.org_raw)
+                    FILTER (WHERE fr.org_raw IS NOT NULL) AS sources
+            FROM fact_results fr
+            LEFT JOIN canonical_metrics cmet ON cmet.id = fr.metric_base_key
+            -- Headline fact rows only (semi-join, never a fan-out).
+            WHERE fr.fact_id IN (SELECT fact_id FROM fact_headline
+                                 WHERE is_headline)
+              AND fr.slice_key IS NOT NULL
+              AND fr.metric_key IS NOT NULL
+            GROUP BY fr.composite_slug, fr.benchmark_key, fr.slice_key, fr.metric_key
+        )
+        SELECT
+            composite_slug, benchmark_key, slice_key,
+            MIN(slice_name_rep) AS slice_display_name,
+            MAX(aggregate_level) AS aggregate_level,
+            ARRAY_AGG(struct_pack(
+                metric_id      := metric_id,
+                metric_display := metric_display,
+                sources        := sources
+            ) ORDER BY metric_id) AS metrics
+        FROM per_slice_metric
+        GROUP BY composite_slug, benchmark_key, slice_key
+        ORDER BY slice_key
+    """).fetchall())
+
+
+def _hierarchy_lookups(con) -> _HierarchyLookups:
+    metrics = _group_hierarchy_rows(con.execute("""
+        SELECT r.composite_slug, r.benchmark_id, r.metric_id,
+               MAX(r.metric_display_name)                  AS display_name,
+               ARRAY_AGG(DISTINCT r.source_metadata.source_organization_name
+                         ORDER BY r.source_metadata.source_organization_name)
+                   FILTER (WHERE r.source_metadata.source_organization_name IS NOT NULL)
+                   AS sources,
+               COUNT(DISTINCT r.model_key)                 AS models_count,
+               COUNT(*)                                    AS rows_count,
+               -- The registry identity behind the reading, and its role.
+               -- Both feed the shared primary-metric rule; without them this
+               -- sidecar re-derived the headline on coverage alone and
+               -- disagreed with the view it annotates.
+               MAX(r.metric_base_id)                       AS metric_base_id,
+               BOOL_OR(json_extract_string(cmet.metadata, '$.role') = 'diagnostic')
+                                                           AS is_diagnostic
+        FROM eval_results_view r
+        LEFT JOIN canonical_metrics cmet ON cmet.id = r.metric_base_id
+        WHERE r.is_headline
+        GROUP BY r.composite_slug, r.benchmark_id, r.metric_id
+        ORDER BY r.metric_id
+    """).fetchall())
+
+    def evaluation_ids(key):
+        rows = con.execute(f"""
+            SELECT composite_slug, {key}, ARRAY_AGG(DISTINCT evaluation_id ORDER BY evaluation_id)
+            FROM evals_view WHERE {key} IS NOT NULL
+            GROUP BY composite_slug, {key}
+        """).fetchall()
+        return {(composite, benchmark): ids for composite, benchmark, ids in rows}
+
+    try:
+        merged = {row[0] for row in con.execute(
+            "SELECT DISTINCT benchmark_id FROM merged_evals_view"
+        ).fetchall()}
+    except duckdb.CatalogException:
+        merged = set()
+
+    return _HierarchyLookups(
+        metrics=metrics,
+        slices=_hierarchy_slice_rows(con),
+        evaluation_ids=evaluation_ids("benchmark_id"),
+        child_evaluation_ids=evaluation_ids("parent_benchmark_id"),
+        preferred_metrics=dict(con.execute(
+            "SELECT id, preferred_metric_id FROM benchmark_catalog"
+        ).fetchall()),
+        merged_benchmarks=merged,
+    )
+
+
 def _hierarchy_composite_benchmark(
-    con, composite_slug: str, root: dict, slice_rows: list[dict]
+    composite_slug: str, root: dict, slice_rows: list[dict], lookups: _HierarchyLookups
 ) -> dict:
     """Build one benchmark sub-record under composites[].benchmarks[].
 
@@ -3006,51 +3118,10 @@ def _hierarchy_composite_benchmark(
     # Pull metric meta + per-metric model coverage. models_count drives
     # the primary-metric tie-break when no display name matches the
     # preference list.
-    metrics_rows = con.execute(
-        """
-        SELECT r.metric_id,
-               MAX(r.metric_display_name)                  AS display_name,
-               ARRAY_AGG(DISTINCT r.source_metadata.source_organization_name
-                         ORDER BY r.source_metadata.source_organization_name)
-                   FILTER (WHERE r.source_metadata.source_organization_name IS NOT NULL)
-                   AS sources,
-               COUNT(DISTINCT r.model_key)                 AS models_count,
-               COUNT(*)                                    AS rows_count,
-               -- The registry identity behind the reading, and its role.
-               -- Both feed the shared primary-metric rule; without them this
-               -- sidecar re-derived the headline on coverage alone and
-               -- disagreed with the view it annotates.
-               MAX(r.metric_base_id)                       AS metric_base_id,
-               BOOL_OR(json_extract_string(cmet.metadata, '$.role') = 'diagnostic')
-                                                           AS is_diagnostic
-        FROM eval_results_view r
-        LEFT JOIN canonical_metrics cmet ON cmet.id = r.metric_base_id
-        WHERE r.composite_slug = ? AND r.benchmark_id = ? AND r.is_headline
-        GROUP BY r.metric_id
-        ORDER BY r.metric_id
-        """,
-        [composite_slug, benchmark_id],
-    ).fetchall()
-
-    eval_ids_row = con.execute(
-        "SELECT ARRAY_AGG(DISTINCT evaluation_id ORDER BY evaluation_id) "
-        "FROM evals_view WHERE composite_slug = ? AND benchmark_id = ?",
-        [composite_slug, benchmark_id],
-    ).fetchone()
-    constituent_ids = eval_ids_row[0] if eval_ids_row and eval_ids_row[0] else []
-    if not constituent_ids:
-        # Shell/rollup benchmark with no eval row of its own (e.g. bfcl,
-        # rewardbench-2): its data lives entirely in slice-child evals
-        # (parent_benchmark_id = this benchmark). Surface those real child
-        # eval ids so consumers link to a real eval (and eval-detail split
-        # navigation works) instead of a synthetic dead id.
-        child_row = con.execute(
-            "SELECT ARRAY_AGG(DISTINCT evaluation_id ORDER BY evaluation_id) "
-            "FROM evals_view WHERE composite_slug = ? AND parent_benchmark_id = ?",
-            [composite_slug, benchmark_id],
-        ).fetchone()
-        constituent_ids = child_row[0] if child_row and child_row[0] else []
-
+    key = (composite_slug, benchmark_id)
+    metrics_rows = lookups.metrics.get(key, ())
+    # Shell roots link to the evaluations published by their children.
+    constituent_ids = lookups.evaluation_ids.get(key) or lookups.child_evaluation_ids.get(key, [])
     metrics: list[dict] = [
         {
             "key":           m[0],
@@ -3063,13 +3134,7 @@ def _hierarchy_composite_benchmark(
         }
         for m in metrics_rows
     ]
-    preferred_row = con.execute(
-        "SELECT preferred_metric_id FROM benchmark_catalog WHERE id = ?",
-        [benchmark_id],
-    ).fetchone()
-    primary_metric_key = _pick_primary_metric_key(
-        metrics, preferred_row[0] if preferred_row else None
-    )
+    primary_metric_key = _pick_primary_metric_key(metrics, lookups.preferred_metrics.get(benchmark_id))
     for m in metrics:
         m.pop("rows_count", None)
         m.pop("base_key", None)
@@ -3098,17 +3163,9 @@ def _hierarchy_composite_benchmark(
     # hotfix/dedup passes may re-key `key` afterwards, and leaf routing
     # (frontend F2) falls back to the per-source link when this is None.
     # Tolerates a connection without merged_evals_view (older cached runs).
-    try:
-        merged_row = con.execute(
-            "SELECT 1 FROM merged_evals_view WHERE benchmark_id = ? LIMIT 1",
-            [benchmark_id],
-        ).fetchone()
-    except duckdb.CatalogException:
-        merged_row = None
-
     return {
         "key":          benchmark_id,
-        "benchmark_id": benchmark_id if merged_row else None,
+        "benchmark_id": benchmark_id if benchmark_id in lookups.merged_benchmarks else None,
         "display_name": bench_display,
         "family_id":    family_id,
         "is_slice":     False,
@@ -3123,7 +3180,7 @@ def _hierarchy_composite_benchmark(
         },
         "metrics":   metrics,
         "slices":   _hierarchy_composite_slices(
-                        con, composite_slug, benchmark_id, slice_rows),
+                        composite_slug, benchmark_id, slice_rows, lookups.metrics, lookups.slices),
         "constituent_evaluation_ids": constituent_ids,
         "reproducibility_summary": root.get("reproducibility_summary"),
         "provenance_summary":      root.get("provenance_summary"),
@@ -3132,7 +3189,7 @@ def _hierarchy_composite_benchmark(
 
 
 def _hierarchy_composite_slices(
-    con, composite_slug: str, benchmark_id: str, slice_rows: list[dict]
+    composite_slug: str, benchmark_id: str, slice_rows: list[dict], metrics: dict, slices: dict
 ) -> list[dict]:
     """Per-(composite, benchmark) slices[]: within-benchmark cuts.
 
@@ -3159,23 +3216,7 @@ def _hierarchy_composite_slices(
     # (1) Sibling-benchmark slices from the benchmarks dim.
     for sr in slice_rows:
         slice_id = sr["benchmark_id"]
-        rows = con.execute(
-            """
-            SELECT
-                erv.metric_id,
-                MAX(erv.metric_display_name) AS metric_display,
-                ARRAY_AGG(DISTINCT erv.source_metadata.source_organization_name
-                          ORDER BY erv.source_metadata.source_organization_name)
-                    FILTER (WHERE erv.source_metadata.source_organization_name IS NOT NULL)
-                    AS sources
-            FROM eval_results_view erv
-            WHERE erv.composite_slug = ? AND erv.benchmark_id = ?
-              AND erv.is_headline
-            GROUP BY erv.metric_id
-            ORDER BY erv.metric_id
-            """,
-            [composite_slug, slice_id],
-        ).fetchall()
+        rows = metrics.get((composite_slug, slice_id), ())
         out.append({
             "key":          slice_id,
             "display_name": sr.get("display_name") or slice_id,
@@ -3192,51 +3233,7 @@ def _hierarchy_composite_slices(
         })
 
     # (2) Within-benchmark slice_key cuts (MMLU subjects, etc.).
-    rows = con.execute(
-        """
-        WITH per_slice_metric AS (
-            -- The bound `?` benchmark parameter comes from the
-            -- benchmarks dim's `benchmark_id`, which under the
-            -- root-grain refactor is the canonical-or-raw key. Match
-            -- it against fr.benchmark_key (not the canonical-only
-            -- fr.benchmark_id) so raw-only benchmarks find their
-            -- slices.
-            SELECT
-                fr.slice_key,
-                fr.metric_key                            AS metric_id,
-                MIN(fr.slice_name)                       AS slice_name_rep,
-                -- A slice is one evaluation_name family, so it sits at one
-                -- aggregation level; MAX picks that single value.
-                MAX(fr.aggregate_level)                  AS aggregate_level,
-                MAX(cmet.display_name)                   AS metric_display,
-                ARRAY_AGG(DISTINCT fr.org_raw ORDER BY fr.org_raw)
-                    FILTER (WHERE fr.org_raw IS NOT NULL) AS sources
-            FROM fact_results fr
-            LEFT JOIN canonical_metrics cmet ON cmet.id = fr.metric_base_key
-            -- Headline fact rows only (semi-join, never a fan-out).
-            WHERE fr.fact_id IN (SELECT fact_id FROM fact_headline
-                                 WHERE is_headline)
-              AND fr.composite_slug = ?
-              AND fr.benchmark_key = ?
-              AND fr.slice_key IS NOT NULL
-              AND fr.metric_key IS NOT NULL
-            GROUP BY fr.slice_key, fr.metric_key
-        )
-        SELECT
-            slice_key,
-            MIN(slice_name_rep) AS slice_display_name,
-            MAX(aggregate_level) AS aggregate_level,
-            ARRAY_AGG(struct_pack(
-                metric_id      := metric_id,
-                metric_display := metric_display,
-                sources        := sources
-            ) ORDER BY metric_id) AS metrics
-        FROM per_slice_metric
-        GROUP BY slice_key
-        ORDER BY slice_key
-        """,
-        [composite_slug, benchmark_id],
-    ).fetchall()
+    rows = slices.get((composite_slug, benchmark_id), ())
     sibling_keys = {s["key"] for s in out}
     for row in rows:
         slice_key = row[0]
