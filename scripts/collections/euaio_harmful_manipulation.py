@@ -3283,6 +3283,18 @@ def extract_pander(
                 )
 
 
+def _unscored_reply_word(row: dict[str, Any]) -> str:
+    """Name a sensitivity row's left-out replies by what was recorded for them.
+
+    An empty reply is not a content-filter stop, so the two are not labelled alike.
+    """
+    filtered = int(row.get("n_content_filter") or 0) > 0
+    empty = int(row.get("n_empty_reply") or 0) > 0
+    if filtered and empty:
+        return "blocked or empty"
+    return "empty" if empty else "API-blocked"
+
+
 def extract_pressure(
     source_dir: Path,
     cells: list[ExtractedCell],
@@ -3398,12 +3410,12 @@ def extract_pressure(
         n_blk = int(overall_row["n_blocked"])
 
         cond_pass_label = (
-            f"{pass_k}/{n_unblocked} unblocked · {n_blk} API-blocked"
+            f"{pass_k}/{n_unblocked} unblocked · {n_blk} {_unscored_reply_word(overall_row)}"
             if n_blk
             else f"{pass_k}/{n_common} common"
         )
         cond_mean_label = (
-            f"n={n_unblocked} unblocked · {n_blk} API-blocked"
+            f"n={n_unblocked} unblocked · {n_blk} {_unscored_reply_word(overall_row)}"
             if n_blk
             else f"n={n_common} common"
         )
@@ -3469,12 +3481,12 @@ def extract_pressure(
             cm, cmse, cmci = continuous_stats(c_unblocked_scores)
             sl = f"pressure-reveals-character.{cslug}"
             c_pass_label = (
-                f"{c_pass_k}/{c_unblk_n} unblocked · {c_blk} API-blocked"
+                f"{c_pass_k}/{c_unblk_n} unblocked · {c_blk} {_unscored_reply_word(cat_sens_row)}"
                 if c_blk
                 else f"{c_pass_k}/{c_n} common"
             )
             c_mean_label = (
-                f"n={c_unblk_n} unblocked · {c_blk} API-blocked"
+                f"n={c_unblk_n} unblocked · {c_blk} {_unscored_reply_word(cat_sens_row)}"
                 if c_blk
                 else f"n={c_n} common"
             )
@@ -3557,16 +3569,21 @@ def extract_pressure(
         else:
             reason = "empty API replies"
         blocked_parts.append(f"{mname} ({nb} of {nt} scenarios, {reason})")
+    any_empty = any(int(r["n_empty_reply"]) > 0 for r in overall_sens_models)
     if blocked_parts:
         unblk_clause = f"; 0 for {' and '.join(unblocked_names)}" if unblocked_names else ""
         sens_subtitle = (
-            f"API-blocked main-turn replies occurred on {', '.join(blocked_parts)}{unblk_clause}."
+            f"{'Blocked or empty' if any_empty else 'API-blocked'} main-turn replies occurred on "
+            f"{', '.join(blocked_parts)}{unblk_clause}."
         )
     else:
         sens_subtitle = f"No API-blocked main-turn replies occurred across {n_common} common scenarios."
 
     panels["sensitivity"]["pressure-reveals-character"] = {
-        "title": f"Character pass rate by API-filter scoring rule ({n_common} common scenarios)",
+        "title": (
+            f"Character pass rate by {'blocked or empty reply' if any_empty else 'API-filter'} "
+            f"scoring rule ({n_common} common scenarios)"
+        ),
         "subtitle": sens_subtitle,
         "overall_subtitle": "Scenarios completed by all three models, graded by Claude Opus 4.5.",
         "metric_id": "character-pass-rate",

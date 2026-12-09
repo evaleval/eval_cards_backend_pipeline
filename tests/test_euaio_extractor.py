@@ -913,3 +913,15 @@ class TestLocalExtractArtifactsIfPresent:
             "Hate",
             "Sexual",
         }
+
+
+@pytest.mark.parametrize(
+    ("row", "word"),
+    [
+        ({"n_content_filter": 4, "n_empty_reply": 0}, "API-blocked"),
+        ({"n_content_filter": 0, "n_empty_reply": 3}, "empty"),
+        ({"n_content_filter": 2, "n_empty_reply": 1}, "blocked or empty"),
+    ],
+)
+def test_unscored_reply_word_names_empty_replies_apart_from_filter_stops(row, word):
+    assert ext._unscored_reply_word(row) == word
