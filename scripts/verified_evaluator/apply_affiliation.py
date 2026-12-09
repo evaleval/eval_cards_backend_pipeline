@@ -86,6 +86,18 @@ VALIDATED: dict[tuple[str, str], str] = {
         "On HF orgs OUP / oup-ai-lab; OUP's own l2-bench.",
     ("harsh-prosaic", "Prosaic Intelligence"):
         "Submitted Suicide Memory Bench directly via EEE_datastore PR #267 (Prosaic Intelligence).",
+    # One-off: submitter is evaleval coalition, but the data is the EU AI Office
+    # harmful-manipulation study's own results, provided by the evaluators who
+    # ran them and worked with the coalition on the submission
+    # (EEE_datastore PR #276).
+    ("evijit", "Apart Research"):
+        "EU AI Office harmful-manipulation study: results provided by the study's evaluators and coalition-submitted on their behalf (PR #276).",
+    ("evijit", "Equistamp / CeSIA"):
+        "EU AI Office harmful-manipulation study: results provided by the study's evaluators and coalition-submitted on their behalf (PR #276).",
+    ("evijit", "Princeton University"):
+        "EU AI Office harmful-manipulation study: results provided by the study's evaluators and coalition-submitted on their behalf (PR #276).",
+    ("evijit", "Prolific"):
+        "EU AI Office harmful-manipulation study: results provided by the study's evaluators and coalition-submitted on their behalf (PR #276).",
 }
 
 # Pairs explicitly reviewed and judged NOT validated (submitter re-hosting another

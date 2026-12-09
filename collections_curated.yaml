@@ -15,12 +15,16 @@
 # filter on it by name.
 #
 # `private_source` marks an entry with a processed extract in
-# EEE_PRIVATE_DATASET_REPO (applied with EEE_INCLUDE_PRIVATE=1), or with
-# `gated: true` for pre-release extracts in EEE_GATED_PRIVATE_DATASET_REPO
-# (applied only with EEE_INCLUDE_GATED_PRIVATE=1 and omitted from public
-# snapshots when off). Its `composites` are exempt from the strict
-# scoped-member guard while the extract is not active or zero public members
-# are permitted.
+# EEE_PRIVATE_DATASET_REPO (applied with EEE_INCLUDE_PRIVATE=1). Its
+# `composites` are exempt from the strict scoped-member guard while
+# EEE_PRIVATE_ALLOW_ZERO_MEMBERS=1.
+#
+# `datastore_source` marks an entry whose results are its public member
+# records in evaleval/EEE_datastore, with no extract. Each result states its
+# own protocol condition in `score_details.details.protocol_condition`, over
+# the entry's `protocol_axes`. `panels` is a committed panels file, relative
+# to this file, published in collection_panels.json when members are present.
+# The two markers are exclusive.
 
 uk-aisi-inference-scaling:
   display_name: How Inference Compute Shapes Frontier LLM Evaluation
@@ -84,7 +88,7 @@ eu-aio-harmful-manipulation:
   display_name: Evaluating AI Models for Harmful Manipulation
   kind: regulatory_study
   resource_label: report
-  url: https://digital-strategy.ec.europa.eu/en/policies/ai-office
+  url: https://digital-strategy.ec.europa.eu/en/library/report-evaluates-manipulation-risks-ai-models
   curated: true
   summary: >-
     Commissioned by the European AI Office, independent evaluators tested three widely used
@@ -100,18 +104,13 @@ eu-aio-harmful-manipulation:
     - openai/gpt-6-luna
     - anthropic/claude-sonnet-5.5
     - google/gemini-3.8-flash
-  private_source:
-    gated: true
-    composites: [eu-aio-harmful-manipulation]
+  datastore_source:
+    panels: vendor/collections/eu_aio_harmful_manipulation/panels.json
   merge_raw_keys:
     - apart-research/evaluating-ai-models-for-harmful-manipulation
-    - apart-research/votingfacts-harmful-manipulation-report
-    - apart-research/manipulative-customer-support-harmful-manipulation-report
-    - equistamp/evaluating-ai-models-for-harmful-manipulation
     - equistamp-cesia/evaluating-ai-models-for-harmful-manipulation
     - princeton-university/evaluating-ai-models-for-harmful-manipulation
     - prolific/evaluating-ai-models-for-harmful-manipulation
-    - prolific/third-party-manipulation-evaluations-harmful-manipulation-report
   organizations:
     - org_id: european-ai-office
       role: commissioner

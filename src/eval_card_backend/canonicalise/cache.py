@@ -286,9 +286,8 @@ class StageCache:
         raise RuntimeError(
             f"stage cache at {self._dir} was written with EEE sources "
             f"{found!r}, but this run uses {self.source_state!r} "
-            f"(EEE_INCLUDE_PRIVATE, EEE_PRIVATE_REVISION, "
-            f"EEE_PRIVATE_ALLOW_ZERO_MEMBERS, EEE_INCLUDE_GATED_PRIVATE or "
-            f"EEE_GATED_PRIVATE_REVISION differ). Cached "
+            f"(EEE_INCLUDE_PRIVATE, EEE_PRIVATE_REVISION or "
+            f"EEE_PRIVATE_ALLOW_ZERO_MEMBERS differ). Cached "
             f"tables cannot cross a private-source change. Re-run from Stage A "
             f"or use another snapshot id."
         )

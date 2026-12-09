@@ -652,7 +652,7 @@ def write_organizations(con, out_dir: Path, snapshot_meta: dict) -> Path:
     """
     from eval_card_backend.sources import collections as collections_src
 
-    curated = collections_src.load_active_curated_for_con(con)
+    curated = collections_src.load_curated()
     referenced_org_ids = sorted({
         item["org_id"]
         for entry in curated.values()
@@ -738,6 +738,7 @@ def write_organizations(con, out_dir: Path, snapshot_meta: dict) -> Path:
 
 _COLLECTION_INTERNAL_KEYS = frozenset({
     "private_source",
+    "datastore_source",
     "model_context_flagships",
     "context_benchmarks",
 })
@@ -941,7 +942,7 @@ def write_collections(con, out_dir: Path, snapshot_meta: dict) -> Path:
     """
     from eval_card_backend.sources import collections as collections_src
 
-    curated = collections_src.load_active_curated_for_con(con)
+    curated = collections_src.load_curated()
     panels_map = _load_collection_panels_map(con)
     payload: dict[str, dict] = {}
     for cid, entry in curated.items():
@@ -1081,7 +1082,7 @@ def write_collection_context(con, out_dir: Path, snapshot_meta: dict) -> Path | 
     ) and _column_exists(con, "fact_results", "agent_scaffold_raw")
 
     payload: dict[str, dict] = {}
-    curated = collections_src.load_active_curated_for_con(con)
+    curated = collections_src.load_curated()
     panels_map = _load_collection_panels_map(con)
     for collection_id in sorted(curated):
         entry = curated[collection_id]
@@ -1344,10 +1345,11 @@ def _context_population_entry(
 def write_collection_panels(
     con, out_dir: Path, snapshot_meta: dict
 ) -> Path | None:
-    """collection_panels.json — consolidated versioned pass-through of
-    pre-aggregated `panels.json` sidecars from loaded collection extracts.
+    """collection_panels.json — consolidated versioned pass-through of the
+    pre-aggregated panels each loaded collection supplies: an extract's
+    `panels.json`, or the committed file a `datastore_source` entry names.
 
-    Unlinks any stale file and returns None when no extract supplied panels.
+    Unlinks any stale file and returns None when no collection supplied panels.
     """
     path = out_dir / "collection_panels.json"
     path.unlink(missing_ok=True)
