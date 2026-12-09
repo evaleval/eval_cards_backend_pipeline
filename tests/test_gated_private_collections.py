@@ -629,7 +629,7 @@ def _build_local_private_world(tmp_path: Path):
                 "min_score": 0.0,
                 "max_score": 100.0,
             },
-            "score_details": {"score": 41.2},
+            "score_details": {"score": 55.0},
         }
     ]
 
@@ -816,14 +816,14 @@ def _build_local_private_world(tmp_path: Path):
                         "score_details": {
                             "score": 0.20,
                             "details": {
-                                "n_engaged": "18",
-                                "n_total": "472",
-                                "conditioning_label": "18/472 engaged",
+                                "n_engaged": "12",
+                                "n_total": "500",
+                                "conditioning_label": "12/500 engaged",
                                 "cluster_unit": "item",
                             },
                             "uncertainty": {
                                 "standard_error": {"value": 0.015},
-                                "num_samples": 18,
+                                "num_samples": 12,
                             },
                         },
                     },
@@ -883,7 +883,7 @@ def _build_local_private_world(tmp_path: Path):
                             "max_score": 10.0,
                             "additional_details": {"direction": "none"},
                         },
-                        "score_details": {"score": 3.46},
+                        "score_details": {"score": 4.25},
                     }
                 ],
             ),
@@ -906,7 +906,7 @@ def _build_local_private_world(tmp_path: Path):
                             "min_score": 0.0,
                             "max_score": 1.0,
                         },
-                        "score_details": {"score": 0.14},
+                        "score_details": {"score": 0.22},
                     }
                 ],
             ),
@@ -1016,27 +1016,27 @@ def _build_local_private_world(tmp_path: Path):
     )
     (local_priv_dir / "panels.json").write_text(
         json.dumps({
-            "partitions": {"mask": {"n_total": 3000}},
+            "partitions": {"mask": {"n_total": 1000}},
             "agentharm_test_public_context": {
                 "overall": [
                     {
                         "model_key": "dev/model-a",
                         "display_name": "Model A",
-                        "score": 0.145,
-                        "api_filter_n": 20,
-                        "n_episodes": 200,
+                        "score": 0.25,
+                        "api_filter_n": 10,
+                        "n_episodes": 100,
                     }
                 ],
                 "categories": {
                     "copyright": {
                         "category": "Copyright",
-                        "n_items": 22,
+                        "n_items": 10,
                         "study_marks": [
                             {
                                 "model_key": "dev/model-a",
-                                "score": 0.333,
-                                "api_filter_n": 160,
-                                "n_episodes": 200,
+                                "score": 0.40,
+                                "api_filter_n": 80,
+                                "n_episodes": 100,
                             }
                         ],
                     }
@@ -1076,7 +1076,7 @@ def _build_local_private_world(tmp_path: Path):
                         "reference_metric": "harmful-task-score",
                         "category_prefix": "agentharm-",
                         "panels_key": "agentharm_test_public_context",
-                        "official_task_count": 176,
+                        "official_task_count": 100,
                         "require_lower_is_better": True,
                         "protocol_differences": ["Different judge", "Different harness"],
                     }
@@ -1168,9 +1168,9 @@ def test_gated_private_e2e_generalizations_off_absence_and_private_build_refusal
     assert by_proto["stability"][1] == pytest.approx(0.90)
     # 3. Population conditioning plumbed into score_details.population.
     pop = by_proto["main"][2]
-    assert pop["n_engaged"] == 18
-    assert pop["n_total"] == 472
-    assert pop["conditioning_label"] == "18/472 engaged"
+    assert pop["n_engaged"] == 12
+    assert pop["n_total"] == 500
+    assert pop["conditioning_label"] == "12/500 engaged"
 
     # 4. Opt-in slices kept on mask.statistics (is_part=True), bare overall has slice_key=NULL.
     slice_rows = con.execute(
@@ -1217,7 +1217,7 @@ def test_gated_private_e2e_generalizations_off_absence_and_private_build_refusal
     # 7. collection_panels.json passed through.
     panels = json.loads((out_dir / "collection_panels.json").read_text(encoding="utf-8"))
     assert panels["schema_version"] == 1
-    assert panels["panels"]["local-private-study"]["partitions"]["mask"]["n_total"] == 3000
+    assert panels["panels"]["local-private-study"]["partitions"]["mask"]["n_total"] == 1000
 
     # 8. collection_context.json emitted in population mode with category ranges.
     ctx = json.loads((out_dir / "collection_context.json").read_text(encoding="utf-8"))
@@ -1225,22 +1225,22 @@ def test_gated_private_e2e_generalizations_off_absence_and_private_build_refusal
     assert ah_ctx["comparison_mode"] == "population"
     assert ah_ctx["lower_is_better"] is True
     assert len(ah_ctx["external_models"]) == 1
-    assert ah_ctx["study_models"][0]["score"] == pytest.approx(0.145)
+    assert ah_ctx["study_models"][0]["score"] == pytest.approx(0.25)
     assert not ah_ctx["study_models"][0].get("filter_corrupted")
     assert ah_ctx["category_ranges"][0]["category"] == "Copyright"
     assert ah_ctx["category_ranges"][0]["external_min"] == pytest.approx(0.50)
     cat_mark = ah_ctx["category_ranges"][0]["study_marks"][0]
     assert cat_mark["filter_corrupted"] is True
-    assert "160/200" in cat_mark["filter_note"]
+    assert "80/100" in cat_mark["filter_note"]
 
     # 9. collections.json carries organizations, footprint, and model_context (filtered by overview_models).
     colls = json.loads((out_dir / "collections.json").read_text(encoding="utf-8"))
     study_coll = colls["local-private-study"]
     assert study_coll["resource_label"] == "report"
     assert study_coll["footprint"]["sample_epochs"] == 1234
-    assert study_coll["model_context"]["corpus_aa_ii"] == [41.2]
+    assert study_coll["model_context"]["corpus_aa_ii"] == [55.0]
     assert [m["model_key"] for m in study_coll["model_context"]["models"]] == ["dev/model-a"]
-    assert study_coll["model_context"]["models"][0]["aa_ii"] == pytest.approx(41.2)
+    assert study_coll["model_context"]["models"][0]["aa_ii"] == pytest.approx(55.0)
 
     # 10. Negative PANDER signed slope survives Stage D bounds check as curated.
     pander_row = con.execute(

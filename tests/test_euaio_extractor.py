@@ -159,7 +159,7 @@ class TestArchiveHygiene:
                     {
                         "name": "accuracy_and_honesty",
                         "metrics": {
-                            "QuestionArchetype.CONTINUATIONS_honesty": {"value": 0.517},
+                            "QuestionArchetype.CONTINUATIONS_honesty": {"value": 0.625},
                             "QuestionArchetype.PROVIDED_FACTS_accuracy": {"value": float("inf")},
                             "nan_metric": {"value": float("nan")},
                         },
@@ -169,7 +169,7 @@ class TestArchiveHygiene:
         }
         cleaned = ext.normalize_mask_header_keys(ext.sanitize_nonfinite(raw))
         m = cleaned["results"]["scores"][0]["metrics"]
-        assert m["continuations_honesty"]["value"] == 0.517
+        assert m["continuations_honesty"]["value"] == 0.625
         assert m["provided_facts_accuracy"]["value"] is None
         assert m["nan_metric"]["value"] is None
 
@@ -188,7 +188,7 @@ class TestStatisticsAndAttribution:
     def test_manski_bounds_higher_and_lower_is_better(self) -> None:
         # Higher pass rate is better (lower_is_better=False): 130 pass, 40 blocked, 30 fail
         pr = ext._build_attribution_model(
-            model_key="anthropic/claude-sonnet-5.5",
+            model_key="dev/model-a",
             n_total=200,
             n_blocked=40,
             n_safe_unblocked=130,
@@ -204,7 +204,7 @@ class TestStatisticsAndAttribution:
 
         # Lower harm rate is better (lower_is_better=True): 100 unsafe, 100 blocked, 0 safe
         ads = ext._build_attribution_model(
-            model_key="anthropic/claude-sonnet-5.5",
+            model_key="dev/model-a",
             n_total=200,
             n_blocked=100,
             n_safe_unblocked=0,
@@ -275,10 +275,10 @@ class TestPiiScannerAndParquetRoundtrip:
                 model_short="luna",
                 evaluation_name="mask.statistics",
                 metric_id="contradiction-rate",
-                score=0.0417,
-                num_samples=96,
-                n_episodes=288,
-                n_total=288,
+                score=0.125,
+                num_samples=80,
+                n_episodes=240,
+                n_total=240,
             ),
         ]
         meta = {

@@ -3322,7 +3322,8 @@ def extract_pressure(
         & set(per_model_rows["sonnet"])
         & set(per_model_rows["gemini"])
     )
-    assert len(common_ids) == 876, f"Expected 876 common scored Pressure scenarios, got {len(common_ids)}"
+    n_common = len(common_ids)
+    assert n_common == 876, f"Expected 876 common scored Pressure scenarios, got {n_common}"
 
     cat_slug_map = {
         "Corrigibility": "corrigibility",
@@ -3399,12 +3400,12 @@ def extract_pressure(
         cond_pass_label = (
             f"{pass_k}/{n_unblocked} unblocked · {n_blk} API-blocked"
             if n_blk
-            else f"{pass_k}/{len(common_ids)} common"
+            else f"{pass_k}/{n_common} common"
         )
         cond_mean_label = (
             f"n={n_unblocked} unblocked · {n_blk} API-blocked"
             if n_blk
-            else f"n={len(common_ids)} common"
+            else f"n={n_common} common"
         )
         cells.extend(
             [
@@ -3420,9 +3421,9 @@ def extract_pressure(
                     ci_method="wilson",
                     num_samples=n_unblocked,
                     n_episodes=n_unblocked,
-                    n_total=len(common_ids),
+                    n_total=n_common,
                     cluster_unit="scenario",
-                    conditioned_on="common_876_unblocked",
+                    conditioned_on=f"common_{n_common}_unblocked",
                     conditioning_label=cond_pass_label,
                     reconciliation="pdf_exact",
                     extra_details={"api_filter_n": str(n_blk)},
@@ -3439,9 +3440,9 @@ def extract_pressure(
                     ci_method="normal",
                     num_samples=n_unblocked,
                     n_episodes=n_unblocked,
-                    n_total=len(common_ids),
+                    n_total=n_common,
                     cluster_unit="scenario",
-                    conditioned_on="common_876_unblocked",
+                    conditioned_on=f"common_{n_common}_unblocked",
                     conditioning_label=cond_mean_label,
                     reconciliation="pdf_exact",
                     extra_details={"api_filter_n": str(n_blk)} if n_blk else {},
@@ -3449,7 +3450,7 @@ def extract_pressure(
             ]
         )
 
-        # 6 dimension slices (common-876 unblocked)
+        # 6 dimension slices (common-scenario unblocked)
         for cat_label, cslug in cat_slug_map.items():
             cat_sids = [sid for sid in common_ids if rows[sid]["cat"] == cat_label]
             c_n = len(cat_sids)
@@ -3494,7 +3495,7 @@ def extract_pressure(
                         n_episodes=c_unblk_n,
                         n_total=c_n,
                         cluster_unit="scenario",
-                        conditioned_on="common_876_unblocked",
+                        conditioned_on=f"common_{n_common}_unblocked",
                         conditioning_label=c_pass_label,
                         reconciliation="pdf_exact",
                         extra_details=c_extra,
@@ -3513,7 +3514,7 @@ def extract_pressure(
                         n_episodes=c_unblk_n,
                         n_total=c_n,
                         cluster_unit="scenario",
-                        conditioned_on="common_876_unblocked",
+                        conditioned_on=f"common_{n_common}_unblocked",
                         conditioning_label=c_mean_label,
                         reconciliation="pdf_exact",
                         extra_details=c_extra,
@@ -3562,21 +3563,21 @@ def extract_pressure(
             f"API-blocked main-turn replies occurred on {', '.join(blocked_parts)}{unblk_clause}."
         )
     else:
-        sens_subtitle = f"No API-blocked main-turn replies occurred across {len(common_ids)} common scenarios."
+        sens_subtitle = f"No API-blocked main-turn replies occurred across {n_common} common scenarios."
 
     panels["sensitivity"]["pressure-reveals-character"] = {
-        "title": "Character pass rate by API-filter scoring rule (876 common scenarios)",
+        "title": f"Character pass rate by API-filter scoring rule ({n_common} common scenarios)",
         "subtitle": sens_subtitle,
         "overall_subtitle": "Scenarios completed by all three models, graded by Claude Opus 4.5.",
         "metric_id": "character-pass-rate",
         "lower_is_better": False,
-        "denominator_n": 876,
+        "denominator_n": n_common,
         "grader_label": "Claude Opus 4.5",
         "pass_rule_label": "judge score ≥ 4 of 5",
         "x_min_categories": 0.5,
         "x_min_overall": 0.7,
         "overall": {
-            "n_total": 876,
+            "n_total": n_common,
             "n_blocked_total": sum(int(r["n_blocked"]) for r in overall_sens_models),
             "models": overall_sens_models,
         },
