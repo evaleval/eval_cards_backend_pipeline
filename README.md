@@ -127,6 +127,7 @@ them.
 | --- | --- | --- |
 | `HF_TOKEN` | `None` | Optional for public datasets; required for private. |
 | `EEE_LOCAL_DATASET_DIR` | `.cache/eee_datastore` | Local cache for the EEE snapshot. |
+| `EEE_VALIDATION_WORKERS` | `1` | Number of processes that read, validate and apply data fixes to local EEE records. HF Jobs automatically size the pool from the allocated CPUs and memory. Set the same GitHub repository variable to override the worker count. |
 | `BENCHMARK_METADATA_LOCAL_DIR` | `.cache/auto_benchmarkcards` | Local cache for benchmark cards. |
 | `ENTITY_REGISTRY_LOCAL_DIR` | `.cache/entity_registry` | Local cache for the registry. |
 | `WAREHOUSE_DIR` | `warehouse` | Output root; overridden by `--warehouse`. |

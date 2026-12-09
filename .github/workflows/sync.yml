@@ -55,6 +55,7 @@ concurrency:
 # manifest.json (seed_git_sha).
 env:
   HF_TARGET_DATASET: evaleval/card_backend
+  EEE_VALIDATION_WORKERS: ${{ vars.EEE_VALIDATION_WORKERS }}
   # Processed collection extracts from the private dataset, overlaid on their
   # public member records (see README). The job's HF_TOKEN needs read access.
   EEE_INCLUDE_PRIVATE: "1"
@@ -109,7 +110,7 @@ jobs:
         run: uv sync --group dev
 
       # Heavy canonicalisation + publish/compare runs inside a Hugging Face Job
-      # (default cpu-xl: 32 vCPU / 124 GB RAM; overridable via repo variable
+      # (default cpu-xl: 16 vCPU / 124 GB RAM; overridable via repo variable
       # HF_JOB_FLAVOR or workflow_dispatch input hf_flavor up to 256 GB RAM).
       # Schedule and push runs carry no inputs, so they always publish and
       # never override the shrink guard.
@@ -138,8 +139,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          snapshot_meta="$(find warehouse -mindepth 2 -maxdepth 2 -name snapshot_meta.json -print -quit)"
-          test -n "$snapshot_meta"
+          snapshot_meta=warehouse/hf-job/snapshot_meta.json
           {
             echo "## Collection adapter accounting"
             echo '```json'
@@ -152,5 +152,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: snapshot-meta
-          path: warehouse/*/snapshot_meta.json
+          path: warehouse/hf-job/snapshot_meta.json
           if-no-files-found: warn

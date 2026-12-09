@@ -17,8 +17,8 @@ def _names(*names: str) -> Categorisation:
     return categorise(Evidence(names=names))
 
 
-def test_vocabulary_has_17_tags() -> None:
-    assert len(evalcard_tags.VALID_TAGS) == 17
+def test_vocabulary_has_19_tags() -> None:
+    assert len(evalcard_tags.VALID_TAGS) == 19
 
 
 def test_tables_use_only_the_vocabulary() -> None:
@@ -51,12 +51,34 @@ def test_compound_names_must_split_completely() -> None:
     assert _names("barcodes").tags == ("general",)
 
 
-def test_curated_entry_wins_and_general_entry_is_decisive() -> None:
+def test_curated_entry_wins_and_composite_index_is_decisive() -> None:
     mmlu = _names("mmlu", "MMLU")
     assert mmlu == Categorisation(("knowledge",), "curated")
-    # An all-general curated entry states a multi-domain aggregate; the
-    # inference must not file it under a subject.
-    assert _names("vals-index", "Vals Index") == Categorisation(("general",), "curated")
+    # Multi-domain composite indexes are curated under composite_index rather
+    # than falling into general or a single subject.
+    assert _names("vals-index", "Vals Index") == Categorisation(("composite_index",), "curated")
+    assert _names("artificial-analysis-intelligence-index") == Categorisation(
+        ("composite_index",), "curated"
+    )
+    assert _names("artificial-analysis-coding-index") == Categorisation(
+        ("software_engineering", "composite_index"), "curated"
+    )
+    assert _names("gift eval") == Categorisation(("general",), "curated")
+
+
+def test_arenas_keep_domain_primary_and_carry_arena_tag() -> None:
+    # Uncurated domain arena picks up both domain and arena via name tokens.
+    vision = _names("lmarena_vision")
+    assert vision.tags == ("multimodal", "arena")
+    assert vision.primary == "multimodal"
+    # Curated domain arena keeps domain primary + arena modifier.
+    webdev = _names("lmarena_webdev", "LMArena WebDev")
+    assert webdev.tags == ("software_engineering", "arena")
+    assert webdev.primary == "software_engineering"
+    # General text arena without a narrower domain gets primary "arena".
+    text = _names("lmarena-text")
+    assert text.tags == ("arena",)
+    assert text.primary == "arena"
 
 
 def test_curated_lookup_ignores_case_spacing_punctuation_and_trailing_groups() -> None:
@@ -75,6 +97,10 @@ def test_display_order_puts_agentic_last_and_drops_general() -> None:
 def test_primary_category() -> None:
     assert primary_category(("finance", "agentic")) == "finance"
     assert primary_category(("finance", "knowledge", "agentic")) == "finance"
+    assert primary_category(("software_engineering", "composite_index")) == "software_engineering"
+    assert primary_category(("multimodal", "arena")) == "multimodal"
+    assert primary_category(("composite_index",)) == "composite_index"
+    assert primary_category(("arena",)) == "arena"
     assert primary_category(("agentic",)) == "agentic"
     assert primary_category(("general",)) == "general"
 
@@ -210,7 +236,7 @@ def test_a_rekeyed_hierarchy_node_reads_its_benchmarks_row() -> None:
     # A theory-of-mind test about conversations among agents is not agentic.
     ("Hi-ToM", ("commonsense_reasoning",)),
     # A text-only chat arena, not multimodal.
-    ("lmarena-text", ("general",)),
+    ("lmarena-text", ("arena",)),
     # Document parsing scored on tables, charts and visual grounding.
     ("ParseBench", ("multimodal",)),
 ])
