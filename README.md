@@ -415,10 +415,12 @@ must be set on the repo.
 
 `.github/workflows/registry-watch.yml` also starts it when the entity
 registry publishes new data. Hourly, `scripts/ci_registry_watch.sh` compares
-the `content_hash` in the registry's `manifest.json` at its head with the one
+the publish identity in the registry's `manifest.json` (`schema_version`,
+`content_hash`, `resolver_tree_sha`, `seed_tree_sha`) at its head with the one
 at the commit the published snapshot read (`upstream_pins.entity_registry`).
 If they differ, and no Sync Pipeline run is active or has started since the
-registry's head commit, it starts one. It does nothing while
+registry commit that published the current data, it starts one. Manual runs
+with publish off do not count. It does nothing while
 `ENTITY_REGISTRY_REVISION` pins the registry. eval.cards rebuilds its Space
 from the new snapshot on its own schedule.
 
