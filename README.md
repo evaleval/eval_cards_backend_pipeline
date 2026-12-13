@@ -413,6 +413,15 @@ warehouse snapshot tree to `evaleval/card_backend` on HF. Override via
 the `HF_TARGET_DATASET` env at the workflow level. The `HF_TOKEN` secret
 must be set on the repo.
 
+`.github/workflows/registry-watch.yml` also starts it when the entity
+registry publishes new data. Hourly, `scripts/ci_registry_watch.sh` compares
+the `content_hash` in the registry's `manifest.json` at its head with the one
+at the commit the published snapshot read (`upstream_pins.entity_registry`).
+If they differ, and no Sync Pipeline run is active or has started since the
+registry's head commit, it starts one. It does nothing while
+`ENTITY_REGISTRY_REVISION` pins the registry. eval.cards rebuilds its Space
+from the new snapshot on its own schedule.
+
 ### Upstream revisions: follow or pin
 
 Each run reads the head of `evaleval/EEE_datastore` and of

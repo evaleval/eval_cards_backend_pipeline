@@ -1,4 +1,5 @@
-"""`scripts/ci_resolve_revisions.sh` and `scripts/ci_sync_alert.sh`.
+"""`scripts/ci_resolve_revisions.sh`, `scripts/ci_sync_alert.sh` and
+`scripts/ci_registry_watch.sh`.
 
 Both scripts run for real under bash with fake `gh` and `curl` executables
 first on PATH. The fakes answer from files in a fixture dir and append
@@ -88,6 +89,8 @@ if argv[:1] == ["api"]:
         emit("jobs.json")
     elif path == f"{base}/actions/workflows/sync.yml/runs?branch=main&status=completed&per_page=1":
         emit("newest_runs.json")
+    elif path == f"{base}/actions/workflows/sync.yml/runs?branch=main&per_page=20":
+        emit("sync_runs.json")
     else:
         die("unexpected api path")
 elif argv[:2] == ["run", "download"]:
@@ -99,6 +102,9 @@ elif argv[:2] == ["run", "download"]:
     dest = Path(argv[8]) / "2026-10-04T00:00:00Z"
     dest.mkdir(parents=True)
     shutil.copy(src, dest / "snapshot_meta.json")
+elif argv[:2] == ["workflow", "run"]:
+    if argv[2:] != ["sync.yml", "--repo", repo, "--ref", "main"]:
+        die("unexpected workflow run arguments")
 elif argv == ["auth", "token"]:
     print("gh-auth-token")
 elif argv[:2] == ["label", "create"]:
@@ -150,7 +156,11 @@ elif headers:
     die("unexpected header on a Hugging Face request (no HF token in the test env)")
 
 registry_sha = os.environ.get("FAKE_REGISTRY_SHA", "")
+used_registry_sha = os.environ.get("FAKE_USED_REGISTRY_SHA", "")
 routes = {
+    f"{hf}/api/datasets/evaleval/entity-registry-data/commits/main": "registry_commits.json",
+    f"{hf}/datasets/evaleval/entity-registry-data/resolve/{used_registry_sha}/manifest.json": "used_manifest.json",
+    f"{hf}/datasets/evaleval/card_backend/resolve/main/warehouse/latest/manifest.json": "published_manifest.json",
     f"{hf}/api/datasets/evaleval/EEE_datastore?expand[]=sha": "eee_head.json",
     f"{hf}/api/datasets/evaleval/entity-registry-data?expand[]=sha": "registry_head.json",
     f"{hf}/datasets/evaleval/entity-registry-data/resolve/{registry_sha}/manifest.json": "manifest.json",
@@ -168,7 +178,7 @@ if not path.exists():
 sys.stdout.write(path.read_text())
 """
 
-WRITE_PREFIXES = ("issue create", "issue comment", "issue close", "label create")
+WRITE_PREFIXES = ("issue create", "issue comment", "issue close", "label create", "workflow run")
 
 
 class Harness:
@@ -985,3 +995,94 @@ def test_workflow_concurrency_and_permissions(sync_workflow):
     }
     assert sync_workflow["permissions"] == {"contents": "read"}
     assert sync_workflow[True]["schedule"] == [{"cron": "17 11 * * *"}]
+
+
+# ---------------------------------------------------------------------------
+# ci_registry_watch.sh
+# ---------------------------------------------------------------------------
+
+SHA_USED = "d" * 40
+HEAD_DATE = "2026-12-13T03:27:12.000Z"
+START_SYNC = f"workflow run sync.yml --repo {REPO} --ref main"
+
+
+def _watch_fixtures(h, *, head_hash="new", used_hash="old", runs=()):
+    h.put("registry_commits.json", [{"id": SHA_REGISTRY, "date": HEAD_DATE}, {"id": SHA_USED, "date": "2026-12-12T00:00:00.000Z"}])
+    h.put("published_manifest.json", {"upstream_pins": {"entity_registry": {"sha": SHA_USED}}})
+    h.put("manifest.json", {"content_hash": head_hash} if head_hash else {})
+    h.put("used_manifest.json", {"content_hash": used_hash})
+    h.put("sync_runs.json", {"workflow_runs": list(runs)})
+
+
+def _watch(h, **env):
+    return h.run("ci_registry_watch.sh", env={"FAKE_USED_REGISTRY_SHA": SHA_USED, **env})
+
+
+def test_watch_starts_sync_when_registry_data_changed(h):
+    _watch_fixtures(h, runs=[{"status": "completed", "created_at": "2026-12-13T02:53:05Z"}])
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == [START_SYNC]
+
+
+def test_watch_ignores_a_commit_that_left_the_data_unchanged(h):
+    # A hub-stats index upload moves the head without changing content_hash.
+    _watch_fixtures(h, head_hash="same", used_hash="same")
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == []
+
+
+@pytest.mark.parametrize("status", ["queued", "in_progress", "waiting"])
+def test_watch_waits_for_an_active_sync_run(h, status):
+    _watch_fixtures(h, runs=[{"status": status, "created_at": "2026-12-13T01:00:00Z"}])
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == []
+
+
+@pytest.mark.parametrize(
+    "created_at,starts",
+    [
+        ("2026-12-13T03:27:11Z", True),
+        # Same second as the registry commit (whose date carries milliseconds):
+        # that run already read this registry data.
+        ("2026-12-13T03:27:12Z", False),
+        ("2026-12-13T05:00:00Z", False),
+    ],
+)
+def test_watch_starts_at_most_one_run_per_registry_publish(h, created_at, starts):
+    # A failed run after the publish is not retried here.
+    _watch_fixtures(h, runs=[{"status": "completed", "conclusion": "failure", "created_at": created_at}])
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == ([START_SYNC] if starts else [])
+
+
+def test_watch_does_nothing_while_the_registry_is_pinned(h):
+    _watch_fixtures(h)
+    result = _watch(h, PINNED_ENTITY_REGISTRY_REVISION=SHA_USED)
+    assert result.returncode == 0, result.stderr
+    assert h.calls() == []
+
+
+def test_watch_treats_head_sentinel_as_unpinned(h):
+    _watch_fixtures(h)
+    result = _watch(h, PINNED_ENTITY_REGISTRY_REVISION="HEAD")
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == [START_SYNC]
+
+
+def test_watch_dry_run_starts_nothing(h):
+    _watch_fixtures(h)
+    result = _watch(h, DRY_RUN="1")
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == []
+    assert "Would start" in result.stdout
+
+
+def test_watch_fails_when_a_manifest_has_no_content_hash(h):
+    _watch_fixtures(h, head_hash=None)
+    result = _watch(h)
+    assert result.returncode != 0
+    assert h.writes() == []

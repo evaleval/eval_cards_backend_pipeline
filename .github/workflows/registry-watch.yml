@@ -1,0 +1,39 @@
+name: Registry Watch
+
+# Starts the Sync Pipeline when the entity registry publishes new data, so a
+# registry fix reaches the snapshot without waiting for the daily run. See
+# scripts/ci_registry_watch.sh for the comparison and the guards.
+on:
+  schedule:
+    # Hourly, off the top of the hour.
+    - cron: "29 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only report whether a run would start."
+        type: boolean
+        default: false
+
+permissions:
+  # Starting sync.yml needs actions:write; the token cannot reach other repos.
+  actions: write
+  contents: read
+
+concurrency:
+  group: registry-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Start the Sync Pipeline if the registry has new data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PINNED_ENTITY_REGISTRY_REVISION: ${{ vars.ENTITY_REGISTRY_REVISION }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: bash scripts/ci_registry_watch.sh
