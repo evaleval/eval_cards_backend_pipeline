@@ -475,3 +475,16 @@ def test_a_normalized_key_two_canonicals_claim_answers_nothing(con):
     assert slice_promotion.resolve_canonical(
         "foo-bar", set(), *slice_promotion._load_registry_maps(con)[1:3]
     ) == "a-two"
+
+
+def test_null_evaluation_name_expands_dataset_override_to_every_record(con):
+    _make_canonical_benchmarks(con, [("math", None)])
+    _make_aliases(con, [("Math", "math", "benchmark", "confirmed", None)])
+    _make_results_exploded(con, [
+        ("record-a", 0, "public-source", "Math", None),
+        ("record-b", 1, "public-source", "Math", None),
+        ("record-c", 0, "public-source", "unmatched-dataset", None),
+    ])
+
+    assert slice_promotion.compute_overrides(con) == 2
+    assert _overrides(con) == {"record-a#0": "math", "record-b#1": "math"}

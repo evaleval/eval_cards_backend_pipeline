@@ -124,7 +124,8 @@ PY
 export EEE_LOCAL_DATASET_DIR="$EEE_DIR"
 export EEE_REFRESH_SNAPSHOT=0
 
-uv run python scripts/hf_canonicalise.py --warehouse warehouse
+# A fresh HF container publishes the warehouse and discards local stage checkpoints.
+uv run python scripts/hf_canonicalise.py --warehouse warehouse --no-cache
 
 SNAPSHOT_META="$(find warehouse -mindepth 2 -maxdepth 2 -name snapshot_meta.json -print -quit)"
 if [ -z "$SNAPSHOT_META" ]; then

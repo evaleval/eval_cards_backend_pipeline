@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Iterable
 
 import pyarrow as pa
 
@@ -351,44 +350,6 @@ def _load_registry_maps(
     return canonical_set, alias_to_canonical, scoped_alias_to_canonical, parent
 
 
-def _iter_exploded_rows(con) -> Iterable[tuple[str, int, str, str, str, str]]:
-    """Yield (evaluation_id, result_idx, source_config, ds_name, eval_name,
-    source_record_path) for every row in `results_exploded`.
-
-    The `ORDER BY` is load-bearing for determinism: `compute_overrides`
-    consumes this stream with first-seen-wins accumulation (`setdefault`
-    for the bucket's `ds_canonical`), so an unordered scan — whose row
-    order varies run-to-run under DuckDB's multi-threaded execution —
-    would let the bucket's resolved canonical flip between runs. The
-    trailing (source_record_path, result_idx) pair makes the order total:
-    it names one entry of one source JSON file, while evaluation_id,
-    result_idx and evaluation_result_id can each repeat across records.
-    """
-    # `source_data` materialises as VARCHAR (JSON-serialised) on
-    # `results_exploded`, not a STRUCT, so dataset_name is extracted via
-    # json_extract_string. Falls back to source_config when dataset_name
-    # is absent / null.
-    rows = con.execute(
-        """
-        SELECT
-            evaluation_id,
-            result_idx,
-            source_config,
-            COALESCE(
-                json_extract_string(source_data, '$.dataset_name'),
-                source_config
-            ) AS ds_name,
-            evaluation_name,
-            source_record_path
-        FROM results_exploded
-        ORDER BY evaluation_id, result_idx, evaluation_result_id,
-                 source_record_path
-        """
-    ).fetchall()
-    for r in rows:
-        yield r
-
-
 def compute_overrides(con) -> int:
     """Replay v2's pass1+pass2 logic over the rows in `results_exploded`,
     write `slice_promotion_overrides(source_record_path, result_idx,
@@ -423,16 +384,32 @@ def compute_overrides(con) -> int:
         )
         return 0
 
+    con.execute("""
+        CREATE OR REPLACE TEMP TABLE _slice_inputs AS
+        SELECT evaluation_id, result_idx, evaluation_result_id, source_record_path,
+               source_config, evaluation_name,
+               COALESCE(json_extract_string(source_data, '$.dataset_name'), source_config) AS dataset_name
+        FROM results_exploded
+    """)
+    # The first spelling in a normalized bucket decides its fallback canonical.
+    # Keep the earliest physical row for each distinct spelling in that same order.
+    representatives = con.execute("""
+        SELECT source_config, dataset_name, evaluation_name
+        FROM _slice_inputs
+        QUALIFY ROW_NUMBER() OVER (
+            PARTITION BY source_config, dataset_name, evaluation_name
+            ORDER BY evaluation_id, result_idx, evaluation_result_id, source_record_path
+        ) = 1
+        ORDER BY evaluation_id, result_idx, evaluation_result_id, source_record_path
+    """).fetchall()
+
     # Pass 1: bucket rows by (folder, family, composite, ds_slug),
     #         accumulate distinct slice candidate names per bucket. The
     #         bucket also records its candidate canonical (resolved from
     #         dataset_name) for the non-promoted path.
     candidates: dict[tuple, dict] = {}
-    # ((source_record_path, result_idx), bucket_key, slice_candidate)
     row_records: list[tuple] = []
-    for (
-        evaluation_id, result_idx, folder, ds_name, eval_name, source_record_path
-    ) in _iter_exploded_rows(con):
+    for folder, ds_name, eval_name in representatives:
         if folder in EXCLUDED_FOLDERS:
             continue
         family = family_stem(
@@ -467,7 +444,7 @@ def compute_overrides(con) -> int:
                 cand["slice_canonicals"].add(sc)
 
         row_records.append(
-            ((source_record_path, result_idx), bucket_key, slice_candidate)
+            ((folder, ds_name, eval_name), bucket_key, slice_candidate)
         )
 
     # Pass 2: per bucket, decide promotion (≥2 distinct slice canonicals).
@@ -482,9 +459,7 @@ def compute_overrides(con) -> int:
     #       → use that canonical (the llm-stats / per-record-distinct-ds_name
     #       case where v3's clean_eval_name path mishandles the source-prefixed
     #       evaluation_name).
-    paths: list[str] = []
-    indices: list[int] = []
-    canonical_ids: list[str] = []
+    resolved_inputs = []
     for row_key, bucket_key, slice_candidate in row_records:
         cand = candidates[bucket_key]
         folder = bucket_key[0]
@@ -502,35 +477,38 @@ def compute_overrides(con) -> int:
         if override is None and cand["ds_canonical"]:
             override = cand["ds_canonical"]
         if override:
-            path, idx = row_key
-            paths.append(path)
-            indices.append(idx)
-            canonical_ids.append(override)
+            config, dataset_name, evaluation_name = row_key
+            resolved_inputs.append({
+                "source_config": config,
+                "dataset_name": dataset_name,
+                "evaluation_name": evaluation_name,
+                "canonical_id": override,
+            })
 
-    con.execute(
-        "CREATE OR REPLACE TEMP TABLE slice_promotion_overrides "
-        "(source_record_path VARCHAR, result_idx BIGINT, "
-        "canonical_id VARCHAR)"
-    )
-    if paths:
-        arrow = pa.table({
-            "source_record_path": paths,
-            "result_idx": pa.array(indices, type=pa.int64()),
-            "canonical_id": canonical_ids,
-        })
-        con.register("_slice_overrides_arrow", arrow)
-        try:
-            con.execute(
-                "INSERT INTO slice_promotion_overrides BY NAME "
-                "SELECT * FROM _slice_overrides_arrow"
-            )
-        finally:
-            con.unregister("_slice_overrides_arrow")
+    schema = pa.schema([(name, pa.string()) for name in (
+        "source_config", "dataset_name", "evaluation_name", "canonical_id"
+    )])
+    arrow = pa.Table.from_pylist(resolved_inputs, schema=schema)
+    con.register("_slice_overrides_arrow", arrow)
+    try:
+        con.execute("""
+            CREATE OR REPLACE TEMP TABLE slice_promotion_overrides AS
+            SELECT i.source_record_path, i.result_idx::BIGINT AS result_idx, m.canonical_id
+            FROM _slice_inputs i JOIN _slice_overrides_arrow m
+              ON i.source_config IS NOT DISTINCT FROM m.source_config
+             AND i.dataset_name IS NOT DISTINCT FROM m.dataset_name
+             AND i.evaluation_name IS NOT DISTINCT FROM m.evaluation_name
+        """)
+    finally:
+        con.unregister("_slice_overrides_arrow")
+        con.execute("DROP TABLE _slice_inputs")
+    count = con.execute("SELECT count(*) FROM slice_promotion_overrides").fetchone()[0]
     log.info(
         "slice_promotion: %d candidate buckets, %d promoted, %d row overrides",
-        len(candidates), len(promoted_buckets), len(paths),
+        len(candidates), len(promoted_buckets), count,
     )
-    return len(paths)
+    return count
+
 
 
 def apply_overrides(con) -> int:

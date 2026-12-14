@@ -17,6 +17,7 @@ import pytest
 
 from eval_card_backend.canonicalise.sidecars import (
     _hierarchy_composite_slices,
+    _hierarchy_slice_rows,
 )
 
 
@@ -104,7 +105,7 @@ def test_slices_empty_when_no_slice_rows(con):
             ("helm-classic", "mmlu", None, None, "accuracy", "m1", "OpenAI"),
         ],
     )
-    assert _hierarchy_composite_slices(con, "helm-classic", "mmlu", []) == []
+    assert _hierarchy_composite_slices("helm-classic", "mmlu", [], {}, _hierarchy_slice_rows(con)) == []
 
 
 def test_slices_populated_with_per_slice_metrics(con):
@@ -126,7 +127,7 @@ def test_slices_populated_with_per_slice_metrics(con):
         ],
     )
 
-    slices = _hierarchy_composite_slices(con, "helm-classic", "mmlu", [])
+    slices = _hierarchy_composite_slices("helm-classic", "mmlu", [], {}, _hierarchy_slice_rows(con))
     assert len(slices) == 2
 
     by_key = {s["key"]: s for s in slices}
@@ -159,7 +160,7 @@ def test_slices_excludes_null_slice_rows(con):
         ],
     )
 
-    slices = _hierarchy_composite_slices(con, "helm-classic", "mmlu", [])
+    slices = _hierarchy_composite_slices("helm-classic", "mmlu", [], {}, _hierarchy_slice_rows(con))
     assert [s["key"] for s in slices] == ["anatomy"]
 
 
@@ -176,12 +177,8 @@ def test_slices_filtered_by_composite_and_benchmark(con):
             ("mmlu-pro-leaderboard", "mmlu-pro", "physics", "Physics", "accuracy", "m1", "OpenAI"),
         ],
     )
-    assert [s["key"] for s in _hierarchy_composite_slices(
-        con, "helm-classic", "mmlu", []
-    )] == ["anatomy"]
-    assert [s["key"] for s in _hierarchy_composite_slices(
-        con, "mmlu-pro-leaderboard", "mmlu-pro", []
-    )] == ["physics"]
+    assert [s["key"] for s in _hierarchy_composite_slices("helm-classic", "mmlu", [], {}, _hierarchy_slice_rows(con))] == ["anatomy"]
+    assert [s["key"] for s in _hierarchy_composite_slices("mmlu-pro-leaderboard", "mmlu-pro", [], {}, _hierarchy_slice_rows(con))] == ["physics"]
 
 
 def test_slice_display_name_picks_deterministic_representative(con):
@@ -202,7 +199,7 @@ def test_slice_display_name_picks_deterministic_representative(con):
 
     slices = {
         s["key"]: s
-        for s in _hierarchy_composite_slices(con, "helm-classic", "mmlu", [])
+        for s in _hierarchy_composite_slices("helm-classic", "mmlu", [], {}, _hierarchy_slice_rows(con))
     }
     # 'MMLU' < 'Mmlu' < 'mmlu' under default ASCII comparison.
     assert slices["mmlu"]["display_name"] == "MMLU"
@@ -238,7 +235,7 @@ def test_group_rollup_slices_nest_their_member_tasks(con):
     )
     parents = {
         s["key"]: s["parent_key"]
-        for s in _hierarchy_composite_slices(con, "helm-classic", "mmlu", [])
+        for s in _hierarchy_composite_slices("helm-classic", "mmlu", [], {}, _hierarchy_slice_rows(con))
     }
     assert parents["global mmlu fr overall"] is None
     assert parents["global mmlu de overall"] is None
@@ -259,6 +256,6 @@ def test_slices_without_any_rollup_keep_a_null_parent(con):
             ("helm-classic", "mmlu", "astronomy", "Astronomy", "accuracy", "m1", "OpenAI"),
         ],
     )
-    slices = _hierarchy_composite_slices(con, "helm-classic", "mmlu", [])
+    slices = _hierarchy_composite_slices("helm-classic", "mmlu", [], {}, _hierarchy_slice_rows(con))
     assert all(s["parent_key"] is None for s in slices)
     assert all(s["aggregate_level"] == "leaf" for s in slices)
