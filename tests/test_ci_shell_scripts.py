@@ -1,4 +1,5 @@
-"""`scripts/ci_resolve_revisions.sh` and `scripts/ci_sync_alert.sh`.
+"""`scripts/ci_resolve_revisions.sh`, `scripts/ci_sync_alert.sh` and
+`scripts/ci_registry_watch.sh`.
 
 Both scripts run for real under bash with fake `gh` and `curl` executables
 first on PATH. The fakes answer from files in a fixture dir and append
@@ -86,8 +87,12 @@ if argv[:1] == ["api"]:
         emit("run.json")
     elif path == f"{base}/actions/runs/{run_id}/jobs?per_page=100":
         emit("jobs.json")
+    elif re.fullmatch(re.escape(base) + r"/actions/runs/\d+/jobs\?per_page=100", path):
+        emit(f"jobs_{path.split('/')[-2]}.json")
     elif path == f"{base}/actions/workflows/sync.yml/runs?branch=main&status=completed&per_page=1":
         emit("newest_runs.json")
+    elif path == f"{base}/actions/workflows/sync.yml/runs?branch=main&per_page=20":
+        emit("sync_runs.json")
     else:
         die("unexpected api path")
 elif argv[:2] == ["run", "download"]:
@@ -99,6 +104,9 @@ elif argv[:2] == ["run", "download"]:
     dest = Path(argv[8]) / "2026-10-04T00:00:00Z"
     dest.mkdir(parents=True)
     shutil.copy(src, dest / "snapshot_meta.json")
+elif argv[:2] == ["workflow", "run"]:
+    if argv[2:] != ["sync.yml", "--repo", repo, "--ref", "main"]:
+        die("unexpected workflow run arguments")
 elif argv == ["auth", "token"]:
     print("gh-auth-token")
 elif argv[:2] == ["label", "create"]:
@@ -121,7 +129,7 @@ else:
 """
 
 FAKE_CURL = r"""#!/usr/bin/env python3
-import os, sys
+import os, re, sys
 from pathlib import Path
 
 argv = sys.argv[1:]
@@ -150,13 +158,22 @@ elif headers:
     die("unexpected header on a Hugging Face request (no HF token in the test env)")
 
 registry_sha = os.environ.get("FAKE_REGISTRY_SHA", "")
+used_registry_sha = os.environ.get("FAKE_USED_REGISTRY_SHA", "")
 routes = {
+    f"{hf}/api/datasets/evaleval/entity-registry-data/commits/main": "registry_commits.json",
+    f"{hf}/datasets/evaleval/entity-registry-data/resolve/{used_registry_sha}/manifest.json": "used_manifest.json",
+    f"{hf}/datasets/evaleval/card_backend/resolve/main/warehouse/latest/manifest.json": "published_manifest.json",
     f"{hf}/api/datasets/evaleval/EEE_datastore?expand[]=sha": "eee_head.json",
     f"{hf}/api/datasets/evaleval/entity-registry-data?expand[]=sha": "registry_head.json",
     f"{hf}/datasets/evaleval/entity-registry-data/resolve/{registry_sha}/manifest.json": "manifest.json",
     f"{hf}/datasets/evaleval/card_backend/resolve/main/warehouse/latest/snapshot_meta.json": "published_meta.json",
     job_log_url: "job.log",
 }
+registry_manifest = re.fullmatch(
+    re.escape(f"{hf}/datasets/evaleval/entity-registry-data/resolve/") + r"([0-9a-f]{40})/manifest\.json", url
+)
+if url not in routes and registry_manifest:
+    routes[url] = f"manifest_{registry_manifest.group(1)}.json"
 if url not in routes:
     die("unexpected url")
 if "[" in url and "--globoff" not in flags:
@@ -168,7 +185,7 @@ if not path.exists():
 sys.stdout.write(path.read_text())
 """
 
-WRITE_PREFIXES = ("issue create", "issue comment", "issue close", "label create")
+WRITE_PREFIXES = ("issue create", "issue comment", "issue close", "label create", "workflow run")
 
 
 class Harness:
@@ -985,3 +1002,183 @@ def test_workflow_concurrency_and_permissions(sync_workflow):
     }
     assert sync_workflow["permissions"] == {"contents": "read"}
     assert sync_workflow[True]["schedule"] == [{"cron": "17 11 * * *"}]
+
+
+# ---------------------------------------------------------------------------
+# ci_registry_watch.sh
+# ---------------------------------------------------------------------------
+
+SHA_USED = "d" * 40
+HEAD_DATE = "2026-12-13T03:27:12.000Z"
+START_SYNC = f"workflow run sync.yml --repo {REPO} --ref main"
+
+
+SHA_PUBLISH = "e" * 40
+PUBLISH_DATE = "2026-12-13T01:00:00.000Z"
+CHECK_ONLY_STEP = "Compare snapshot with the published one (publish is off)"
+PUBLISH_STEP = "Publish warehouse snapshot to HF dataset"
+
+
+def _identity(content_hash, **overrides):
+    identity = {"schema_version": 1, "content_hash": content_hash, "resolver_tree_sha": "r1", "seed_tree_sha": "s1"}
+    return {**identity, **overrides}
+
+
+def _run(run_id, created_at, status="completed", conclusion="failure"):
+    return {"id": run_id, "status": status, "conclusion": conclusion, "created_at": created_at}
+
+
+def _jobs(*, check_only):
+    ran, skipped = (CHECK_ONLY_STEP, PUBLISH_STEP) if check_only else (PUBLISH_STEP, CHECK_ONLY_STEP)
+    steps = [{"name": ran, "conclusion": "success"}, {"name": skipped, "conclusion": "skipped"}]
+    return {"jobs": [{"name": "run-pipeline", "steps": steps}]}
+
+
+def _watch_fixtures(h, *, head=None, used=None, runs=(), publish=None):
+    """Registry commits newest first: head, then (with `publish`) the commit
+    that published the head's data, then the one the snapshot read."""
+    head = _identity("new") if head is None else head
+    used = _identity("old") if used is None else used
+    commits = [{"id": SHA_REGISTRY, "date": HEAD_DATE}]
+    if publish is not None:
+        commits.append({"id": SHA_PUBLISH, "date": PUBLISH_DATE})
+        if publish != "missing":
+            h.put(f"manifest_{SHA_PUBLISH}.json", publish)
+    commits.append({"id": SHA_USED, "date": "2026-12-12T00:00:00.000Z"})
+    h.put("registry_commits.json", commits)
+    h.put("published_manifest.json", {"upstream_pins": {"entity_registry": {"sha": SHA_USED}}})
+    h.put("manifest.json", head)
+    h.put("used_manifest.json", used)
+    h.put("sync_runs.json", {"workflow_runs": list(runs)})
+
+
+def _watch(h, **env):
+    return h.run("ci_registry_watch.sh", env={"FAKE_USED_REGISTRY_SHA": SHA_USED, **env})
+
+
+def test_watch_starts_sync_when_registry_data_changed(h):
+    _watch_fixtures(h, runs=[_run(1, "2026-12-13T02:53:05Z", conclusion="success")])
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == [START_SYNC]
+
+
+def test_watch_ignores_a_commit_that_left_the_data_unchanged(h):
+    # A hub-stats index upload moves the head without changing content_hash.
+    _watch_fixtures(h, head=_identity("same"), used=_identity("same"))
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == []
+
+
+@pytest.mark.parametrize("status", ["queued", "in_progress", "waiting"])
+def test_watch_waits_for_an_active_sync_run(h, status):
+    _watch_fixtures(h, runs=[_run(1, "2026-12-13T01:00:00Z", status=status, conclusion=None)])
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == []
+
+
+@pytest.mark.parametrize(
+    "created_at,starts",
+    [
+        ("2026-12-13T03:27:11Z", True),
+        # Same second as the registry commit (whose date carries milliseconds):
+        # that run already read this registry data.
+        ("2026-12-13T03:27:12Z", False),
+        ("2026-12-13T05:00:00Z", False),
+    ],
+)
+def test_watch_starts_at_most_one_run_per_registry_publish(h, created_at, starts):
+    # A failed run after the publish is not retried here.
+    _watch_fixtures(h, runs=[_run(7, created_at)])
+    h.put("jobs_7.json", _jobs(check_only=False))
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == ([START_SYNC] if starts else [])
+
+
+def test_watch_does_nothing_while_the_registry_is_pinned(h):
+    _watch_fixtures(h)
+    result = _watch(h, PINNED_ENTITY_REGISTRY_REVISION=SHA_USED)
+    assert result.returncode == 0, result.stderr
+    assert h.calls() == []
+
+
+def test_watch_treats_head_sentinel_as_unpinned(h):
+    _watch_fixtures(h)
+    result = _watch(h, PINNED_ENTITY_REGISTRY_REVISION="HEAD")
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == [START_SYNC]
+
+
+def test_watch_dry_run_starts_nothing(h):
+    _watch_fixtures(h)
+    result = _watch(h, DRY_RUN="1")
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == []
+    assert "Would start" in result.stdout
+
+
+def test_watch_fails_when_a_manifest_has_no_content_hash(h):
+    _watch_fixtures(h, head={"schema_version": 1, "resolver_tree_sha": "r1", "seed_tree_sha": "s1"})
+    result = _watch(h)
+    assert result.returncode != 0
+    assert h.writes() == []
+
+
+@pytest.mark.parametrize("key", ["resolver_tree_sha", "seed_tree_sha", "schema_version"])
+def test_watch_starts_sync_when_only_another_identity_key_changed(h, key):
+    # The registry republishes for a resolver or seed change even when the
+    # entity rows (content_hash) come out the same.
+    _watch_fixtures(h, head=_identity("same", **{key: "changed"}), used=_identity("same"))
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == [START_SYNC]
+
+
+@pytest.mark.parametrize(
+    "created_at,starts",
+    [
+        # Before the publish: it read the old data.
+        ("2026-12-13T00:59:59Z", True),
+        # After the publish but before the index upload that moved the head:
+        # it already read this data, so a failure there is not retried.
+        ("2026-12-13T02:00:00Z", False),
+    ],
+)
+def test_watch_dates_the_publish_by_the_commit_that_changed_the_data(h, created_at, starts):
+    _watch_fixtures(h, publish=_identity("new"), runs=[_run(7, created_at)])
+    h.put("jobs_7.json", _jobs(check_only=False))
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == ([START_SYNC] if starts else [])
+
+
+@pytest.mark.parametrize("publish", [_identity("older"), "missing"])
+def test_watch_stops_dating_at_a_commit_with_other_data(h, publish):
+    # The commit before the head carries other data (or no manifest), so the
+    # head itself published; a run between the two read the older data.
+    _watch_fixtures(h, publish=publish, runs=[_run(7, "2026-12-13T02:00:00Z")])
+    h.put("jobs_7.json", _jobs(check_only=False))
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == [START_SYNC]
+
+
+@pytest.mark.parametrize("check_only,starts", [(True, True), (False, False)])
+def test_watch_ignores_runs_that_only_compared(h, check_only, starts):
+    _watch_fixtures(h, runs=[_run(7, "2026-12-13T04:00:00Z", conclusion="success")])
+    h.put("jobs_7.json", _jobs(check_only=check_only))
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == ([START_SYNC] if starts else [])
+
+
+def test_watch_counts_a_publishing_run_that_failed_before_either_step(h):
+    _watch_fixtures(h, runs=[_run(7, "2026-12-13T04:00:00Z")])
+    steps = [{"name": PUBLISH_STEP, "conclusion": "skipped"}, {"name": CHECK_ONLY_STEP, "conclusion": "skipped"}]
+    h.put("jobs_7.json", {"jobs": [{"name": "run-pipeline", "steps": steps}]})
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == []
