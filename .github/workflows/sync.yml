@@ -124,6 +124,24 @@ jobs:
           ALLOW_SNAPSHOT_SHRINK: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_shrink && '1' || '0' }}
         run: uv run python scripts/ci_run_hf_job.py --publish
 
+      # Starts the eval.cards Space rebuild check now instead of at its next
+      # hourly run, which GitHub can start hours late. That workflow rebuilds
+      # only when the newest snapshot is not the one the Space serves, so a
+      # publish that uploaded nothing rebuilds nothing. GITHUB_TOKEN cannot
+      # start workflows in another repo: WORKFLOW_DISPATCH_TOKEN is a
+      # fine-grained token with Actions write on evaleval/eval-cards.
+      - name: Start the eval.cards Space rebuild
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.WORKFLOW_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::WORKFLOW_DISPATCH_TOKEN is not set; the eval.cards hourly check will pick this up."
+            exit 0
+          fi
+          gh workflow run rebuild-on-new-snapshot.yml --repo evaleval/eval-cards --ref main
+
       - name: Compare snapshot with the published one (publish is off)
         if: ${{ github.event_name == 'workflow_dispatch' && !inputs.publish }}
         env:
