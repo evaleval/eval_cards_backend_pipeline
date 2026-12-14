@@ -421,8 +421,17 @@ at the commit the published snapshot read (`upstream_pins.entity_registry`).
 If they differ, and no Sync Pipeline run is active or has started since the
 registry commit that published the current data, it starts one. Manual runs
 with publish off do not count. It does nothing while
-`ENTITY_REGISTRY_REVISION` pins the registry. eval.cards rebuilds its Space
-from the new snapshot on its own schedule.
+`ENTITY_REGISTRY_REVISION` pins the registry. The registry's publish
+workflows also start it right after they publish, so the hourly run is a
+fallback (GitHub can start scheduled runs hours late).
+
+After a successful publish, the Sync Pipeline starts eval.cards'
+`rebuild-on-new-snapshot.yml`, which rebuilds the Space if it is not serving
+the newest snapshot; that workflow also checks hourly. Both cross-repo starts
+use the `WORKFLOW_DISPATCH_TOKEN` secret (a fine-grained token with Actions
+write on `eval_cards_backend_pipeline` and `eval-cards`), since
+`GITHUB_TOKEN` cannot start workflows in another repo. Without it, the
+hourly checks still run.
 
 ### Upstream revisions: follow or pin
 

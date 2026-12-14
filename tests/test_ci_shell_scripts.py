@@ -976,6 +976,13 @@ def test_workflow_publish_and_check_only_conditions(sync_workflow):
     assert check["run"] == "uv run python scripts/ci_run_hf_job.py --check-only"
     assert check["env"]["ALLOW_SNAPSHOT_SHRINK"] == shrink_check
 
+    # The Space rebuild follows a publish only: a check-only run uploads
+    # nothing, and a failed publish skips it (the implicit success()).
+    rebuild_index = _index(steps, name="Start the eval.cards Space rebuild")
+    assert rebuild_index > _index(steps, name=PUBLISH_STEP)
+    assert steps[rebuild_index]["if"] == publish["if"]
+    assert steps[rebuild_index].get("continue-on-error") is True
+
     # PyYAML reads the bare `on:` key as boolean True.
     inputs = sync_workflow[True]["workflow_dispatch"]["inputs"]
     assert inputs["publish"] == {**inputs["publish"], "type": "boolean", "default": True}
