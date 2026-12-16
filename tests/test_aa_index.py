@@ -19,7 +19,7 @@ def test_source_version_is_scoped_to_index_and_beats_archive_dates():
     """)
     for source, bench, tag in [
         (aa.SOURCE, aa.INDEX, "v5.0.2"), (aa.SOURCE, aa.INDEX, None),
-        (aa.SOURCE, "gpqa", "5"), ("other", aa.INDEX, "5"),
+        (aa.SOURCE, "gpqa", "5"), ("paperswithcode", aa.INDEX, None),
     ]:
         db.execute("INSERT INTO results_resolved VALUES (?, ?, NULL, ?, ?)", [
             source, bench, epoch("2026-10-27"),
@@ -27,7 +27,7 @@ def test_source_version_is_scoped_to_index_and_beats_archive_dates():
         ])
     aa.qualify_scores(db)
     rows = db.execute("SELECT metric_qualifier FROM results_resolved ORDER BY rowid").fetchall()
-    assert rows == [("AA v5.0.2",), ("AA v4.3",), (None,), (None,)]
+    assert rows == [("AA v5.0.2",), ("AA v4.3",), (None,), (aa.UNKNOWN,)]
 
 
 def test_version_windows_do_not_extend_into_new_scrapes():

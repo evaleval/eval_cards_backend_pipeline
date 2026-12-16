@@ -36,6 +36,7 @@ def version_label(tag: str | None, retrieved: str | None) -> str:
 
 def qualify_scores(con) -> None:
     """Use the scoring variant axis so every version has its own leaderboard."""
+    # An aggregator's dump date cannot date the original index reading.
     con.create_function(
         "aa_index_version", version_label, ["VARCHAR", "VARCHAR"], "VARCHAR",
         null_handling="special",
@@ -45,12 +46,13 @@ def qualify_scores(con) -> None:
             """
             UPDATE results_resolved
             SET metric_qualifier = concat_ws(' / ', nullif(metric_qualifier, ''),
-                aa_index_version(
+                CASE WHEN source_config = ? THEN aa_index_version(
                     source_metadata.additional_details['api_intelligence_index_version'],
-                    CAST(retrieved_timestamp AS VARCHAR)))
-            WHERE source_config = ? AND benchmark_id = ?
+                    CAST(retrieved_timestamp AS VARCHAR))
+                ELSE ? END)
+            WHERE benchmark_id = ?
             """,
-            [SOURCE, INDEX],
+            [SOURCE, UNKNOWN, INDEX],
         )
     finally:
         con.remove_function("aa_index_version")
