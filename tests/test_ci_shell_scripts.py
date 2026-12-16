@@ -1041,12 +1041,12 @@ def _jobs(*, check_only):
     return {"jobs": [{"name": "run-pipeline", "steps": steps}]}
 
 
-def _watch_fixtures(h, *, head=None, used=None, runs=(), publish=None):
+def _watch_fixtures(h, *, head=None, used=None, runs=(), publish=None, head_date=HEAD_DATE):
     """Registry commits newest first: head, then (with `publish`) the commit
     that published the head's data, then the one the snapshot read."""
     head = _identity("new") if head is None else head
     used = _identity("old") if used is None else used
-    commits = [{"id": SHA_REGISTRY, "date": HEAD_DATE}]
+    commits = [{"id": SHA_REGISTRY, "date": head_date}]
     if publish is not None:
         commits.append({"id": SHA_PUBLISH, "date": PUBLISH_DATE})
         if publish != "missing":
@@ -1188,4 +1188,31 @@ def test_watch_counts_a_publishing_run_that_failed_before_either_step(h):
     h.put("jobs_7.json", {"jobs": [{"name": "run-pipeline", "steps": steps}]})
     result = _watch(h)
     assert result.returncode == 0, result.stderr
+    assert h.writes() == []
+
+
+@pytest.mark.parametrize(
+    "head_date",
+    ["2026-12-13T03:27:12.999Z", "2026-12-13T03:27:12Z", "2026-12-13T03:27:12+00:00"],
+)
+def test_watch_accepts_utc_commit_date_variants(h, head_date):
+    _watch_fixtures(h, head_date=head_date, runs=[_run(7, "2026-12-13T03:27:12Z")])
+    h.put("jobs_7.json", _jobs(check_only=False))
+    result = _watch(h)
+    assert result.returncode == 0, result.stderr
+    assert h.writes() == []
+
+
+@pytest.mark.parametrize("bad_date", ["not-a-date", "2026-12-13T05:27:12+02:00"])
+def test_watch_fails_on_unparseable_or_non_utc_commit_date(h, bad_date):
+    _watch_fixtures(h, head_date=bad_date)
+    result = _watch(h)
+    assert result.returncode != 0
+    assert h.writes() == []
+
+
+def test_watch_fails_on_unparseable_run_created_at(h):
+    _watch_fixtures(h, runs=[_run(7, "not-a-date")])
+    result = _watch(h)
+    assert result.returncode != 0
     assert h.writes() == []

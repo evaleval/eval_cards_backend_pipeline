@@ -100,11 +100,17 @@ if [ "$active" -gt 0 ]; then
   echo "::notice::A Sync Pipeline run is queued or running; it reads the registry head."
   exit 0
 fi
-# ISO-8601 UTC timestamps compare correctly as strings once both use the
-# same form, so normalise the HF date (milliseconds) to seconds.
-publish_date_s="$(date -u -d "$publish_date" +%Y-%m-%dT%H:%M:%SZ)"
+# Parse UTC ISO-8601 timestamps (with optional fractional seconds or ±00:00)
+# to epoch seconds in jq so both sides share one parser across OSes.
+UTC_EPOCH_JQ='sub("(\\.[0-9]+)?([+-]00:00|Z)$"; "Z") | fromdateiso8601'
+if ! publish_epoch="$(jq -rn --arg d "$publish_date" "\$d | ${UTC_EPOCH_JQ}" 2>/dev/null)"; then
+  echo "::error::could not parse registry commit date: ${publish_date}"
+  exit 1
+fi
 CHECK_ONLY_STEP="Compare snapshot with the published one (publish is off)"
-for run_id in $(jq -r --arg t "$publish_date_s" '.[] | select(.created_at >= $t) | .id' <<<"$runs"); do
+recent_run_ids="$(jq -r --argjson t "$publish_epoch" \
+  ".[] | select((.created_at | ${UTC_EPOCH_JQ}) >= \$t) | .id" <<<"$runs")"
+for run_id in $recent_run_ids; do
   # A run counts unless it reached the check-only step, so a publishing run
   # that failed before its publish step still counts.
   check_only="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100" \
