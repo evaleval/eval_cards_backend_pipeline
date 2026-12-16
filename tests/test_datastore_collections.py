@@ -454,6 +454,7 @@ def _build_study_world(tmp_path: Path):
     aa_rec["model_info"] = {"name": "Model A", "id": "dev/model-a", "developer": "Dev"}
     aa_rec["source_metadata"]["source_organization_name"] = "Artificial Analysis"
     aa_rec["source_metadata"]["source_name"] = "Artificial Analysis"
+    aa_rec["source_metadata"]["additional_details"] = {"api_intelligence_index_version": "5"}
     aa_rec["evaluation_results"] = [
         {
             "evaluation_name": "artificial-analysis-intelligence-index",
@@ -470,9 +471,15 @@ def _build_study_world(tmp_path: Path):
         }
     ]
 
+    earlier = json.loads(json.dumps(aa_rec))
+    earlier["evaluation_id"] = "artificial-analysis-llms/m1/old"
+    earlier["source_metadata"]["additional_details"]["api_intelligence_index_version"] = "4.3"
+    earlier["evaluation_results"][0]["score_details"]["score"] = 70.0
+
     write_eee_datastore(
         eee_dir,
         [
+            ("artificial-analysis-llms", "m1/old.json", json.dumps(earlier)),
             ("agentharm", "ext/m1.json", json.dumps(ext_agentharm)),
             ("artificial-analysis-llms", "m1/1.json", json.dumps(aa_rec)),
         ],
@@ -769,6 +776,15 @@ def test_datastore_study_end_to_end(tmp_path, monkeypatch):
     ev_p = out_dir / "evals_view.parquet"
     mv_p = out_dir / "models_view.parquet"
     fr_p = out_dir / "fact_results.parquet"
+
+    # A model with both scales has two ranked scores, and only the current
+    # scale contributes to the study context below.
+    index_scores = con.execute(f"""
+        SELECT metric_qualifier, score FROM read_parquet('{erv_p}')
+        WHERE benchmark_id = 'artificial-analysis-intelligence-index' AND is_headline
+        ORDER BY metric_qualifier
+    """).fetchall()
+    assert index_scores == [("AA v4.3", 70.0), ("AA v5", 55.0)]
 
     # 1. Every study cell links to the datastore record it was read from.
     urls = con.execute(

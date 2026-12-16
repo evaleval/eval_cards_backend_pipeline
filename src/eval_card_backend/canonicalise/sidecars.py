@@ -39,7 +39,7 @@ import duckdb
 
 from eval_card_backend import metric_meta_hotfix
 from eval_card_backend.canonicalise import (
-    comparison_tables, evalcard_tags, hierarchy_dedup, hierarchy_hotfixes,
+    aa_index, comparison_tables, evalcard_tags, hierarchy_dedup, hierarchy_hotfixes,
 )
 from eval_card_backend.config import IGNORED_CONFIGS
 from eval_card_backend.signals.reproducibility import SETUP_ITEMS
@@ -800,16 +800,19 @@ def _build_collection_model_context(
     sibling_keys = sorted({spec["model_key"] for spec in sibling_specs})
     target_keys = sorted(set(eval_model_keys) | set(sibling_keys))
 
+    # Context percentiles must use one scale across the entire cohort.
     aa_rows = con.execute(
-        """
+        f"""
         SELECT model_key, score
         FROM eval_results_view
         WHERE benchmark_id = 'artificial-analysis-intelligence-index'
           AND is_headline
           AND score IS NOT NULL
           AND model_key IS NOT NULL
-        QUALIFY ROW_NUMBER() OVER (
-            PARTITION BY model_key
+        QUALIFY DENSE_RANK() OVER (
+            ORDER BY {aa_index.version_sql("metric_id")} DESC NULLS LAST
+        ) = 1 AND ROW_NUMBER() OVER (
+            PARTITION BY model_key, metric_id
             ORDER BY evaluation_timestamp DESC NULLS LAST, composite_slug ASC
         ) = 1
         ORDER BY model_key
@@ -2959,7 +2962,7 @@ def _pick_primary_metric_key(
       2. a metric that measures the task ahead of one that only describes the
          run (registry `metadata.role = diagnostic`), which is what stops a
          page headlining cost-per-task or average word count;
-      3. widest distinct-model coverage, then most headline rows, then
+      3. newest AA scale, then widest model coverage, most headline rows and
          metric key.
 
     `metrics` is built from headline rows only, so presence in the list IS
@@ -2979,6 +2982,7 @@ def _pick_primary_metric_key(
             0 if preferred is not None and (m.get("base_key") or m["key"]) == preferred
             else 1,
             1 if m.get("is_diagnostic") else 0,
+            aa_index.version_order(m["key"]),
             -int(m.get("models_count") or 0),
             -int(m.get("rows_count") or 0),
             m["key"],
@@ -3234,6 +3238,21 @@ def _hierarchy_composite_slices(
                 for r in rows
             ],
         })
+
+    # A scoring revision is a whole-index measurement. Expose each qualified
+    # leaderboard as a split without manufacturing a second set of facts.
+    if benchmark_id == aa_index.INDEX:
+        versions = metrics.get((composite_slug, benchmark_id), ())
+        for key, display, sources, *_ in versions:
+            label = key.rpartition("::")[2]
+            if label == aa_index.UNKNOWN or aa_index.version_order(key) != (1,):
+                out.append({
+                    "key": label,
+                    "display_name": label,
+                    "is_bare_stem": False,
+                    "metrics": [{"key": key, "display_name": display or key,
+                                 "sources": list(sources or [])}],
+                })
 
     # (2) Within-benchmark slice_key cuts (MMLU subjects, etc.).
     rows = slices.get((composite_slug, benchmark_id), ())

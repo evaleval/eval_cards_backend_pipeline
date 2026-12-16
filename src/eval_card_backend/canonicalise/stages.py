@@ -28,6 +28,7 @@ from typing import Callable, Iterable, NamedTuple
 import duckdb
 import pyarrow as pa
 
+from eval_card_backend.canonicalise import aa_index
 from eval_card_backend.signals import reproducibility
 from eval_card_backend.canonicalise import evalcard_tags, taxonomy, udfs
 from eval_card_backend.config import EEE_DATASET_REPO
@@ -2000,6 +2001,8 @@ def stage_c_resolve_identities(con) -> None:
     resolution_hotfixes.fix_scicode_hal_main_rate(con)
 
     _apply_metric_folds(con)
+
+    aa_index.qualify_scores(con)
 
     _apply_slice_key(con)
 
@@ -5553,6 +5556,8 @@ def _page_metric_order_sql(*, base_metric: str, preferred_metric: str,
     return (
         f"COALESCE({base_metric} = {preferred_metric}, FALSE) DESC, "
         f"{_diagnostic_role_sql(metadata)} ASC, "
+        # Older versions often cover more models than the current index.
+        f"{aa_index.version_sql(metric)} DESC NULLS LAST, "
         f"{models} DESC, {rows} DESC, {metric} ASC"
     )
 
