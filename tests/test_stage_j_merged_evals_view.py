@@ -386,6 +386,59 @@ def test_default_metric_prefers_distinct_model_coverage(clean_out_dir):
     ).fetchone() == ("metric-b", True)
 
 
+def _clone_qualified_mmlu_row(con, model_key: str, score: float, qualifier: str):
+    """A root mmlu reading of `accuracy` under a metric qualifier, keyed the
+    way resolution keys it: `<base>::<qualifier>`, with the base metric
+    unchanged (Artificial Analysis publishes its index this way, one
+    qualifier per index version)."""
+    key = f"accuracy::{qualifier}"
+    con.execute(
+        "INSERT INTO fact_results SELECT * REPLACE ("
+        f"  '{model_key}' AS model_aggregation_key,"
+        f"  '{model_key}' AS model_raw,"
+        f"  '{model_key}' AS model_key,"
+        "  CAST(NULL AS VARCHAR) AS model_id,"
+        f"  '{model_key}-{next(_clone_seq)}-fact' AS fact_id,"
+        f"  {score} AS score,"
+        f"  {score} AS score_canonical,"
+        "  'root' AS aggregate_level,"
+        f"  '{key}' AS metric_key,"
+        f"  '{key}' AS metric_key_effective,"
+        "  'accuracy' AS metric_base_key,"
+        f"  '{qualifier}' AS metric_qualifier"
+        ") FROM fact_results WHERE benchmark_key = 'mmlu' AND score IS NOT NULL "
+        "LIMIT 1"
+    )
+
+
+def test_qualified_variants_of_one_metric_keep_distinct_names(clean_out_dir):
+    """Variants that share a base metric (index versions, GPQA's answer
+    formats) are separate metrics on the merged page, so each needs its own
+    name. The registry name belongs to the base metric and is the same for
+    all of them; the qualifier is what tells them apart."""
+    def mutate(con):
+        for i in range(3):
+            _clone_qualified_mmlu_row(con, f"v5-{i}", 0.6 + i / 100, "AA v5")
+        for i in range(2):
+            _clone_qualified_mmlu_row(con, f"v43-{i}", 0.5 + i / 100, "AA v4.3")
+        con.execute("DELETE FROM fact_results WHERE benchmark_key = 'mmlu'"
+                    " AND metric_qualifier IS DISTINCT FROM 'AA v5'"
+                    " AND metric_qualifier IS DISTINCT FROM 'AA v4.3'")
+
+    con = _materialise_views(clean_out_dir, mutate=mutate)
+    preferred_id, preferred_name, metrics = con.execute(
+        "SELECT preferred_metric_id, preferred_metric_display_name, metrics "
+        "FROM merged_evals_view WHERE benchmark_id = 'mmlu'"
+    ).fetchone()
+    assert {(m["metric_id"], m["display_name"]) for m in metrics} == {
+        ("accuracy::AA v5", "Accuracy (AA v5)"),
+        ("accuracy::AA v4.3", "Accuracy (AA v4.3)"),
+    }
+    # the default metric is named for its own variant, not the base metric
+    assert preferred_id == "accuracy::AA v5"
+    assert preferred_name == "Accuracy (AA v5)"
+
+
 def test_a_preferred_metric_with_no_headline_rows_does_not_win(clean_out_dir):
     """The registry preference only wins when the metric actually reads on
     the page. `metric-c` is published for four models but only as assisted

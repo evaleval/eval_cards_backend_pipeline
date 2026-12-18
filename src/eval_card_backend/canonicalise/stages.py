@@ -9675,6 +9675,7 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
             SELECT r.benchmark_id, r.evaluation_id, r.composite_slug,
                    r.composite_display_name, r.family_id, r.family_display_name,
                    r.metric_id_effective, r.metric_base_id,
+                   r.metric_display_name,
                    r.model_key, r.model_info,
                    r.score, r.score_canonical, r.scale_conversion,
                    r.protocol_condition, r.lower_is_better,
@@ -9691,6 +9692,7 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
                    r.composite_slug, r.composite_display_name,
                    r.family_id, r.family_display_name,
                    r.metric_id_effective, r.metric_base_id,
+                   r.metric_display_name,
                    r.model_key, r.model_info,
                    r.score, r.score_canonical, r.scale_conversion,
                    r.protocol_condition, r.lower_is_better,
@@ -9721,6 +9723,12 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
         metric_stats AS (
             SELECT benchmark_id, metric_id_effective,
                    MAX(metric_base_id)             AS metric_base_id,
+                   -- eval_results_view's name, qualifier included
+                   -- ("Artificial Analysis Index (AA v5)"): the registry
+                   -- name of the base metric alone is the same for every
+                   -- qualified variant, so the page could not tell them
+                   -- apart. MAX keeps the build deterministic.
+                   MAX(metric_display_name)        AS metric_display_name,
                    -- The direction the merged cells themselves resolved to
                    -- (benchmark override, registry, record), not the
                    -- registry default for the metric. NULL when the cells
@@ -9765,6 +9773,7 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
                    metric_id_effective AS default_metric_id,
                    -- the registry id behind it, for the metric-meta joins
                    metric_base_id      AS default_metric_base_id,
+                   metric_display_name AS default_metric_display_name,
                    COALESCE(is_registry_preferred, FALSE) AS preferred_from_registry,
                    lower_is_better,
                    results_count, models_count, scored_models_count, sources_count
@@ -9860,7 +9869,9 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
             SELECT ms.benchmark_id,
                    LIST({{
                        'metric_id': ms.metric_id_effective,
-                       'display_name': COALESCE(cm.display_name, ms.metric_id_effective),
+                       'display_name': COALESCE(ms.metric_display_name,
+                                                cm.display_name,
+                                                ms.metric_id_effective),
                        'results_count': CAST(ms.results_count AS INTEGER),
                        'models_count': CAST(ms.models_count AS INTEGER),
                        'sources_count': CAST(ms.sources_count AS INTEGER),
@@ -9894,7 +9905,8 @@ def stage_j_merged_evals_view(con, snapshot_id: str) -> None:
             fam.family_display_name,
             u.grain,
             dm.default_metric_id                    AS preferred_metric_id,
-            COALESCE(cm.display_name, dm.default_metric_id)
+            COALESCE(dm.default_metric_display_name, cm.display_name,
+                     dm.default_metric_id)
                                                     AS preferred_metric_display_name,
             dm.preferred_from_registry,
             dm.lower_is_better                      AS lower_is_better,
