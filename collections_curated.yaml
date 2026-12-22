@@ -105,11 +105,9 @@ inesia-evaluations:
     GPT-5.4 on Humanity's Last Exam (first 100 questions, two judge models), GPQA-Diamond
     (198 questions, four epochs) and IFEval (541 prompts).
   caution_banner: >-
-    Models were served through OpenRouter with temperature and reasoning effort left at
-    provider defaults and output capped at 16,384 tokens. Humanity's Last Exam covers the
-    first 100 of its 2,500 questions, without tools, with results reported separately for
-    two judge models (GLM-5.3 Flash and Gemini 3.7 Flash), so it is not directly comparable
-    with full-set results from other evaluators. GPQA-Diamond and IFEval were run in full.
+    Models were served through OpenRouter at provider-default temperature and reasoning
+    effort, output capped at 16,384 tokens. Humanity's Last Exam covers the first 100 of
+    2,500 questions, without tools, so it is not directly comparable with full-set results.
   merge_raw_keys:
     - inesia/inspect-ai
   organizations:
