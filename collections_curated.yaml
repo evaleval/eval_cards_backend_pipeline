@@ -84,6 +84,27 @@ uk-aisi-inference-scaling:
   # benchmarks and so never reaches the aggregate-only pair.
   has_trajectories: true
 
+inesia-evaluations:
+  display_name: INESIA evaluations
+  curated: true
+  summary: >-
+    Nine evaluation runs by INESIA, France's national institute for the evaluation and
+    security of AI, conducted in November 2026 with Inspect AI: Claude Opus 4.6, Kimi K3 and
+    GPT-5.4 on Humanity's Last Exam (first 100 questions, two judge models), GPQA-Diamond
+    (198 questions, four epochs) and IFEval (541 prompts).
+  caution_banner: >-
+    Models were served through OpenRouter with temperature and reasoning effort left at
+    provider defaults and output capped at 16,384 tokens. Humanity's Last Exam covers the
+    first 100 of its 2,500 questions, without tools, with results reported separately for
+    two judge models (GLM-5.3 Flash and Gemini 3.7 Flash), so it is not directly comparable
+    with full-set results from other evaluators. GPQA-Diamond and IFEval were run in full.
+  merge_raw_keys:
+    - inesia/inspect-ai
+  organizations:
+    - org_id: inesia
+      role: evaluator
+      primary: true
+
 eu-aio-harmful-manipulation:
   display_name: Evaluating AI Models for Harmful Manipulation
   kind: regulatory_study
