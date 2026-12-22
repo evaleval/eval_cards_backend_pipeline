@@ -1024,7 +1024,8 @@ _ACCURACY_LIKE_METRIC_KINDS = frozenset(
 _CONTEXT_AGGREGATE = "task_mean_score"
 
 
-def write_collection_context(con, out_dir: Path, snapshot_meta: dict) -> Path | None:
+def write_collection_context(con, out_dir: Path, snapshot_meta: dict, *,
+                             strict: bool = False) -> Path | None:
     """collection_context.json — per (collection, benchmark, model) measurement
     context: the collection's own published cells plus every other EEE
     measurement of the same model on the same benchmark, pre-joined on
@@ -1041,17 +1042,35 @@ def write_collection_context(con, out_dir: Path, snapshot_meta: dict) -> Path | 
     `scale_conversion` for their (composite, benchmark) group instead of
     re-deriving the group-suspect detection.
 
-    Fails closed: a (collection, benchmark) pair is only considered when the
-    collection is curated with `has_trajectories`, declares the
-    `task_mean_score` rule for the benchmark, and the registry benchmark
-    entity carries `official_task_count` (shown as coverage context).
+    Three routes build entries, and each fails closed:
+
+    - trajectory: a curated collection with `has_trajectories`, on a
+      benchmark it declares the `task_mean_score` rule for, whose registry
+      benchmark entity carries `official_task_count` (shown as coverage
+      context). Its marks are recomputed from the released attempts.
+    - same_model: a `context_benchmarks` entry with `context_mode:
+      same_model`, for a collection without trajectories. Its mark is the
+      collection's own headline row on the context metric, and
+      `official_task_count` comes from that config entry. Same shape as the
+      trajectory route; see `_context_same_model_entry`.
+    - population: a `context_benchmarks` entry with `context_mode:
+      population`, comparing other models; its own shape, see
+      `_context_population_entry`.
+
+    A same_model benchmark declared in the curated file always yields an
+    entry or a WARNING naming the reason; with `strict` (a full run, as the
+    curated-entry guards are strict) the reason raises instead. A config
+    subset can legitimately lack the rows, so it only warns.
+
     Returns None (no file) when nothing clears the gates; a file left in
     `out_dir` by an earlier run is then removed.
 
-    Shape — `{collection_id: {benchmark_key: {…}}}` where each entry is::
+    Shape of the trajectory and same_model routes —
+    `{collection_id: {benchmark_key: {…}}}` where each entry is::
 
         harvested_at            snapshot id the external side was read at
-        official_task_count     registry-curated denominator
+        metric_id               the canonical metric every mark is on
+        official_task_count     curated benchmark size
         context_sources         [{id, display_name}] of the contributing
                                 composites, ordered by id
         context_source_display  those display names joined, caption-ready
@@ -1084,6 +1103,16 @@ def write_collection_context(con, out_dir: Path, snapshot_meta: dict) -> Path | 
             "canonical_metrics",
         )
     ) and _column_exists(con, "fact_results", "agent_scaffold_raw")
+    has_headline_tables = all(
+        _table_exists(con, t)
+        for t in (
+            "fact_results",
+            "fact_headline",
+            "eval_results_view",
+            "benchmark_catalog",
+            "canonical_metrics",
+        )
+    )
 
     payload: dict[str, dict] = {}
     curated = collections_src.load_curated()
@@ -1098,19 +1127,43 @@ def write_collection_context(con, out_dir: Path, snapshot_meta: dict) -> Path | 
                 if built is not None:
                     payload.setdefault(collection_id, {})[bench["benchmark_key"]] = built
         context_benchmarks = entry.get("context_benchmarks") or {}
-        if isinstance(context_benchmarks, dict) and _table_exists(con, "eval_results_view"):
+        if isinstance(context_benchmarks, dict):
             for bench_key in sorted(context_benchmarks):
                 cfg = context_benchmarks[bench_key]
-                if not isinstance(cfg, dict) or cfg.get("context_mode") != "population":
+                if not isinstance(cfg, dict):
                     continue
-                built = _context_population_entry(
-                    con,
-                    collection_id,
-                    bench_key,
-                    cfg,
-                    panels_map.get(collection_id) or {},
-                    snapshot_meta,
-                )
+                if cfg.get("context_mode") == "same_model":
+                    try:
+                        if not has_headline_tables:
+                            raise _ContextSkipped(
+                                "the headline and view tables are not on the "
+                                "connection"
+                            )
+                        built = _context_same_model_entry(
+                            con, collection_id, bench_key, cfg, snapshot_meta
+                        )
+                    except _ContextSkipped as skipped:
+                        message = (
+                            f"collection_context(same_model): {collection_id}/"
+                            f"{bench_key} is declared but emits no context — "
+                            f"{skipped}"
+                        )
+                        if strict and not isinstance(skipped, _CollectionAbsent):
+                            raise RuntimeError(message) from None
+                        log.warning("%s", message)
+                        continue
+                elif (cfg.get("context_mode") == "population"
+                        and _table_exists(con, "eval_results_view")):
+                    built = _context_population_entry(
+                        con,
+                        collection_id,
+                        bench_key,
+                        cfg,
+                        panels_map.get(collection_id) or {},
+                        snapshot_meta,
+                    )
+                else:
+                    continue
                 if built is not None:
                     payload.setdefault(collection_id, {})[bench_key] = built
 
@@ -1425,10 +1478,19 @@ def _context_official_task_count(con, benchmark_key: str) -> int | None:
     return row[0] if row else None
 
 
-def _context_metric(con, benchmark_key: str) -> str | None:
+def _context_metric(con, benchmark_key: str,
+                    kind_from_collection: str | None = None) -> str | None:
     """The registry `preferred_metric_id` for the benchmark, when its kind is
     accuracy-like and its bounds are a sane [0, 1]. None otherwise — the
-    context strip has no axis to place external points on."""
+    context strip has no axis to place external points on.
+
+    `kind_from_collection` scopes the observed-kind fallback to that
+    collection's own rows, so the kind is what the subject's record says it
+    measured. Across every source the most common kind can be a converter's
+    generic label instead: on the full corpus `hle`/`accuracy` reads
+    `benchmark_score` (Artificial Analysis and LLM Stats, 1,392 rows) over
+    `accuracy` (250 rows), though all of them report the same [0, 1]
+    fraction of questions answered correctly."""
     row = con.execute(
         """
         SELECT cb.preferred_metric_id, cm.metric_kind,
@@ -1443,15 +1505,18 @@ def _context_metric(con, benchmark_key: str) -> str | None:
         return None
     metric_id, kind, min_score, max_score, lower_is_better = row
     if kind is None:
+        scope = "" if kind_from_collection is None else "AND collection_id = ?"
         kind = con.execute(
-            """
+            f"""
             SELECT metric_kind FROM fact_results
             WHERE benchmark_key = ? AND metric_key = ? AND metric_kind IS NOT NULL
+              {scope}
             GROUP BY 1
             ORDER BY count(*) DESC, metric_kind
             LIMIT 1
             """,
-            [benchmark_key, metric_id],
+            [benchmark_key, metric_id,
+             *([] if kind_from_collection is None else [kind_from_collection])],
         ).fetchone()
         kind = kind[0] if kind else None
     if kind not in _ACCURACY_LIKE_METRIC_KINDS:
@@ -1590,6 +1655,11 @@ def _context_external_points(con, *, collection_id: str, benchmark_key: str,
             )
             SELECT model, scaffold, score,
                    MIN(score_se) AS score_se,
+                   -- Over the raw strings, before `_context_run_date`: within
+                   -- one shape this is the earliest stamp (dates and ISO
+                   -- stamps sort by time, epoch seconds all have ten integer
+                   -- digits). A key mixing shapes takes the epoch stamp,
+                   -- which sorts before any year; none in the corpus does.
                    MIN(run_date) AS run_date,
                    MAX(ts)       AS retrieved_ts
             FROM keyed
@@ -1627,7 +1697,7 @@ def _context_external_points(con, *, collection_id: str, benchmark_key: str,
                 "score_se": (
                     None if score_se is None else round(score_se, 6)
                 ),
-                "run_date": str(run_date) if run_date is not None else None,
+                "run_date": _context_run_date(run_date),
                 "retrieved_at": _context_retrieved_date(retrieved_ts),
             })
 
@@ -1644,6 +1714,36 @@ def _context_retrieved_date(retrieved_ts) -> str | None:
     return datetime.fromtimestamp(
         float(retrieved_ts), tz=timezone.utc
     ).date().isoformat()
+
+
+# An `evaluation_timestamp` that is a bare number is read as epoch seconds
+# only inside [1e9, 2e9) (2001-09-09 to 2033-05-18). Every numeric stamp in
+# the corpus sits in [1.687e9, 1.796e9], so none is milliseconds; one outside
+# the window has no unit to read it by.
+_RUN_DATE_EPOCH_SECONDS = (1e9, 2e9)
+_RUN_DATE_NUMBER_RE = re.compile(r"\d+(\.\d+)?")
+_RUN_DATE_PREFIX_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _context_run_date(run_date) -> str | None:
+    """Calendar date of a source's stated run time, as the payload shows it.
+
+    Epoch seconds become their UTC date. A stamp opening with `YYYY-MM-DD`
+    keeps that date as written, whatever time or offset follows. Anything
+    else (`YYYY-MM`, a number outside the seconds window) passes through
+    unchanged: a coarser or unreadable stamp is still what the source said.
+    """
+    if run_date is None:
+        return None
+    text = str(run_date)
+    if _RUN_DATE_NUMBER_RE.fullmatch(text):
+        value = float(text)
+        lo, hi = _RUN_DATE_EPOCH_SECONDS
+        if lo <= value < hi:
+            return datetime.fromtimestamp(value, tz=timezone.utc).date().isoformat()
+        return text
+    prefix = _RUN_DATE_PREFIX_RE.match(text)
+    return prefix.group(0) if prefix else text
 
 
 def _context_drop_rereports(model_key: str, points: list[dict]) -> list[dict]:
@@ -1999,6 +2099,7 @@ def _context_benchmark_entry(con, collection_id: str, entry: dict, bench: dict,
         return None
     return {
         "harvested_at": snapshot_meta["snapshot_id"],
+        "metric_id": metric_id,
         "official_task_count": official_task_count,
         "context_sources": context_sources,
         # Caption-ready label for the source side, pre-joined so the reader
@@ -2011,6 +2112,208 @@ def _context_benchmark_entry(con, collection_id: str, entry: dict, bench: dict,
         "models_without_assisted": sorted(
             without_assisted, key=lambda m: m["display_name"]
         ),
+        "models": models,
+    }
+
+
+class _ContextSkipped(Exception):
+    """A declared context that cannot be built; the message is the reason.
+    `write_collection_context` warns with it, or raises on a strict run."""
+
+
+class _CollectionAbsent(_ContextSkipped):
+    """The collection has no rows at all in this run. Whether it may be
+    absent is the curated-entry guard's decision (Stage D), so this only
+    warns, on strict runs too."""
+
+
+def _context_same_model_entry(con, collection_id: str, benchmark_key: str,
+                              cfg: dict, snapshot_meta: dict) -> dict:
+    """One benchmark's context block for a collection without trajectories.
+    Same shape and external side as the trajectory route. Raises
+    `_ContextSkipped` with the reason when a gate closes.
+
+    The collection's mark per model is its headline cell on the page
+    (`eval_results_view` with `is_headline`): the number the page ranks.
+    Reruns under one condition pool into that one cell (their median), so a
+    model with several runs still has one mark. For a cell pooled from more
+    than one fact the view carries no SE (a median over runs has no single
+    standard error), so the mark then has none either; a one-fact cell
+    carries that fact's own published canonical SE. The external side takes
+    every other source's headline reading by the same pick.
+
+    Fields only a trajectory pool can fill carry the values the frontend
+    reads as not recorded: `attempts_min`/`attempts_max` 0, `assisted` null,
+    and `models_without_assisted` empty, since the collection ran no
+    feedback arm for a mark to be missing from.
+    """
+    # A collection with no rows at all is the curated-entry guard's case:
+    # it decides whether the collection may be absent from this run.
+    if not con.execute(
+        "SELECT count(*) FROM fact_results WHERE collection_id = ?",
+        [collection_id],
+    ).fetchone()[0]:
+        raise _CollectionAbsent("the collection has no rows in this run")
+    has_rows = con.execute(
+        "SELECT count(*) FROM fact_results "
+        "WHERE collection_id = ? AND benchmark_key = ?",
+        [collection_id, benchmark_key],
+    ).fetchone()[0]
+    if not has_rows:
+        raise _ContextSkipped("the collection has no rows on the benchmark")
+
+    metric_id = _context_metric(
+        con, benchmark_key, kind_from_collection=collection_id
+    )
+    if metric_id is None:
+        raise _ContextSkipped(
+            "the benchmark has no accuracy-like preferred metric on [0, 1]"
+        )
+
+    own_composites = [
+        r[0] for r in con.execute(
+            """
+            SELECT DISTINCT composite_slug FROM fact_results
+            WHERE collection_id = ? AND benchmark_key = ?
+              AND metric_key_effective = ? AND composite_slug IS NOT NULL
+            ORDER BY 1
+            """,
+            [collection_id, benchmark_key, metric_id],
+        ).fetchall()
+    ]
+    if not own_composites:
+        raise _ContextSkipped(
+            f"the collection has no rows on the context metric {metric_id}"
+        )
+    # The subject's scores are held to the scale gate the external side's
+    # are.
+    unusable = [
+        slug for slug in own_composites
+        if not _context_scale_is_usable(con, slug, benchmark_key, metric_id)
+    ]
+    if unusable:
+        raise _ContextSkipped(
+            f"no single usable scale conversion on {', '.join(unusable)}"
+        )
+
+    context_sources, external = _context_external_points(
+        con, collection_id=collection_id, benchmark_key=benchmark_key,
+        metric_id=metric_id,
+    )
+    if not external:
+        raise _ContextSkipped(
+            f"no other source reports {benchmark_key} on {metric_id}"
+        )
+
+    # The view's `model_key` is `model_aggregation_key`, the key the
+    # external side groups on, so the cells join without re-deriving them.
+    cells = con.execute(
+        """
+        SELECT model_key, score_canonical, score_se_canonical,
+               protocol_condition
+        FROM eval_results_view
+        WHERE collection_id = ? AND benchmark_id = ?
+          AND metric_id_effective = ?
+          AND is_headline
+          AND score_canonical IS NOT NULL
+          AND model_key IS NOT NULL
+        ORDER BY 1, 2, 3, 4
+        """,
+        [collection_id, benchmark_key, metric_id],
+    ).fetchall()
+    by_model: dict[str, list[tuple]] = defaultdict(list)
+    for row in cells:
+        by_model[row[0]].append(row)
+    if not by_model:
+        raise _ContextSkipped(
+            f"the collection has no scored headline cell on {metric_id}"
+        )
+
+    # `n_samples` is the record's typed `uncertainty.num_samples`, the count
+    # the published SE is over. The wider `n_items_*` bounds also read
+    # `source_data.samples_number`, which a record may state as the dataset
+    # total (INESIA's HLE rows: 100 scored, 2,500 stated) and so is not the
+    # count this score was computed on. A cell's count is that of its scored
+    # headline facts, the ones the view pools into its value, when every one
+    # states the same; otherwise 0, which the frontend reads as not counted.
+    counts = {
+        model_key: (n_distinct, n_null, n_samples)
+        for model_key, n_distinct, n_null, n_samples in con.execute(
+            """
+            SELECT model_aggregation_key,
+                   count(DISTINCT n_samples),
+                   count(*) FILTER (WHERE n_samples IS NULL),
+                   MIN(n_samples)
+            FROM fact_results
+            WHERE fact_id IN (SELECT fact_id FROM fact_headline
+                              WHERE is_headline)
+              AND collection_id = ? AND benchmark_key = ?
+              AND metric_key_effective = ?
+              AND score_canonical IS NOT NULL
+              AND model_aggregation_key IS NOT NULL
+            GROUP BY 1
+            """,
+            [collection_id, benchmark_key, metric_id],
+        ).fetchall()
+    }
+
+    models: dict[str, dict] = {}
+    without_context: list[str] = []
+    display_names = _context_display_names(con, sorted(by_model))
+    for model_key in sorted(by_model):
+        model_cells = by_model[model_key]
+        # The view heads one cell per composite, model and metric. More than
+        # one here means the headline pick broke or the collection reports
+        # the benchmark under several composites; either way one mark would
+        # be a guess.
+        if len(model_cells) != 1:
+            raise RuntimeError(
+                f"collection_context(same_model): {collection_id}/"
+                f"{benchmark_key}/{model_key} has {len(model_cells)} headline "
+                f"cells on {metric_id}; expected exactly one (a broken "
+                f"headline pick, or the benchmark under several composites), "
+                f"so one mark would be a guess"
+            )
+        _, score, score_se, protocol_condition = model_cells[0]
+        if not 0.0 <= score <= 1.0:
+            raise RuntimeError(
+                f"collection_context(same_model): {collection_id}/"
+                f"{benchmark_key}/{model_key} converts to {score!r}, "
+                f"outside [0, 1]"
+            )
+        n_distinct, n_null, n_samples = counts.get(model_key, (0, 0, None))
+        display_name = display_names.get(model_key, model_key)
+        points = external.get(model_key)
+        if not points:
+            without_context.append(display_name)
+            continue
+        models[model_key] = {
+            "display_name": display_name,
+            "score": round(score, 6),
+            "score_se": None if score_se is None else round(score_se, 6),
+            "n_tasks": n_samples if n_distinct == 1 and n_null == 0 else 0,
+            "attempts_min": 0,
+            "attempts_max": 0,
+            "protocol_condition": protocol_condition,
+            "assisted": None,
+            "external": points,
+        }
+
+    if not models:
+        raise _ContextSkipped(
+            "no other source reports any of its models: "
+            + ", ".join(sorted(without_context))
+        )
+    return {
+        "harvested_at": snapshot_meta["snapshot_id"],
+        "metric_id": metric_id,
+        "official_task_count": cfg["official_task_count"],
+        "context_sources": context_sources,
+        "context_source_display": ", ".join(
+            s["display_name"] for s in context_sources
+        ),
+        "models_without_context": sorted(without_context),
+        "models_without_assisted": [],
         "models": models,
     }
 

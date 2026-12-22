@@ -79,6 +79,14 @@ COLLECTION_ORG_ROLES: frozenset[str] = frozenset({
     "publisher",
 })
 
+# `context_benchmarks` modes the collection_context sidecar can build. A
+# `same_model` entry carries only these keys, so a key it would ignore is a
+# config error rather than a silently unread setting.
+CONTEXT_MODES: frozenset[str] = frozenset({"population", "same_model"})
+SAME_MODEL_CONTEXT_KEYS: frozenset[str] = frozenset(
+    {"context_mode", "official_task_count"}
+)
+
 _SLUG_MAX = 80
 
 
@@ -237,6 +245,45 @@ def _validate_curated_entry(cid: str, entry: dict) -> None:
                 f"curated collection {cid!r}: datastore_source.panels must be a "
                 f"non-empty path relative to the curated file"
             )
+
+    context_benchmarks = entry.get("context_benchmarks")
+    if context_benchmarks is not None:
+        if not isinstance(context_benchmarks, dict) or not context_benchmarks:
+            raise ValueError(
+                f"curated collection {cid!r}: context_benchmarks must be a "
+                f"non-empty mapping"
+            )
+        for bench_key, cfg in context_benchmarks.items():
+            if not isinstance(bench_key, str) or not bench_key.strip():
+                raise ValueError(
+                    f"curated collection {cid!r}: context_benchmarks keys must "
+                    f"be non-empty strings, got {bench_key!r}"
+                )
+            where = f"curated collection {cid!r}: context_benchmarks[{bench_key!r}]"
+            if not isinstance(cfg, dict):
+                raise ValueError(f"{where} must be a mapping")
+            mode = cfg.get("context_mode")
+            if not isinstance(mode, str) or mode not in CONTEXT_MODES:
+                raise ValueError(
+                    f"{where}.context_mode={mode!r} not in {sorted(CONTEXT_MODES)}"
+                )
+            if mode != "same_model":
+                continue
+            # The trajectory route already builds same-model context for
+            # such a collection, and two routes would write one key.
+            if entry.get("has_trajectories"):
+                raise ValueError(
+                    f"{where}: same_model is for collections without "
+                    f"trajectories; has_trajectories builds this context"
+                )
+            unknown = sorted(set(cfg) - SAME_MODEL_CONTEXT_KEYS)
+            if unknown:
+                raise ValueError(f"{where}: unknown same_model keys {unknown}")
+            count = cfg.get("official_task_count")
+            if not isinstance(count, int) or isinstance(count, bool) or count <= 0:
+                raise ValueError(
+                    f"{where}.official_task_count must be a positive integer"
+                )
 
     overview_models = entry.get("overview_models")
     if overview_models is not None:

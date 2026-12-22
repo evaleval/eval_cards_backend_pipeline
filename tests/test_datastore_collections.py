@@ -871,6 +871,8 @@ def test_datastore_study_end_to_end(tmp_path, monkeypatch):
     ctx = json.loads((out_dir / "collection_context.json").read_text(encoding="utf-8"))
     ah_ctx = ctx[STUDY_ID]["agentharm-manipulation"]
     assert ah_ctx["comparison_mode"] == "population"
+    # metric_id belongs to the same-model shape; the population one keeps its own.
+    assert "metric_id" not in ah_ctx
     assert ah_ctx["lower_is_better"] is True
     assert len(ah_ctx["external_models"]) == 1
     assert ah_ctx["study_models"][0]["score"] == pytest.approx(0.25)
