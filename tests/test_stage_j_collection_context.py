@@ -1072,6 +1072,21 @@ def test_same_model_reruns_under_one_condition_are_one_mark(
     )
 
 
+def test_same_model_unscored_rerun_does_not_blank_the_count(
+    tmp_path, monkeypatch
+):
+    """An unscored rerun under the headline condition is a headline fact the
+    view leaves out of its value, so it leaves the count alone."""
+    _write_same_model_curated(tmp_path, monkeypatch)
+    con = _build_same_model_con()
+    _add_fact(con, model_raw=MODEL_A_RAW, condition=A_FULL, score=None,
+              n_samples=None, se=None)
+    model_a = _entry(_write(con, tmp_path)[0])["models"][MODEL_A_KEY]
+    assert (model_a["score"], model_a["score_se"], model_a["n_tasks"]) == (
+        0.6, 0.04, 10,
+    )
+
+
 def test_same_model_reruns_stating_different_counts_are_not_counted(
     tmp_path, monkeypatch
 ):
@@ -1146,7 +1161,11 @@ def test_same_model_metric_kind_is_read_off_the_collection_rows(
 
 
 def _no_rows_on_benchmark(con):
-    con.execute("DELETE FROM fact_results WHERE collection_id = ?", [COLLECTION])
+    # the collection is in the run, on another benchmark only
+    con.execute(
+        "UPDATE fact_results SET benchmark_key = 'otherbench' "
+        "WHERE collection_id = ?", [COLLECTION],
+    )
 
 
 def _non_accuracy_kind(con):
@@ -1242,6 +1261,26 @@ def test_same_model_skip_raises_on_a_full_run(
     out.mkdir()
     with pytest.raises(RuntimeError, match=re.escape(reason)):
         sidecars.write_collection_context(con, out, SNAPSHOT, strict=True)
+
+
+@pytest.mark.parametrize("strict", [False, True], ids=["subset", "full"])
+def test_same_model_collection_absent_from_the_run_only_warns(
+    tmp_path, monkeypatch, caplog, strict
+):
+    """Whether a collection may be missing from a run is the curated-entry
+    guard's call, so a collection with no rows at all warns and is skipped
+    on a full run too."""
+    _write_same_model_curated(tmp_path, monkeypatch)
+    con = _build_same_model_con()
+    con.execute("DELETE FROM fact_results WHERE collection_id = ?", [COLLECTION])
+    out = tmp_path / "out"
+    out.mkdir()
+    with caplog.at_level(logging.WARNING, logger=sidecars.log.name):
+        path = sidecars.write_collection_context(
+            con, out, SNAPSHOT, strict=strict
+        )
+    assert path is None
+    assert "the collection has no rows in this run" in caplog.text
 
 
 def test_same_model_entry_passes_a_full_run(tmp_path, monkeypatch):

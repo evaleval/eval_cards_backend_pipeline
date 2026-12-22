@@ -36,7 +36,8 @@
 #               with `has_trajectories` gets this context from its
 #               trajectories instead). Keys: `official_task_count`, the
 #               benchmark's full size, required because the registry entity
-#               does not always carry it.
+#               does not always carry it. The collection must report the
+#               benchmark itself, not only its children, under one composite.
 
 uk-aisi-inference-scaling:
   display_name: How Inference Compute Shapes Frontier LLM Evaluation

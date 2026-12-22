@@ -1148,7 +1148,7 @@ def write_collection_context(con, out_dir: Path, snapshot_meta: dict, *,
                             f"{bench_key} is declared but emits no context — "
                             f"{skipped}"
                         )
-                        if strict:
+                        if strict and not isinstance(skipped, _CollectionAbsent):
                             raise RuntimeError(message) from None
                         log.warning("%s", message)
                         continue
@@ -2121,6 +2121,12 @@ class _ContextSkipped(Exception):
     `write_collection_context` warns with it, or raises on a strict run."""
 
 
+class _CollectionAbsent(_ContextSkipped):
+    """The collection has no rows at all in this run. Whether it may be
+    absent is the curated-entry guard's decision (Stage D), so this only
+    warns, on strict runs too."""
+
+
 def _context_same_model_entry(con, collection_id: str, benchmark_key: str,
                               cfg: dict, snapshot_meta: dict) -> dict:
     """One benchmark's context block for a collection without trajectories.
@@ -2141,6 +2147,13 @@ def _context_same_model_entry(con, collection_id: str, benchmark_key: str,
     and `models_without_assisted` empty, since the collection ran no
     feedback arm for a mark to be missing from.
     """
+    # A collection with no rows at all is the curated-entry guard's case:
+    # it decides whether the collection may be absent from this run.
+    if not con.execute(
+        "SELECT count(*) FROM fact_results WHERE collection_id = ?",
+        [collection_id],
+    ).fetchone()[0]:
+        raise _CollectionAbsent("the collection has no rows in this run")
     has_rows = con.execute(
         "SELECT count(*) FROM fact_results "
         "WHERE collection_id = ? AND benchmark_key = ?",
@@ -2220,9 +2233,9 @@ def _context_same_model_entry(con, collection_id: str, benchmark_key: str,
     # the published SE is over. The wider `n_items_*` bounds also read
     # `source_data.samples_number`, which a record may state as the dataset
     # total (INESIA's HLE rows: 100 scored, 2,500 stated) and so is not the
-    # count this score was computed on. A cell's count is its headline
-    # facts' when every one states the same; otherwise 0, which the frontend
-    # reads as not counted.
+    # count this score was computed on. A cell's count is that of its scored
+    # headline facts, the ones the view pools into its value, when every one
+    # states the same; otherwise 0, which the frontend reads as not counted.
     counts = {
         model_key: (n_distinct, n_null, n_samples)
         for model_key, n_distinct, n_null, n_samples in con.execute(
@@ -2236,6 +2249,7 @@ def _context_same_model_entry(con, collection_id: str, benchmark_key: str,
                               WHERE is_headline)
               AND collection_id = ? AND benchmark_key = ?
               AND metric_key_effective = ?
+              AND score_canonical IS NOT NULL
               AND model_aggregation_key IS NOT NULL
             GROUP BY 1
             """,
@@ -2248,13 +2262,17 @@ def _context_same_model_entry(con, collection_id: str, benchmark_key: str,
     display_names = _context_display_names(con, sorted(by_model))
     for model_key in sorted(by_model):
         model_cells = by_model[model_key]
-        # The headline pick names one cell per model and metric; more than
-        # one means it broke, and picking either would plot a guess.
+        # The view heads one cell per composite, model and metric. More than
+        # one here means the headline pick broke or the collection reports
+        # the benchmark under several composites; either way one mark would
+        # be a guess.
         if len(model_cells) != 1:
             raise RuntimeError(
                 f"collection_context(same_model): {collection_id}/"
                 f"{benchmark_key}/{model_key} has {len(model_cells)} headline "
-                f"cells on {metric_id}; expected exactly one"
+                f"cells on {metric_id}; expected exactly one (a broken "
+                f"headline pick, or the benchmark under several composites), "
+                f"so one mark would be a guess"
             )
         _, score, score_se, protocol_condition = model_cells[0]
         if not 0.0 <= score <= 1.0:
