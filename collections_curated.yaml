@@ -25,6 +25,18 @@
 # the entry's `protocol_axes`. `panels` is a committed panels file, relative
 # to this file, published in collection_panels.json when members are present.
 # The two markers are exclusive.
+#
+# `context_benchmarks` declares, per benchmark key, a context figure in the
+# collection_context sidecar. `context_mode` is one of:
+#   population  the collection's marks among OTHER models' scores on a
+#               reference benchmark (keys: see the EU AIO entry).
+#   same_model  each of the collection's models at its own headline score
+#               and published SE, among other sources' headline scores for
+#               the SAME model. For collections without trajectories (one
+#               with `has_trajectories` gets this context from its
+#               trajectories instead). Keys: `official_task_count`, the
+#               benchmark's full size, required because the registry entity
+#               does not always carry it.
 
 uk-aisi-inference-scaling:
   display_name: How Inference Compute Shapes Frontier LLM Evaluation

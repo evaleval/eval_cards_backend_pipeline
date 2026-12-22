@@ -905,3 +905,251 @@ def test_metric_without_unit_bounds_emits_nothing(tmp_path, monkeypatch):
     con.execute("UPDATE canonical_metrics SET max_score = CAST(100 AS DOUBLE)")
     path, _ = _write(con, tmp_path)
     assert path is None
+
+
+# ---------------------------------------------------------------------------
+# same_model: a collection without trajectories
+# ---------------------------------------------------------------------------
+#
+# The same bare connection with the trajectory table dropped. The collection
+# keeps one headline row per model (A_FULL for model-a, B1 for model-b) and
+# a losing judge reading for model-a that must never be the mark.
+
+SAME_MODEL_TASK_COUNT = 2500
+LOSING = _cond("none", "losing-judge")
+
+
+def _write_same_model_curated(tmp_path: Path, monkeypatch, *,
+                              cfg: str | None = None,
+                              has_trajectories: bool = False) -> Path:
+    if cfg is None:
+        cfg = (f"context_mode: same_model, "
+               f"official_task_count: {SAME_MODEL_TASK_COUNT}")
+    path = tmp_path / "curated.yaml"
+    path.write_text(
+        f"{COLLECTION}:\n"
+        f"  display_name: Test Study\n"
+        f"  curated: true\n"
+        + ("  has_trajectories: true\n" if has_trajectories else "")
+        + f"  context_benchmarks:\n"
+        f"    {BENCHMARK}: {{{cfg}}}\n"
+    )
+    monkeypatch.setenv("COLLECTIONS_CURATED_PATH", str(path))
+    return path
+
+
+def _build_same_model_con():
+    con = _build_con(conditions=[
+        (MODEL_A_RAW, A_FULL, 10, 6, 0),
+        (MODEL_B_RAW, B1, 10, 5, 0),
+    ])
+    con.execute("DROP TABLE collection_trajectories_raw")
+    con.execute("ALTER TABLE fact_results ADD COLUMN n_samples INTEGER")
+    con.execute(
+        "UPDATE fact_results SET n_samples = 10 WHERE collection_id = ?",
+        [COLLECTION],
+    )
+    con.execute(
+        "INSERT INTO fact_results (collection_id, composite_slug, "
+        "source_config, benchmark_key, metric_key, metric_key_effective, "
+        "metric_kind, model_aggregation_key, model_raw, score, "
+        "score_canonical, score_se, score_se_canonical, retrieved_timestamp, "
+        "evaluation_timestamp, org_id, protocol_condition, n_samples) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        [COLLECTION, COLLECTION, CONFIG, BENCHMARK, METRIC, METRIC,
+         "accuracy", MODEL_A_KEY, MODEL_A_RAW, 0.9, 0.9, 0.03, 0.03,
+         "3000.0", "2026-03-01", "study-org", LOSING, 10],
+    )
+    con.execute(
+        "CREATE OR REPLACE VIEW fact_headline AS "
+        "SELECT fact_id, protocol_condition IS DISTINCT FROM "
+        f"'{LOSING}' AS is_headline FROM fact_results"
+    )
+    return con
+
+
+def test_same_model_entry_from_headline_rows(tmp_path, monkeypatch):
+    _write_same_model_curated(tmp_path, monkeypatch)
+    path, _ = _write(_build_same_model_con(), tmp_path)
+    entry = _entry(path)
+
+    assert set(entry) == {
+        "harvested_at", "metric_id", "official_task_count", "context_sources",
+        "context_source_display", "models_without_context",
+        "models_without_assisted", "models",
+    }
+    assert entry["harvested_at"] == SNAPSHOT["snapshot_id"]
+    assert entry["metric_id"] == METRIC
+    # from the config entry, not the registry entity
+    assert entry["official_task_count"] == SAME_MODEL_TASK_COUNT
+    assert entry["context_sources"] == [
+        {"id": "aggregator", "display_name": "The Aggregator"},
+        {"id": "board", "display_name": "The Board"},
+    ]
+    assert entry["models_without_context"] == []
+    # no feedback arm was run, so no mark is missing from one
+    assert entry["models_without_assisted"] == []
+
+    # the headline reading, never the losing judge's 0.9
+    assert entry["models"][MODEL_A_KEY] == {
+        "display_name": "Model A",
+        "score": 0.6,
+        "score_se": 0.04,
+        "n_tasks": 10,
+        "attempts_min": 0,
+        "attempts_max": 0,
+        "protocol_condition": A_FULL,
+        "assisted": None,
+        "external": [
+            {"scaffold": "Beta", "source": "The Board", "score": 0.7,
+             "score_se": 0.025, "run_date": "2026-02-01",
+             "retrieved_at": "1970-01-03"},
+            {"scaffold": "Gamma", "source": "The Board", "score": 0.61,
+             "score_se": 0.025, "run_date": "2026-02-01",
+             "retrieved_at": "1970-01-01"},
+            {"scaffold": "Alpha", "source": "The Board", "score": 0.55,
+             "score_se": 0.025, "run_date": "2026-02-01",
+             "retrieved_at": "1970-01-03"},
+        ],
+    }
+    assert entry["models"][MODEL_B_KEY]["score"] == 0.5
+    assert [p["score"] for p in entry["models"][MODEL_B_KEY]["external"]] == [
+        0.44, 0.38, 0.3,
+    ]
+
+
+def test_same_model_unpublished_se_and_item_count_are_not_invented(
+    tmp_path, monkeypatch
+):
+    _write_same_model_curated(tmp_path, monkeypatch)
+    con = _build_same_model_con()
+    con.execute(
+        "UPDATE fact_results SET score_se_canonical = NULL, n_samples = NULL "
+        "WHERE model_raw = ?", [MODEL_B_RAW],
+    )
+    model_b = _entry(_write(con, tmp_path)[0])["models"][MODEL_B_KEY]
+    assert model_b["score_se"] is None
+    # 0 is what the plot reads as "not counted" and leaves out of the label
+    assert model_b["n_tasks"] == 0
+
+
+def test_same_model_lists_a_model_nobody_else_measured(tmp_path, monkeypatch):
+    _write_same_model_curated(tmp_path, monkeypatch)
+    con = _build_same_model_con()
+    con.execute(
+        "DELETE FROM fact_results WHERE collection_id IS NULL "
+        "AND model_aggregation_key = ?", [MODEL_B_KEY],
+    )
+    entry = _entry(_write(con, tmp_path)[0])
+    assert sorted(entry["models"]) == [MODEL_A_KEY]
+    assert entry["models_without_context"] == ["Model B"]
+
+
+def test_same_model_output_is_byte_stable(tmp_path, monkeypatch):
+    _write_same_model_curated(tmp_path, monkeypatch)
+    first, _ = _write(_build_same_model_con(), tmp_path, "one")
+    second, _ = _write(_build_same_model_con(), tmp_path, "two")
+    assert first.read_bytes() == second.read_bytes()
+
+
+def test_same_model_without_rows_on_the_benchmark_warns_and_emits_nothing(
+    tmp_path, monkeypatch, caplog
+):
+    _write_same_model_curated(tmp_path, monkeypatch)
+    con = _build_same_model_con()
+    con.execute("DELETE FROM fact_results WHERE collection_id = ?", [COLLECTION])
+    with caplog.at_level(logging.WARNING, logger=sidecars.log.name):
+        path, _ = _write(con, tmp_path)
+    assert path is None
+    assert "has no rows on it" in caplog.text
+
+
+def test_same_model_non_accuracy_metric_warns_and_emits_nothing(
+    tmp_path, monkeypatch, caplog
+):
+    _write_same_model_curated(tmp_path, monkeypatch)
+    con = _build_same_model_con()
+    con.execute("UPDATE fact_results SET metric_kind = 'calibration_error'")
+    with caplog.at_level(logging.WARNING, logger=sidecars.log.name):
+        path, _ = _write(con, tmp_path)
+    assert path is None
+    assert "no accuracy-like preferred metric" in caplog.text
+
+
+def test_same_model_metric_off_the_unit_interval_emits_nothing(
+    tmp_path, monkeypatch
+):
+    _write_same_model_curated(tmp_path, monkeypatch)
+    con = _build_same_model_con()
+    con.execute("UPDATE canonical_metrics SET lower_is_better = TRUE")
+    path, _ = _write(con, tmp_path)
+    assert path is None
+
+
+def test_same_model_unusable_own_scale_emits_nothing(tmp_path, monkeypatch):
+    _write_same_model_curated(tmp_path, monkeypatch)
+    con = _build_same_model_con()
+    con.execute(
+        "UPDATE eval_results_view SET scale_conversion = 'flagged' "
+        "WHERE composite_slug = ?", [COLLECTION],
+    )
+    path, _ = _write(con, tmp_path)
+    assert path is None
+
+
+def test_same_model_subject_score_outside_unit_range_fails(
+    tmp_path, monkeypatch
+):
+    _write_same_model_curated(tmp_path, monkeypatch)
+    con = _build_same_model_con()
+    con.execute(
+        "UPDATE fact_results SET score_canonical = 60.0 WHERE model_raw = ? "
+        "AND protocol_condition = ?", [MODEL_A_RAW, A_FULL],
+    )
+    with pytest.raises(RuntimeError, match=r"outside \[0, 1\]"):
+        _write(con, tmp_path)
+
+
+def test_same_model_two_headline_rows_for_one_model_fail(tmp_path, monkeypatch):
+    _write_same_model_curated(tmp_path, monkeypatch)
+    con = _build_same_model_con()
+    con.execute(
+        "CREATE OR REPLACE VIEW fact_headline AS "
+        "SELECT fact_id, TRUE AS is_headline FROM fact_results"
+    )
+    with pytest.raises(RuntimeError, match="2 headline rows"):
+        _write(con, tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("cfg", "has_trajectories", "message"),
+    [
+        ("context_mode: same_models, official_task_count: 10", False,
+         "context_mode='same_models' not in"),
+        ("official_task_count: 10", False, "context_mode=None not in"),
+        ("context_mode: same_model", False,
+         "official_task_count must be a positive integer"),
+        ("context_mode: same_model, official_task_count: 0", False,
+         "official_task_count must be a positive integer"),
+        ("context_mode: same_model, official_task_count: true", False,
+         "official_task_count must be a positive integer"),
+        ("context_mode: same_model, official_task_count: 10, metric: x",
+         False, "unknown same_model keys \\['metric'\\]"),
+        ("context_mode: same_model, official_task_count: 10", True,
+         "same_model is for collections without trajectories"),
+    ],
+)
+def test_same_model_config_errors_refuse_at_load(
+    tmp_path, monkeypatch, cfg, has_trajectories, message
+):
+    from eval_card_backend.sources import collections as collections_src
+
+    path = _write_same_model_curated(
+        tmp_path, monkeypatch, cfg=cfg, has_trajectories=has_trajectories
+    )
+    with pytest.raises(ValueError, match=message):
+        collections_src.load_curated(path)
+    # the bake reads the same file and refuses the same way
+    with pytest.raises(ValueError, match=message):
+        _write(_build_same_model_con(), tmp_path)
+
