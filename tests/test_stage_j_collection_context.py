@@ -1153,3 +1153,11 @@ def test_same_model_config_errors_refuse_at_load(
     with pytest.raises(ValueError, match=message):
         _write(_build_same_model_con(), tmp_path)
 
+
+def test_shipped_curated_file_declares_same_model_context_for_inesia_hle():
+    from eval_card_backend.sources import collections as collections_src
+
+    curated = collections_src.load_curated(collections_src.DEFAULT_CURATED_PATH)
+    assert curated["inesia-evaluations"]["context_benchmarks"] == {
+        "hle": {"context_mode": "same_model", "official_task_count": 2500},
+    }

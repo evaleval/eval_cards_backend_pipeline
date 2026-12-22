@@ -116,6 +116,12 @@ inesia-evaluations:
     - org_id: inesia
       role: evaluator
       primary: true
+  context_benchmarks:
+    # HLE has 2,500 questions; INESIA scored the first 100, which each
+    # mark's own n_tasks states.
+    hle:
+      context_mode: same_model
+      official_task_count: 2500
 
 eu-aio-harmful-manipulation:
   display_name: Evaluating AI Models for Harmful Manipulation
