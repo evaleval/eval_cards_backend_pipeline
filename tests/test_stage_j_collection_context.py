@@ -1076,6 +1076,30 @@ def test_same_model_non_accuracy_metric_warns_and_emits_nothing(
     assert "no accuracy-like preferred metric" in caplog.text
 
 
+def test_same_model_metric_kind_is_read_off_the_collection_rows(
+    tmp_path, monkeypatch
+):
+    """With the registry kind unset, the fallback reads the subject's own
+    rows: other sources outnumbering it under a converter's generic label
+    must not close the gate on a metric the collection measured as
+    accuracy, and the reverse must not open it."""
+    _write_same_model_curated(tmp_path, monkeypatch)
+    con = _build_same_model_con()
+    con.execute(
+        "UPDATE fact_results SET metric_kind = 'benchmark_score' "
+        "WHERE collection_id IS NULL"
+    )
+    path, _ = _write(con, tmp_path, "generic-external")
+    assert _entry(path)["metric_id"] == METRIC
+
+    con.execute(
+        "UPDATE fact_results SET metric_kind = CASE WHEN collection_id IS NULL "
+        "THEN 'accuracy' ELSE 'benchmark_score' END"
+    )
+    path, _ = _write(con, tmp_path, "generic-subject")
+    assert path is None
+
+
 def test_same_model_metric_off_the_unit_interval_emits_nothing(
     tmp_path, monkeypatch
 ):

@@ -1455,10 +1455,19 @@ def _context_official_task_count(con, benchmark_key: str) -> int | None:
     return row[0] if row else None
 
 
-def _context_metric(con, benchmark_key: str) -> str | None:
+def _context_metric(con, benchmark_key: str,
+                    kind_from_collection: str | None = None) -> str | None:
     """The registry `preferred_metric_id` for the benchmark, when its kind is
     accuracy-like and its bounds are a sane [0, 1]. None otherwise — the
-    context strip has no axis to place external points on."""
+    context strip has no axis to place external points on.
+
+    `kind_from_collection` scopes the observed-kind fallback to that
+    collection's own rows, so the kind is what the subject's record says it
+    measured. Across every source the most common kind can be a converter's
+    generic label instead: on the full corpus `hle`/`accuracy` reads
+    `benchmark_score` (Artificial Analysis and LLM Stats, 1,392 rows) over
+    `accuracy` (250 rows), though all of them report the same [0, 1]
+    fraction of questions answered correctly."""
     row = con.execute(
         """
         SELECT cb.preferred_metric_id, cm.metric_kind,
@@ -1473,15 +1482,18 @@ def _context_metric(con, benchmark_key: str) -> str | None:
         return None
     metric_id, kind, min_score, max_score, lower_is_better = row
     if kind is None:
+        scope = "" if kind_from_collection is None else "AND collection_id = ?"
         kind = con.execute(
-            """
+            f"""
             SELECT metric_kind FROM fact_results
             WHERE benchmark_key = ? AND metric_key = ? AND metric_kind IS NOT NULL
+              {scope}
             GROUP BY 1
             ORDER BY count(*) DESC, metric_kind
             LIMIT 1
             """,
-            [benchmark_key, metric_id],
+            [benchmark_key, metric_id,
+             *([] if kind_from_collection is None else [kind_from_collection])],
         ).fetchone()
         kind = kind[0] if kind else None
     if kind not in _ACCURACY_LIKE_METRIC_KINDS:
@@ -2079,7 +2091,9 @@ def _context_same_model_entry(con, collection_id: str, benchmark_key: str,
         )
         return None
 
-    metric_id = _context_metric(con, benchmark_key)
+    metric_id = _context_metric(
+        con, benchmark_key, kind_from_collection=collection_id
+    )
     if metric_id is None:
         log.warning(
             "collection_context(same_model): %s/%s has no accuracy-like "
