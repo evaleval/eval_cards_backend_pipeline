@@ -742,7 +742,12 @@ def run(
         sidecars.write_peer_ranks(con, out_dir, meta)
         sidecars.write_organizations(con, out_dir, meta)
         sidecars.write_collections(con, out_dir, meta)
-        context_path = sidecars.write_collection_context(con, out_dir, meta)
+        # A declared context must be emitted on a full run, as the curated
+        # entries must be observed; a subset only warns.
+        context_path = sidecars.write_collection_context(
+            con, out_dir, meta,
+            strict=(configs is None and config_limit is None),
+        )
         panels_path = sidecars.write_collection_panels(con, out_dir, meta)
         log.info(
             "Stage J: wrote sidecars (manifest, headline, hierarchy, "
