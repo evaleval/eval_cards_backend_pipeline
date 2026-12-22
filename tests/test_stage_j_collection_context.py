@@ -1185,3 +1185,60 @@ def test_shipped_curated_file_declares_same_model_context_for_inesia_hle():
     assert curated["inesia-evaluations"]["context_benchmarks"] == {
         "hle": {"context_mode": "same_model", "official_task_count": 2500},
     }
+
+
+# ---------------------------------------------------------------------------
+# run_date: the calendar date of each external point's stated run time
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("2026-02-01", "2026-02-01"),
+        ("1776628389.0", "2026-04-19"),
+        ("1795661706", "2026-11-26"),
+        ("1794915955.6828349", "2026-11-17"),
+        ("2026-02-17T17:04:32.000Z", "2026-02-17"),
+        ("2026-02-17T17:04:32Z", "2026-02-17"),
+        ("2026-02-17T23:30:00-05:00", "2026-02-17"),
+        ("2026-02-17T23:30:00.123456+02:00", "2026-02-17"),
+        ("2026-02-17 17:04:32", "2026-02-17"),
+        ("2026-02-17 17:04:32.5+00:00", "2026-02-17"),
+        # passed through, never guessed
+        ("2026-02", "2026-02"),
+        ("1776628389000", "1776628389000"),
+        ("999999999", "999999999"),
+        ("2000000000", "2000000000"),
+        ("sometime in March", "sometime in March"),
+        (None, None),
+    ],
+)
+def test_run_date_shapes(raw, expected):
+    assert sidecars._context_run_date(raw) == expected
+
+
+def test_epoch_run_date_reaches_the_payload_as_a_date(tmp_path, monkeypatch):
+    _write_curated(tmp_path, monkeypatch)
+    con = _build_con()
+    con.execute(
+        "UPDATE fact_results SET evaluation_timestamp = '1776628389.0' "
+        "WHERE composite_slug = 'board'"
+    )
+    entry = _entry(_write(con, tmp_path)[0])
+    dates = {p["run_date"] for p in entry["models"][MODEL_A_KEY]["external"]
+             if p["source"] == "The Board"}
+    assert dates == {"2026-04-19"}
+
+
+def test_date_only_run_dates_are_byte_identical(tmp_path, monkeypatch):
+    """Every external stamp in the fixture is already `YYYY-MM-DD` or NULL,
+    so the payload must equal the one the raw strings would give."""
+    _write_curated(tmp_path, monkeypatch)
+    normalised, _ = _write(_build_con(), tmp_path, "normalised")
+    monkeypatch.setattr(
+        sidecars, "_context_run_date",
+        lambda value: None if value is None else str(value),
+    )
+    raw, _ = _write(_build_con(), tmp_path, "raw")
+    assert normalised.read_bytes() == raw.read_bytes()

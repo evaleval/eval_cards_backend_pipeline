@@ -1632,6 +1632,11 @@ def _context_external_points(con, *, collection_id: str, benchmark_key: str,
             )
             SELECT model, scaffold, score,
                    MIN(score_se) AS score_se,
+                   -- Over the raw strings, before `_context_run_date`: within
+                   -- one shape this is the earliest stamp (dates and ISO
+                   -- stamps sort by time, epoch seconds all have ten integer
+                   -- digits). A key mixing shapes takes the epoch stamp,
+                   -- which sorts before any year; none in the corpus does.
                    MIN(run_date) AS run_date,
                    MAX(ts)       AS retrieved_ts
             FROM keyed
@@ -1669,7 +1674,7 @@ def _context_external_points(con, *, collection_id: str, benchmark_key: str,
                 "score_se": (
                     None if score_se is None else round(score_se, 6)
                 ),
-                "run_date": str(run_date) if run_date is not None else None,
+                "run_date": _context_run_date(run_date),
                 "retrieved_at": _context_retrieved_date(retrieved_ts),
             })
 
@@ -1686,6 +1691,36 @@ def _context_retrieved_date(retrieved_ts) -> str | None:
     return datetime.fromtimestamp(
         float(retrieved_ts), tz=timezone.utc
     ).date().isoformat()
+
+
+# An `evaluation_timestamp` that is a bare number is read as epoch seconds
+# only inside [1e9, 2e9) (2001-09-09 to 2033-05-18). Every numeric stamp in
+# the corpus sits in [1.687e9, 1.796e9], so none is milliseconds; one outside
+# the window has no unit to read it by.
+_RUN_DATE_EPOCH_SECONDS = (1e9, 2e9)
+_RUN_DATE_NUMBER_RE = re.compile(r"\d+(\.\d+)?")
+_RUN_DATE_PREFIX_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _context_run_date(run_date) -> str | None:
+    """Calendar date of a source's stated run time, as the payload shows it.
+
+    Epoch seconds become their UTC date. A stamp opening with `YYYY-MM-DD`
+    keeps that date as written, whatever time or offset follows. Anything
+    else (`YYYY-MM`, a number outside the seconds window) passes through
+    unchanged: a coarser or unreadable stamp is still what the source said.
+    """
+    if run_date is None:
+        return None
+    text = str(run_date)
+    if _RUN_DATE_NUMBER_RE.fullmatch(text):
+        value = float(text)
+        lo, hi = _RUN_DATE_EPOCH_SECONDS
+        if lo <= value < hi:
+            return datetime.fromtimestamp(value, tz=timezone.utc).date().isoformat()
+        return text
+    prefix = _RUN_DATE_PREFIX_RE.match(text)
+    return prefix.group(0) if prefix else text
 
 
 def _context_drop_rereports(model_key: str, points: list[dict]) -> list[dict]:
