@@ -254,11 +254,16 @@ def _validate_curated_entry(cid: str, entry: dict) -> None:
                 f"non-empty mapping"
             )
         for bench_key, cfg in context_benchmarks.items():
+            if not isinstance(bench_key, str) or not bench_key.strip():
+                raise ValueError(
+                    f"curated collection {cid!r}: context_benchmarks keys must "
+                    f"be non-empty strings, got {bench_key!r}"
+                )
             where = f"curated collection {cid!r}: context_benchmarks[{bench_key!r}]"
             if not isinstance(cfg, dict):
                 raise ValueError(f"{where} must be a mapping")
             mode = cfg.get("context_mode")
-            if mode not in CONTEXT_MODES:
+            if not isinstance(mode, str) or mode not in CONTEXT_MODES:
                 raise ValueError(
                     f"{where}.context_mode={mode!r} not in {sorted(CONTEXT_MODES)}"
                 )

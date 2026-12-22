@@ -1295,6 +1295,8 @@ SAME_MODEL_CONFIG_ERRORS = [
     ({"cfg": "context_mode: same_models, official_task_count: 10"},
      "context_mode='same_models' not in"),
     ({"cfg": "official_task_count: 10"}, "context_mode=None not in"),
+    ({"cfg": "context_mode: [], official_task_count: 10"},
+     "context_mode=\\[\\] not in"),
     ({"cfg": "context_mode: same_model"},
      "official_task_count must be a positive integer"),
     ({"cfg": "context_mode: same_model, official_task_count: 0"},
@@ -1306,6 +1308,17 @@ SAME_MODEL_CONFIG_ERRORS = [
     ({"cfg": "context_mode: same_model, official_task_count: 10",
       "has_trajectories": True},
      "same_model is for collections without trajectories"),
+    ({"context_block": "{}"}, "context_benchmarks must be a non-empty mapping"),
+    ({"context_block": "[minibench]"},
+     "context_benchmarks must be a non-empty mapping"),
+    ({"context_block": "\n    minibench: same_model"},
+     "context_benchmarks\\['minibench'\\] must be a mapping"),
+    ({"context_block": "\n    null: {context_mode: same_model, "
+                       "official_task_count: 10}"},
+     "context_benchmarks keys must be non-empty strings"),
+    ({"context_block": "\n    '  ': {context_mode: same_model, "
+                       "official_task_count: 10}"},
+     "context_benchmarks keys must be non-empty strings"),
 ]
 
 
