@@ -1051,6 +1051,7 @@ def write_collection_context(con, out_dir: Path, snapshot_meta: dict) -> Path | 
     Shape — `{collection_id: {benchmark_key: {…}}}` where each entry is::
 
         harvested_at            snapshot id the external side was read at
+        metric_id               the canonical metric every mark is on
         official_task_count     registry-curated denominator
         context_sources         [{id, display_name}] of the contributing
                                 composites, ordered by id
@@ -1999,6 +2000,7 @@ def _context_benchmark_entry(con, collection_id: str, entry: dict, bench: dict,
         return None
     return {
         "harvested_at": snapshot_meta["snapshot_id"],
+        "metric_id": metric_id,
         "official_task_count": official_task_count,
         "context_sources": context_sources,
         # Caption-ready label for the source side, pre-joined so the reader

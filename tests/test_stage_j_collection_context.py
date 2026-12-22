@@ -359,6 +359,12 @@ def test_context_sidecar_shape(tmp_path, monkeypatch):
     entry = _entry(path)
 
     assert entry["harvested_at"] == SNAPSHOT["snapshot_id"]
+    assert entry["metric_id"] == METRIC
+    assert set(entry) == {
+        "harvested_at", "metric_id", "official_task_count", "context_sources",
+        "context_source_display", "models_without_context",
+        "models_without_assisted", "models",
+    }
     assert entry["official_task_count"] == OFFICIAL_TASK_COUNT
     # The source set is every composite reporting the benchmark, not just the
     # maintainer's; display names ride along so the caption needs no join.
