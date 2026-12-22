@@ -86,6 +86,8 @@ VALIDATED: dict[tuple[str, str], str] = {
         "On HF orgs OUP / oup-ai-lab; OUP's own l2-bench.",
     ("harsh-prosaic", "Prosaic Intelligence"):
         "Submitted Suicide Memory Bench directly via EEE_datastore PR #267 (Prosaic Intelligence).",
+    ("mdiazmel", "INESIA"):
+        "On HF org INESIA (its only public member); submitted INESIA's own HLE/GPQA-Diamond/IFEval runs in EEE_datastore PR #291; confirmed by the datastore owner, 2026-12-22.",
     # One-off: submitter is evaleval coalition, but the data is the EU AI Office
     # harmful-manipulation study's own results, provided by the evaluators who
     # ran them and worked with the coalition on the submission
