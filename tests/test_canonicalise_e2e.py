@@ -867,8 +867,8 @@ def _assert_dedup_by_config_sums_to_row_counts(snap: dict) -> None:
     totals = snap["dedup_by_config_totals"]
     keys = {
         "staging", "after_fact_id_pass", "after_content_pass",
-        "residual_timestamp_only", "residual_generation_args_only",
-        "residual_both",
+        "after_supersession_pass", "residual_timestamp_only",
+        "residual_generation_args_only", "residual_both",
     }
     assert set(snap["configs"]) == set(by_config)
     for counts in by_config.values():
@@ -883,7 +883,10 @@ def _assert_dedup_by_config_sums_to_row_counts(snap: dict) -> None:
         rc["fact_results_pre_drop"] - rc["dropped_rows_no_score"]
         - rc["dropped_rows_sentinel"] - rc["dropped_rows_dedup"]
     )
-    assert totals["after_content_pass"] == rc["fact_results"]
+    assert totals["after_content_pass"] == (
+        rc["fact_results"] + rc["dropped_rows_superseded"]
+    )
+    assert totals["after_supersession_pass"] == rc["fact_results"]
     assert snap["dedup_by_config_consistent"] is True
 
 
@@ -940,12 +943,14 @@ def test_snapshot_meta_refuses_fact_rows_the_dedup_stats_do_not_account_for(
     monkeypatch.setattr(pipeline, "_hf_dataset_snapshot", lambda *a, **k: None)
     by_config = {"minibench": {
         "staging": 3, "after_fact_id_pass": 2, "after_content_pass": 1,
+        "after_supersession_pass": 1,
         "residual_timestamp_only": 0, "residual_generation_args_only": 0,
         "residual_both": 0,
     }}
     stats = stages.StageEStats(
         pre=3, n_dropped_no_score=0, n_dropped_sentinel=0,
-        n_dropped_dedup=1, n_dropped_content_dedup=1, post=1,
+        n_dropped_dedup=1, n_dropped_content_dedup=1,
+        n_dropped_superseded=0, post=1,
         dedup_by_config=by_config,
     )
     kwargs = dict(
@@ -963,7 +968,7 @@ def test_snapshot_meta_refuses_fact_rows_the_dedup_stats_do_not_account_for(
     with pytest.raises(
         stages.StageEInvariantError,
         match="fact_results has 2 rows but stage_e_dedup_stats "
-              "after_content_pass sums to 1",
+              "after_supersession_pass sums to 1",
     ):
         pipeline._build_snapshot_meta(stage_e_stats=stats, n_fact_results=2, **kwargs)
 
@@ -1131,6 +1136,7 @@ def test_pipeline_dedupes_fact_id_collisions(tmp_path, monkeypatch):
     _assert_dedup_by_config_sums_to_row_counts(snap)
     assert snap["dedup_by_config"] == {"minibench": {
         "staging": 2, "after_fact_id_pass": 1, "after_content_pass": 1,
+        "after_supersession_pass": 1,
         "residual_timestamp_only": 0, "residual_generation_args_only": 0,
         "residual_both": 0,
     }}
@@ -1353,37 +1359,44 @@ def test_pipeline_dedupes_reemitted_observations_by_content(tmp_path, monkeypatc
     assert snap["dedup_by_config"] == {
         "both-source": {
             "staging": 2, "after_fact_id_pass": 2, "after_content_pass": 2,
+            "after_supersession_pass": 2,
             "residual_timestamp_only": 0, "residual_generation_args_only": 0,
             "residual_both": 1,
         },
         "minibench": {
             "staging": 8, "after_fact_id_pass": 8, "after_content_pass": 6,
+            "after_supersession_pass": 6,
             "residual_timestamp_only": 0, "residual_generation_args_only": 1,
             "residual_both": 1,
         },
         "other-source": {
             "staging": 1, "after_fact_id_pass": 1, "after_content_pass": 1,
+            "after_supersession_pass": 1,
             "residual_timestamp_only": 0, "residual_generation_args_only": 0,
             "residual_both": 0,
         },
         "slice-source": {
             "staging": 2, "after_fact_id_pass": 2, "after_content_pass": 2,
+            "after_supersession_pass": 2,
             "residual_timestamp_only": 0, "residual_generation_args_only": 0,
             "residual_both": 0,
         },
         "split-source": {
             "staging": 2, "after_fact_id_pass": 2, "after_content_pass": 2,
+            "after_supersession_pass": 2,
             "residual_timestamp_only": 0, "residual_generation_args_only": 0,
             "residual_both": 0,
         },
         "ts-source": {
             "staging": 2, "after_fact_id_pass": 2, "after_content_pass": 2,
+            "after_supersession_pass": 2,
             "residual_timestamp_only": 1, "residual_generation_args_only": 0,
             "residual_both": 1,
         },
     }
     assert snap["dedup_by_config_totals"] == {
         "staging": 17, "after_fact_id_pass": 17, "after_content_pass": 15,
+        "after_supersession_pass": 15,
         "residual_timestamp_only": 1, "residual_generation_args_only": 1,
         "residual_both": 3,
     }

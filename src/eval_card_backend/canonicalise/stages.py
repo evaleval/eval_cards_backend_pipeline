@@ -501,6 +501,22 @@ _TIMESTAMP_AND_GENERATION_ARGS_EXCLUDES: frozenset[str] = (
 # sit under does not tell two of them apart.
 _SOURCE_CONFIG_ONLY_EXCLUDES: frozenset[str] = frozenset({"source_config"})
 
+# The supersession slot: what one source states about one model on one
+# benchmark and metric, under one protocol and judge condition. It is the
+# observation key without the measurement (score, sample count, stated eval
+# time, instance file) and without the fields an adapter restates or relabels
+# between runs while the measured thing stays the same: the reporter's
+# spelling and collection (ARC Prize became ARC Prize Foundation), the
+# evaluator relationship, the source type, and the generation arguments a
+# datafix fills on some records and not others. A later cron run that states
+# the slot again replaces what an earlier run said for it.
+_SUPERSESSION_SLOT_EXCLUDES: frozenset[str] = frozenset({
+    "score", "n_samples", "evaluation_timestamp",
+    "instance_checksum", "instance_hash_algorithm", "instance_rows",
+    "reporting_org", "collection_id", "evaluator_relationship", "source_type",
+    "generation_args", "generation_details",
+})
+
 
 def _observation_key_sql(*, exclude: frozenset[str] = frozenset()) -> str:
     """Render the observation key as a `struct_pack(...)` over the staging
@@ -523,6 +539,7 @@ class StageEStats(NamedTuple):
     n_dropped_sentinel: int     # score = -1 sentinel
     n_dropped_dedup: int        # fact_id collisions
     n_dropped_content_dedup: int  # same observation re-emitted in a new record
+    n_dropped_superseded: int   # restated by a later cron run of the source
     post: int                   # final fact_results_signaled count
     # see read_stage_e_dedup_stats; None when the stats table is unavailable
     dedup_by_config: dict[str, dict[str, int]] | None
@@ -532,8 +549,8 @@ log = logging.getLogger(__name__)
 
 _DEDUP_BY_CONFIG_KEYS = (
     "staging", "after_fact_id_pass", "after_content_pass",
-    "residual_timestamp_only", "residual_generation_args_only",
-    "residual_both",
+    "after_supersession_pass", "residual_timestamp_only",
+    "residual_generation_args_only", "residual_both",
 )
 
 
@@ -3602,6 +3619,17 @@ def stage_e_per_row_signals(
        total deterministic tie-break.  Both passes record their decision
        per row, and `stage_e_dedup_stats` aggregates those decisions per
        source_config (see `read_stage_e_dedup_stats`).
+    5. **supersession by a later cron run** — a cron record is one scheduled
+       pull of a live source (`type_of_addition: cron`, one run per
+       `cron_run_url`). When a later run states a slot again (see
+       `_SUPERSESSION_SLOT_EXCLUDES`), the rows earlier runs or earlier
+       uploads gave for it are superseded: the source now says something
+       else, and pooling the two would show neither. Rows of one run all
+       stay, so reruns the source lists side by side still pool. A slot
+       that any run states through more than one record is left alone: the
+       cron publishes only records whose content changed, so a run that
+       restates one of them says nothing about the other. A slot no later
+       run states is never touched, and a non-cron row never supersedes.
 
     Per-row signals computed: provenance source-type collapse, variant_key, score_scale_anomaly, reporting completeness.
     Completeness is per-row (3 of the 28 fields are EEE source_metadata
@@ -3748,7 +3776,21 @@ def stage_e_per_row_signals(
                    agent_scaffold_raw, harness_raw, harness_id,
                    eval_library_name, eval_library_version,
                    protocol_condition, judge_condition,
-                   instance_checksum, instance_hash_algorithm, instance_rows
+                   instance_checksum, instance_hash_algorithm, instance_rows,
+                   -- The scheduled pull a cron record came from: its
+                   -- workflow run, else its adapter and run date (two
+                   -- same-day runs without a URL count as one). NULL for
+                   -- every record not written by the cron.
+                   CASE WHEN json_extract_string(source_additional_details,
+                                                 '$.type_of_addition') = 'cron'
+                        THEN COALESCE(
+                            json_extract_string(source_additional_details,
+                                                '$.cron_run_url'),
+                            json_extract_string(source_additional_details,
+                                                '$.cron_adapter') || ' '
+                            || json_extract_string(source_additional_details,
+                                                   '$.cron_run_date'))
+                   END AS _cron_run
             FROM _signaled_rows
         ),
         latest_retrieval AS (
@@ -3807,6 +3849,9 @@ def stage_e_per_row_signals(
             SELECT _rid, source_config, _retrieved_at, retrieved_timestamp,
                    evaluation_id, evaluation_result_id, source_record_path,
                    fact_id, kept_by_fact_id_pass, _observation_key,
+                   _cron_run,
+                   {_observation_key_sql(exclude=_SUPERSESSION_SLOT_EXCLUDES)}
+                       AS _slot_key,
                    hash({_observation_key_sql(exclude=_TIMESTAMP_ONLY_EXCLUDES)})
                        AS hash_no_timestamp,
                    hash({_observation_key_sql(exclude=_GENERATION_ARGS_ONLY_EXCLUDES)})
@@ -3821,6 +3866,7 @@ def stage_e_per_row_signals(
             -- output and every row keeps a decision in one streamed pass.
             SELECT _rid, source_config, kept_by_fact_id_pass,
                    fact_id, source_record_path, _observation_key,
+                   _retrieved_at, evaluation_id, _cron_run, _slot_key,
                    hash_no_timestamp, hash_no_generation_args, hash_no_both,
                    ROW_NUMBER() OVER (
                        PARTITION BY kept_by_fact_id_pass, _observation_key
@@ -3838,23 +3884,72 @@ def stage_e_per_row_signals(
                    kept_by_fact_id_pass AND _content_dedup_rank = 1
                        AS kept_by_content_pass
             FROM content_ranked
+        ),
+        run_spans AS (
+            -- Each cron run's rows for one slot: when the run reached the
+            -- slot, and whether it did so through more than one record.
+            -- Partitioning on the survivor flag keeps losers out of the
+            -- survivors' comparison, as above.
+            SELECT *,
+                   min(_retrieved_at) OVER w_run AS _run_first_at,
+                   max(_retrieved_at) OVER w_run AS _run_last_at,
+                   min(evaluation_id) OVER w_run
+                       IS DISTINCT FROM max(evaluation_id) OVER w_run
+                       AS _run_spans_records
+            FROM decided
+            WINDOW w_run AS (
+                PARTITION BY kept_by_content_pass, _slot_key, _cron_run
+            )
+        ),
+        slot_latest AS (
+            -- The latest cron run stating each slot, ordered by its last
+            -- retrieval and then its run id so the pick is total.
+            SELECT *,
+                   bool_or(_cron_run IS NOT NULL AND _run_spans_records)
+                       OVER w_slot AS _slot_spans_records,
+                   arg_max(_cron_run, struct_pack(at := _run_last_at,
+                                                  run := _cron_run))
+                       FILTER (WHERE _cron_run IS NOT NULL
+                                 AND _run_last_at IS NOT NULL)
+                       OVER w_slot AS _latest_run,
+                   arg_max(_run_first_at, struct_pack(at := _run_last_at,
+                                                      run := _cron_run))
+                       FILTER (WHERE _cron_run IS NOT NULL
+                                 AND _run_last_at IS NOT NULL)
+                       OVER w_slot AS _latest_run_first_at
+            FROM run_spans
+            WINDOW w_slot AS (PARTITION BY kept_by_content_pass, _slot_key)
+        ),
+        superseded AS (
+            -- A survivor gives way when a later cron run states its slot and
+            -- it is not part of that run. A row retrieved after the run
+            -- started is newer than the run and stays.
+            SELECT *,
+                   kept_by_content_pass AND NOT COALESCE(
+                       NOT _slot_spans_records
+                       AND _latest_run IS NOT NULL
+                       AND _cron_run IS DISTINCT FROM _latest_run
+                       AND _retrieved_at < _latest_run_first_at,
+                       FALSE
+                   ) AS kept_by_supersession_pass
+            FROM slot_latest
         )
         SELECT _rid, source_config, kept_by_fact_id_pass,
-               kept_by_content_pass,
+               kept_by_content_pass, kept_by_supersession_pass,
                fact_id, source_record_path,
                -- Survivors that still share a fact_id are distinct results,
                -- and fact_id must stay unique per fact row. Each takes an
                -- id derived from the shared one and its own observation
                -- key. A fact_id held by one survivor is left as it is.
-               CASE WHEN kept_by_content_pass AND fact_id IS NOT NULL
-                         AND count(*) FILTER (WHERE kept_by_content_pass)
+               CASE WHEN kept_by_supersession_pass AND fact_id IS NOT NULL
+                         AND count(*) FILTER (WHERE kept_by_supersession_pass)
                                  OVER (PARTITION BY fact_id) > 1
                     THEN substr(sha256(
                         fact_id || ':' || sha256(CAST(_observation_key AS VARCHAR))
                     ), 1, 16)
                END AS distinct_fact_id,
                hash_no_timestamp, hash_no_generation_args, hash_no_both
-        FROM decided
+        FROM superseded
         """
     )
     con.execute(
@@ -3871,17 +3966,19 @@ def stage_e_per_row_signals(
                        AS after_fact_id_pass,
                    count(*) FILTER (WHERE kept_by_content_pass)
                        AS after_content_pass,
-                   count(*) FILTER (WHERE kept_by_content_pass)
+                   count(*) FILTER (WHERE kept_by_supersession_pass)
+                       AS after_supersession_pass,
+                   count(*) FILTER (WHERE kept_by_supersession_pass)
                      - count(DISTINCT hash_no_timestamp)
-                           FILTER (WHERE kept_by_content_pass)
+                           FILTER (WHERE kept_by_supersession_pass)
                        AS residual_timestamp_only,
-                   count(*) FILTER (WHERE kept_by_content_pass)
+                   count(*) FILTER (WHERE kept_by_supersession_pass)
                      - count(DISTINCT hash_no_generation_args)
-                           FILTER (WHERE kept_by_content_pass)
+                           FILTER (WHERE kept_by_supersession_pass)
                        AS residual_generation_args_only,
-                   count(*) FILTER (WHERE kept_by_content_pass)
+                   count(*) FILTER (WHERE kept_by_supersession_pass)
                      - count(DISTINCT hash_no_both)
-                           FILTER (WHERE kept_by_content_pass)
+                           FILTER (WHERE kept_by_supersession_pass)
                        AS residual_both
             FROM _e_decisions
             GROUP BY 1
@@ -3890,6 +3987,7 @@ def stage_e_per_row_signals(
                staging,
                COALESCE(after_fact_id_pass, 0) AS after_fact_id_pass,
                COALESCE(after_content_pass, 0) AS after_content_pass,
+               COALESCE(after_supersession_pass, 0) AS after_supersession_pass,
                COALESCE(residual_timestamp_only, 0) AS residual_timestamp_only,
                COALESCE(residual_generation_args_only, 0)
                    AS residual_generation_args_only,
@@ -3919,7 +4017,7 @@ def stage_e_per_row_signals(
         lambda pred: (
             f"SELECT {final_cols} FROM _signaled_rows "
             f"WHERE rowid IN (SELECT _rid FROM _e_decisions "
-            f"WHERE kept_by_content_pass) AND {pred}"
+            f"WHERE kept_by_supersession_pass) AND {pred}"
         ),
         source_table="_signaled_rows", key_col="source_record_path",
     )
@@ -3930,9 +4028,11 @@ def stage_e_per_row_signals(
     )
     # Exact counts, unlike the residual diagnostics: a mismatch is lost or
     # duplicated rows, so it fails the run rather than publish them.
-    n_dropped_dedup, n_dropped_content_dedup = _assert_stage_e_conservation(
-        con, pre=pre, n_dropped_no_score=n_dropped_no_score,
-        n_dropped_sentinel=n_dropped_sentinel,
+    n_dropped_dedup, n_dropped_content_dedup, n_dropped_superseded = (
+        _assert_stage_e_conservation(
+            con, pre=pre, n_dropped_no_score=n_dropped_no_score,
+            n_dropped_sentinel=n_dropped_sentinel,
+        )
     )
     con.execute("DROP TABLE _e_decisions")
     post = con.execute("SELECT count(*) FROM fact_results_signaled").fetchone()[0]
@@ -3954,12 +4054,19 @@ def stage_e_per_row_signals(
             "latest by retrieved_timestamp.",
             n_dropped_content_dedup,
         )
+    if n_dropped_superseded:
+        log.warning(
+            "Stage E: dropped %d row(s) a later cron run of the same source "
+            "restates.",
+            n_dropped_superseded,
+        )
     return StageEStats(
         pre=pre,
         n_dropped_no_score=n_dropped_no_score,
         n_dropped_sentinel=n_dropped_sentinel,
         n_dropped_dedup=n_dropped_dedup,
         n_dropped_content_dedup=n_dropped_content_dedup,
+        n_dropped_superseded=n_dropped_superseded,
         post=post,
         dedup_by_config=read_stage_e_dedup_stats(con),
     )
@@ -3967,9 +4074,9 @@ def stage_e_per_row_signals(
 
 def _assert_stage_e_conservation(
     con, *, pre: int, n_dropped_no_score: int, n_dropped_sentinel: int,
-) -> tuple[int, int]:
+) -> tuple[int, int, int]:
     """Check Stage E's row counts against each other and return the
-    (fact_id, content) dedup drop counts.
+    (fact_id, content, supersession) drop counts.
 
     Each count comes from a different place: staging and the two policy
     drops from `fact_results_staging`, the dedup drops from `_e_decisions`,
@@ -3980,33 +4087,37 @@ def _assert_stage_e_conservation(
     n_materialised = con.execute(
         "SELECT count(*) FROM fact_results_signaled"
     ).fetchone()[0]
-    n_entrants, n_kept_content, n_dropped_dedup, n_dropped_content_dedup = (
+    (n_entrants, n_kept, n_dropped_dedup, n_dropped_content_dedup,
+     n_dropped_superseded) = (
         int(n) for n in con.execute(
             """
             SELECT count(*),
-                   count(*) FILTER (WHERE kept_by_content_pass),
+                   count(*) FILTER (WHERE kept_by_supersession_pass),
                    count(*) FILTER (WHERE NOT kept_by_fact_id_pass),
                    count(*) FILTER (WHERE kept_by_fact_id_pass
-                                      AND NOT kept_by_content_pass)
+                                      AND NOT kept_by_content_pass),
+                   count(*) FILTER (WHERE kept_by_content_pass
+                                      AND NOT kept_by_supersession_pass)
             FROM _e_decisions
             """
         ).fetchone()
     )
     failures: list[str] = []
-    if n_materialised != n_kept_content:
+    if n_materialised != n_kept:
         failures.append(
             f"fact_results_signaled has {n_materialised} rows but "
-            f"_e_decisions keeps {n_kept_content} by the content pass"
+            f"_e_decisions keeps {n_kept} by the supersession pass"
         )
     expected = (
         pre - n_dropped_no_score - n_dropped_sentinel
-        - n_dropped_dedup - n_dropped_content_dedup
+        - n_dropped_dedup - n_dropped_content_dedup - n_dropped_superseded
     )
     if expected != n_materialised:
         failures.append(
             f"staging {pre} - no_score {n_dropped_no_score} - sentinel "
             f"{n_dropped_sentinel} - fact_id drops {n_dropped_dedup} - "
-            f"content drops {n_dropped_content_dedup} = {expected}, but "
+            f"content drops {n_dropped_content_dedup} - superseded "
+            f"{n_dropped_superseded} = {expected}, but "
             f"fact_results_signaled has {n_materialised} rows "
             f"({n_entrants} rows entered the dedup passes)"
         )
@@ -4014,7 +4125,8 @@ def _assert_stage_e_conservation(
         """
         SELECT COALESCE(SUM(staging), 0),
                list(source_config ORDER BY source_config) FILTER (
-                   WHERE NOT (after_content_pass >= 0
+                   WHERE NOT (after_supersession_pass >= 0
+                              AND after_content_pass >= after_supersession_pass
                               AND after_fact_id_pass >= after_content_pass
                               AND staging >= after_fact_id_pass))
         FROM stage_e_dedup_stats
@@ -4028,7 +4140,8 @@ def _assert_stage_e_conservation(
     if bad_configs:
         failures.append(
             "stage_e_dedup_stats boundaries are not nonnegative with staging "
-            ">= after_fact_id_pass >= after_content_pass for source_config(s) "
+            ">= after_fact_id_pass >= after_content_pass >= "
+            "after_supersession_pass for source_config(s) "
             + ", ".join(repr(c) for c in bad_configs)
         )
     n_repeated_fact_ids = con.execute(
@@ -4048,7 +4161,7 @@ def _assert_stage_e_conservation(
         raise StageEInvariantError(
             "Stage E row-count conservation failed: " + "; ".join(failures)
         )
-    return n_dropped_dedup, n_dropped_content_dedup
+    return n_dropped_dedup, n_dropped_content_dedup, n_dropped_superseded
 
 
 def _apply_composite_partitions(
