@@ -599,12 +599,13 @@ def run(
             log.info(
                 "Stage E: %d rows in, %d rows out "
                 "(dropped %d no_score, %d sentinel, %d fact_id collision, "
-                "%d re-emitted observation)",
+                "%d re-emitted observation, %d superseded by a later cron run)",
                 stage_e_stats.pre, stage_e_stats.post,
                 stage_e_stats.n_dropped_no_score,
                 stage_e_stats.n_dropped_sentinel,
                 stage_e_stats.n_dropped_dedup,
                 stage_e_stats.n_dropped_content_dedup,
+                stage_e_stats.n_dropped_superseded,
             )
         elif letter == "F":
             log.info("Stage F: group signals …")
@@ -907,6 +908,7 @@ def _build_snapshot_meta(
         "dropped_rows_sentinel": stage_e_stats.n_dropped_sentinel,
         "dropped_rows_dedup": stage_e_stats.n_dropped_dedup,
         "dropped_rows_content_dedup": stage_e_stats.n_dropped_content_dedup,
+        "dropped_rows_superseded": stage_e_stats.n_dropped_superseded,
         "dropped_eee_records_stage_a": sum(d["count"] for d in stage_a_drops),
         "cards": n_cards,
         "comparability_groups_metric_unit_inconsistent": n_unit_inconsistent,
@@ -946,16 +948,17 @@ def _dedup_by_config_consistent(
     n_fact_results: int, totals: dict[str, int] | None,
 ) -> bool | None:
     """Whether the rows actually materialised in `fact_results` match the
-    content-pass survivors summed over `stage_e_dedup_stats`; None when the
+    final survivors summed over `stage_e_dedup_stats`; None when the
     per-config breakdown is unknown. The two are counted independently and
     must agree exactly, so a mismatch (corrupt output or a cache from
     another generation) stops the snapshot before it is described."""
     if totals is None:
         return None
-    if n_fact_results != totals["after_content_pass"]:
+    if n_fact_results != totals["after_supersession_pass"]:
         raise stages.StageEInvariantError(
             f"fact_results has {n_fact_results} rows but stage_e_dedup_stats "
-            f"after_content_pass sums to {totals['after_content_pass']}; the "
+            f"after_supersession_pass sums to "
+            f"{totals['after_supersession_pass']}; the "
             f"materialised tables and the Stage E stats disagree"
         )
     return True
@@ -1143,6 +1146,7 @@ def _recover_stage_e_stats(con) -> "stages.StageEStats":
     n_sentinel = None
     n_dedup = None
     n_content_dedup = None
+    n_superseded = None
     if pre_count is not None:
         n_no_score = con.execute(
             "SELECT count(*) FROM fact_results_staging WHERE score IS NULL"
@@ -1159,6 +1163,9 @@ def _recover_stage_e_stats(con) -> "stages.StageEStats":
             n_content_dedup = (
                 totals["after_fact_id_pass"] - totals["after_content_pass"]
             )
+            n_superseded = (
+                totals["after_content_pass"] - totals["after_supersession_pass"]
+            )
     return stages.StageEStats(
         pre=pre_count if pre_count is not None else 0,
         n_dropped_no_score=n_no_score if n_no_score is not None else 0,
@@ -1167,6 +1174,7 @@ def _recover_stage_e_stats(con) -> "stages.StageEStats":
         n_dropped_content_dedup=(
             n_content_dedup if n_content_dedup is not None else 0
         ),
+        n_dropped_superseded=n_superseded if n_superseded is not None else 0,
         post=post_count if post_count is not None else 0,
         dedup_by_config=dedup_by_config,
     )

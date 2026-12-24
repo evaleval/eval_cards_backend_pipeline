@@ -1,5 +1,5 @@
 {
-  "cache_schema_version": 38,
+  "cache_schema_version": 39,
   "tables": {
     "aliases": [
       ["raw_value", "VARCHAR"],
@@ -1033,6 +1033,7 @@
       ["staging", "BIGINT"],
       ["after_fact_id_pass", "BIGINT"],
       ["after_content_pass", "BIGINT"],
+      ["after_supersession_pass", "BIGINT"],
       ["residual_timestamp_only", "BIGINT"],
       ["residual_generation_args_only", "BIGINT"],
       ["residual_both", "BIGINT"]
