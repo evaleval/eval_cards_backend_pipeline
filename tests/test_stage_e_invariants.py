@@ -103,10 +103,16 @@ def _snapshot_meta(out_dir: Path) -> dict:
     return json.loads((out_dir / "snapshot_meta.json").read_text())
 
 
-def _counts(staging, after_fact_id, after_content) -> dict[str, int]:
+def _counts(
+    staging, after_fact_id, after_content, after_supersession=None,
+) -> dict[str, int]:
     return {
         "staging": staging, "after_fact_id_pass": after_fact_id,
-        "after_content_pass": after_content, "residual_timestamp_only": 0,
+        "after_content_pass": after_content,
+        "after_supersession_pass": (
+            after_content if after_supersession is None else after_supersession
+        ),
+        "residual_timestamp_only": 0,
         "residual_generation_args_only": 0, "residual_both": 0,
     }
 
@@ -192,14 +198,23 @@ _CORRUPTIONS = {
     "a materialised row lost": (
         "DELETE FROM fact_results_signaled",
         r"fact_results_signaled has 0 rows but _e_decisions keeps 1 by the "
-        r"content pass; staging 2 - no_score 0 - sentinel 0 - fact_id drops 1 "
-        r"- content drops 0 = 1, but fact_results_signaled has 0 rows",
+        r"supersession pass; staging 2 - no_score 0 - sentinel 0 - fact_id "
+        r"drops 1 - content drops 0 - superseded 0 = 1, but "
+        r"fact_results_signaled has 0 rows",
     ),
     "a boundary count above the one before it": (
         "UPDATE stage_e_dedup_stats SET after_content_pass = 2 "
         "WHERE source_config = 'beta'",
         r"boundaries are not nonnegative with staging >= after_fact_id_pass "
-        r">= after_content_pass for source_config\(s\) 'beta'",
+        r">= after_content_pass >= after_supersession_pass for "
+        r"source_config\(s\) 'beta'",
+    ),
+    "a supersession count above the content count": (
+        "UPDATE stage_e_dedup_stats SET after_supersession_pass = 2 "
+        "WHERE source_config = 'beta'",
+        r"boundaries are not nonnegative with staging >= after_fact_id_pass "
+        r">= after_content_pass >= after_supersession_pass for "
+        r"source_config\(s\) 'beta'",
     ),
     "a staging count that does not sum to the staging table": (
         "UPDATE stage_e_dedup_stats SET staging = 5 WHERE source_config = 'alpha'",
@@ -248,13 +263,16 @@ def test_resume_from_a_cache_whose_stats_disagree_with_its_rows_fails(
     stats = tmp_path / "cache" / _snapshot_dir_name(SNAPSHOT_ID) / "stage_e_dedup_stats.parquet"
     con = duckdb.connect()
     con.execute(f"CREATE TABLE s AS SELECT * FROM read_parquet('{stats}')")
-    con.execute("UPDATE s SET after_content_pass = 0 WHERE source_config = 'beta'")
+    con.execute(
+        "UPDATE s SET after_content_pass = 0, after_supersession_pass = 0 "
+        "WHERE source_config = 'beta'"
+    )
     con.execute(f"COPY s TO '{stats}' (FORMAT PARQUET)")
 
     with pytest.raises(
         stages.StageEInvariantError,
         match="fact_results has 2 rows but stage_e_dedup_stats "
-              "after_content_pass sums to 1",
+              "after_supersession_pass sums to 1",
     ):
         _run(tmp_path, monkeypatch, records, from_stage="F")
     assert not (out_dir / "snapshot_meta.json").exists()

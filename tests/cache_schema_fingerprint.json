@@ -1036,6 +1036,7 @@
       ["staging", "BIGINT"],
       ["after_fact_id_pass", "BIGINT"],
       ["after_content_pass", "BIGINT"],
+      ["after_supersession_pass", "BIGINT"],
       ["residual_timestamp_only", "BIGINT"],
       ["residual_generation_args_only", "BIGINT"],
       ["residual_both", "BIGINT"]
