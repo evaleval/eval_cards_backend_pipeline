@@ -736,6 +736,24 @@
       "tabarena",
       "coarena",
       "matharena"
+    ],
+    "cognition": [
+      "metacognition",
+      "metacognitive",
+      "metacog",
+      "cognition",
+      "cognitive",
+      "executive",
+      "executivefunction",
+      "executivefunctions",
+      "inhibitory",
+      "inhibition",
+      "attention",
+      "calibration",
+      "introspection",
+      "epistemic",
+      "stroop",
+      "wcst"
     ]
   },
   "neutral_parts": [
@@ -958,5 +976,14 @@
     "councilof-ai--gspc-peritem-rows": [
       "safety"
     ]
-  }
+  },
+  "task_title_ignored": [
+    "detection",
+    "recognition",
+    "depth",
+    "scene",
+    "search",
+    "rag",
+    "point"
+  ]
 }

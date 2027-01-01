@@ -17,10 +17,6 @@ def _names(*names: str) -> Categorisation:
     return categorise(Evidence(names=names))
 
 
-def test_vocabulary_has_19_tags() -> None:
-    assert len(evalcard_tags.VALID_TAGS) == 19
-
-
 def test_tables_use_only_the_vocabulary() -> None:
     """A stray spelling ("security") is silently dropped by the headline
     aggregation and rendered as an unknown pill by the frontend."""
@@ -133,6 +129,33 @@ def test_source_needs_every_source_single_subject() -> None:
     assert mixed.basis == "none"
 
 
+def test_a_variant_takes_the_tags_of_the_suite_its_name_starts_with() -> None:
+    assert _names("MGSM French") == Categorisation(("mathematics",), "name")
+    # the longest curated start decides, in whole words
+    assert _names("GPQA Few Shot Diamond Set").tags == _names("GPQA").tags
+    assert _names("MGSMx French").basis == "none"
+    # "Go" and "ACE" are curated but too short to claim other names
+    assert _names("Go Fish").basis == _names("Ace Pilots").basis == "none"
+    # a suite curated as general says nothing about its variants
+    assert _names("GIFT Eval Hourly").basis == "none"
+    # a subject word in the name says more than the suite it starts with
+    assert _names("MGSM cybersecurity").tags == ("safety",)
+
+
+def test_task_titles_need_a_majority() -> None:
+    def tags(*titles):
+        return categorise(Evidence(names=("xq-17",), task_titles=titles))
+    assert tags("chess opening", "chess mate", "riddle") == Categorisation(
+        ("logical_reasoning",), "tasks")
+    assert tags("chess opening", "riddle").basis == "none"
+    # one title naming a subject twice is still one title
+    assert tags("python code", "riddle", "poem").basis == "none"
+    # finding errors is not computer vision
+    assert tags("error_detection", "premise error detection").basis == "none"
+    assert categorise(Evidence(names=("xq-17",), source_slugs=("weatherbench2",),
+                               task_titles=("chess",))).basis == "source"
+
+
 def test_parent_tags_come_before_own_inference() -> None:
     parent = Categorisation(("finance", "agentic"), "curated")
     child = categorise(Evidence(names=("finance agent v1 adjustments",)), parent)
@@ -168,6 +191,18 @@ def _con_with_dims() -> duckdb.DuckDBPyConnection:
         ) t(benchmark_key, metric_base_key, model_key)
         """
     )
+    con.execute("ALTER TABLE fact_results ADD COLUMN is_part BOOLEAN DEFAULT FALSE")
+    con.execute("ALTER TABLE fact_results ADD COLUMN slice_name VARCHAR")
+    con.execute(
+        """
+        INSERT INTO benchmarks VALUES
+            ('src-a', 'pq-3', 'PQ 3', 'pq-3', FALSE, NULL, NULL, NULL, NULL, NULL);
+        INSERT INTO fact_results VALUES
+            ('pq-3', 'acc', 'm1', FALSE, 'riddles'),
+            ('pq-3', 'acc', 'm1', TRUE, 'chess mate'),
+            ('pq-3', 'acc', 'm2', TRUE, 'chess mate')
+        """
+    )
     return con
 
 
@@ -182,7 +217,8 @@ def test_table_has_one_row_per_benchmark_and_slices_inherit() -> None:
     assert rows["xq-17"] == ('["multimodal"]', "metric", "multimodal")
     assert rows["xq-17 part"] == ('["multimodal"]', "parent", "multimodal")
     assert rows["zz-9"] == ('["mathematics"]', "card", "mathematics")
-    assert set(rows) == {"xq-17", "xq-17 part", "zz-9"}
+    assert rows["pq-3"] == ('["logical_reasoning"]', "tasks", "logical_reasoning")
+    assert set(rows) == {"xq-17", "xq-17 part", "zz-9", "pq-3"}
 
 
 def test_hierarchy_benchmark_nodes_read_the_table() -> None:

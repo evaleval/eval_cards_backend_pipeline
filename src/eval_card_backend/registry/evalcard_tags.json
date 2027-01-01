@@ -4259,5 +4259,45 @@
   ],
   "cua work slicer": [
     "agentic"
+  ],
+  "Checkers": [
+    "logical_reasoning"
+  ],
+  "Clobber": [
+    "logical_reasoning"
+  ],
+  "Dark Hex": [
+    "logical_reasoning"
+  ],
+  "Dots and Boxes": [
+    "logical_reasoning"
+  ],
+  "Five in a Row": [
+    "logical_reasoning"
+  ],
+  "Four in a Row": [
+    "logical_reasoning"
+  ],
+  "Go": [
+    "logical_reasoning"
+  ],
+  "Lines of Action": [
+    "logical_reasoning"
+  ],
+  "Nine Men's Morris": [
+    "logical_reasoning"
+  ],
+  "Reversi": [
+    "logical_reasoning"
+  ],
+  "Ultimate Tic-Tac-Toe": [
+    "logical_reasoning"
+  ],
+  "MultiLoKo": [
+    "linguistic_core",
+    "knowledge"
+  ],
+  "Coin Game": [
+    "logical_reasoning"
   ]
 }
