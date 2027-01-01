@@ -1,6 +1,6 @@
 """Benchmark categories: the one place a benchmark's tags are decided.
 
-Every benchmark gets one or more tags of a 17-tag vocabulary and the kind of
+Every benchmark gets one or more tags of a 20-tag vocabulary and the kind of
 evidence that decided them. Tags overlap: a benchmark can be
 [mathematics, applied_reasoning]. The first step that yields anything decides:
 
@@ -19,17 +19,23 @@ evidence that decided them. Tags overlap: a benchmark can be
   dataset      the dataset name its results cite.
   description  the card's overview and goal; a tag needs two hits.
   source       every source reporting it is a single-subject suite.
+  name         again: the benchmark's name starts with a curated name, so it is
+               a variant of that suite ("MGSM French", "SciCode Main").
+  tasks        the titles of its tasks; a tag needs most of them.
   none         ["general"], the catch-all.
 
 The token, metric and source tables live in registry/evalcard_tag_rules.json.
-`name` through `source` are inferences; the frontend marks them as such.
+`name` through `tasks` are inferences; the frontend marks them as such.
 
-The 19-tag vocabulary:
+The 20-tag vocabulary:
   general, composite_index, arena, knowledge, safety, agentic,
   mathematics, logical_reasoning, commonsense_reasoning, applied_reasoning,
   software_engineering, linguistic_core,
   multimodal, natural_sciences, humanities_and_social_sciences,
-  law, finance, hallucination, robustness
+  law, finance, hallucination, robustness, cognition
+
+`cognition` is for tests of cognitive faculties as such: metacognition,
+executive function, attention, social cognition.
 """
 from __future__ import annotations
 
@@ -47,7 +53,7 @@ VALID_TAGS: frozenset[str] = frozenset({
     "mathematics", "logical_reasoning", "commonsense_reasoning", "applied_reasoning",
     "software_engineering", "linguistic_core",
     "multimodal", "natural_sciences", "humanities_and_social_sciences",
-    "law", "finance", "hallucination", "robustness",
+    "law", "finance", "hallucination", "robustness", "cognition",
 })
 
 GENERAL = "general"
@@ -58,10 +64,13 @@ _MODIFIER_TAGS: tuple[str, ...] = (AGENTIC, ARENA, COMPOSITE_INDEX)
 
 BASES: tuple[str, ...] = (
     "curated", "parent", "name", "metric", "card", "dataset", "description",
-    "source", "none",
+    "source", "tasks", "none",
 )
 INFERRED_BASES: frozenset[str] = frozenset(
-    {"name", "metric", "card", "dataset", "description", "source"})
+    {"name", "metric", "card", "dataset", "description", "source", "tasks"})
+
+# The fewest letters a curated name needs to claim the names that start with it.
+_MIN_SUITE_LETTERS = 4
 
 # At most this many tags come from one inference step.
 _MAX_INFERRED = 3
@@ -109,6 +118,7 @@ _LOOSE_INDEX, _TIGHT_INDEX = _load_curated()
 _TOKEN_INDEX: dict[str, list[str]] = _index(_TOKEN_TABLES["name_tokens"])
 _METRIC_INDEX: dict[str, list[str]] = _index(_TOKEN_TABLES["metric_tokens"])
 _SOURCE_TAGS: dict[str, list[str]] = _TOKEN_TABLES["source_tags"]
+_TASK_TITLE_IGNORED: frozenset[str] = frozenset(_TOKEN_TABLES["task_title_ignored"])
 _NEUTRAL_PARTS: tuple[str, ...] = tuple(_TOKEN_TABLES["neutral_parts"])
 # Compound splitting tries the longest vocabulary word first.
 _COMPOUND_VOCAB: tuple[str, ...] = tuple(sorted(
@@ -127,6 +137,7 @@ class Evidence:
     domains: tuple[str | None, ...] = ()
     datasets: tuple[str | None, ...] = ()
     prose: tuple[str | None, ...] = ()
+    task_titles: tuple[str | None, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -273,6 +284,33 @@ def _from_sources(slugs) -> list[str]:
     return found
 
 
+def _from_suite_name(names) -> list[str]:
+    """Tags of the longest curated name that one of the names starts with, in
+    whole words. A short one is as likely an ordinary word ("Go", "ACE"), so it
+    needs `_MIN_SUITE_LETTERS` letters."""
+    for name in names:
+        words = tokenize(name or "")
+        for end in range(len(words) - 1, 0, -1):
+            start = "".join(words[:end])
+            if len(start) >= _MIN_SUITE_LETTERS and start in _TIGHT_INDEX:
+                return [t for t in _TIGHT_INDEX[start] if t != GENERAL]
+    return []
+
+
+def _from_task_titles(titles) -> list[str]:
+    """Tags that more than half of the titles carry, most frequent first. Words
+    that name a subject in a benchmark's name but a skill in a task's ("error
+    detection", "reasoning depth") do not count."""
+    titles = [t for t in titles if t]
+    hits: dict[str, int] = {}
+    for title in titles:
+        words = [w for w in tokenize(title) if w not in _TASK_TITLE_IGNORED]
+        for tag in _from_texts((" ".join(words),), compounds=True):
+            hits[tag] = hits.get(tag, 0) + 1
+    return sorted((t for t, n in hits.items() if 2 * n > len(titles)),
+                  key=lambda t: -hits[t])
+
+
 def categorise(evidence: Evidence, parent: Categorisation | None = None) -> Categorisation:
     curated = curated_tags(evidence.names)
     if curated:
@@ -286,6 +324,8 @@ def categorise(evidence: Evidence, parent: Categorisation | None = None) -> Cate
         ("dataset", lambda: _from_texts(evidence.datasets, compounds=True)),
         ("description", lambda: _from_texts(evidence.prose, _PROSE_MIN_HITS)),
         ("source", lambda: _from_sources(evidence.source_slugs)),
+        ("name", lambda: _from_suite_name(evidence.names)),
+        ("tasks", lambda: _from_task_titles(evidence.task_titles)),
     )
     for basis, run in steps:
         tags = run()
@@ -352,12 +392,20 @@ def build_benchmark_categories(con) -> None:
                 GROUP BY 1, 2
             )
             GROUP BY 1
+        ),
+        task_titles AS (
+            SELECT benchmark_key AS benchmark_id,
+                   list(DISTINCT slice_name ORDER BY slice_name) AS task_titles
+            FROM fact_results
+            WHERE is_part AND slice_name IS NOT NULL
+            GROUP BY 1
         )
         SELECT d.benchmark_id, d.is_slice, d.parent_benchmark_id, d.display_name,
                d.registry_display_name, d.source_slugs, mn.metrics, d.domains,
-               d.overview, d.goal
+               d.overview, d.goal, tt.task_titles
         FROM dim d
         LEFT JOIN metric_names mn USING (benchmark_id)
+        LEFT JOIN task_titles tt USING (benchmark_id)
         ORDER BY d.benchmark_id
         """
     ).fetchall()
@@ -369,7 +417,7 @@ def build_benchmark_categories(con) -> None:
         if benchmark_id in decided:
             return decided[benchmark_id]
         (_, is_slice, parent_id, display_name, registry_name, slugs, metrics,
-         domains, overview, goal) = pending[benchmark_id]
+         domains, overview, goal, task_titles) = pending[benchmark_id]
         parent = None
         if (is_slice and parent_id and parent_id != benchmark_id
                 and parent_id in pending and parent_id not in chain):
@@ -382,6 +430,7 @@ def build_benchmark_categories(con) -> None:
                 domains=tuple(domains or ()),
                 datasets=(display_name,),
                 prose=(overview, goal),
+                task_titles=tuple(task_titles or ()),
             ),
             parent,
         )
