@@ -1,5 +1,5 @@
 {
-  "cache_schema_version": 38,
+  "cache_schema_version": 39,
   "tables": {
     "aliases": [
       ["raw_value", "VARCHAR"],
@@ -1007,6 +1007,9 @@
       ["metric_resolution_strategy", "VARCHAR"],
       ["org_resolution_strategy", "VARCHAR"],
       ["harness_resolution_strategy", "VARCHAR"],
+      ["_stated_role", "VARCHAR"],
+      ["_stated_part", "VARCHAR"],
+      ["_stated_part_name", "VARCHAR"],
       ["metric_id_effective", "VARCHAR"],
       ["slice_key", "VARCHAR"],
       ["slice_name", "VARCHAR"]

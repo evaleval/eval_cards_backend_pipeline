@@ -28,7 +28,7 @@ from typing import Callable, Iterable, NamedTuple
 import duckdb
 import pyarrow as pa
 
-from eval_card_backend.canonicalise import aa_index
+from eval_card_backend.canonicalise import aa_index, kaggle_boards
 from eval_card_backend.signals import reproducibility
 from eval_card_backend.canonicalise import evalcard_tags, taxonomy, udfs
 from eval_card_backend.config import EEE_DATASET_REPO
@@ -1986,6 +1986,10 @@ def stage_c_resolve_identities(con) -> None:
     from eval_card_backend.canonicalise import slice_promotion
     slice_promotion.apply_overrides(con)
 
+    # After slice promotion, which would place a Kaggle question on the
+    # benchmark its board is named after.
+    kaggle_boards.place_results(con)
+
     # Fact-level hot fix: repair HELM composite-aggregate rows (metric name
     # sits in the benchmark field upstream). Runs before _apply_slice_key so
     # the helm_mmlu → `mmlu` mis-resolution never forms a bogus slice.
@@ -2005,6 +2009,7 @@ def stage_c_resolve_identities(con) -> None:
     aa_index.qualify_scores(con)
 
     _apply_slice_key(con)
+    kaggle_boards.apply_slices(con)
 
     # Collection-synthetic rows are exempt from slice-key minting by default:
     # they carry the clean benchmark name as evaluation_name, but other
@@ -2669,16 +2674,23 @@ def stage_d_join_dims_and_flatten(
             -- property of the fact alone — which is what lets
             -- `bfcl-v3-single-turn` be a whole of its own page and a part of
             -- BFCL-v3.
-            resolve_structured_benchmark_subset(
-                j.evaluation_name, j.source_config, j._metric_id_resolved)               AS benchmark_subset,
+            --
+            -- A row whose source states the relation (`kaggle_boards`) is not
+            -- read by name at all.
+            CASE WHEN j._stated_role IS NOT NULL THEN j._stated_part
+                 ELSE resolve_structured_benchmark_subset(
+                          j.evaluation_name, j.source_config, j._metric_id_resolved)
+            END                                                                          AS benchmark_subset,
             -- The source's own name for the result. Two results of one
             -- record can resolve to the same benchmark, metric and value
             -- (BFCL's web_search channels); Stage E's observation key needs
             -- the native name to keep them apart. Dropped from the emitted
             -- facts, so the fact schema is unchanged.
             j.evaluation_name                                                            AS evaluation_name,
-            (resolve_structured_benchmark_subset(
-                j.evaluation_name, j.source_config, j._metric_id_resolved) IS NOT NULL)  AS is_part,
+            CASE WHEN j._stated_role IS NOT NULL THEN j._stated_role = 'part'
+                 ELSE resolve_structured_benchmark_subset(
+                          j.evaluation_name, j.source_config, j._metric_id_resolved) IS NOT NULL
+            END                                                                          AS is_part,
             -- The same question with the third answer kept: `whole`, `part`,
             -- or `unknown`. `is_part` is the two-way split (`part` vs the
             -- rest) that decides which rows enter a value; this column
@@ -2704,7 +2716,8 @@ def stage_d_join_dims_and_flatten(
             -- carry a structured subset, so `is_part` stays false.
             -- A `description` placement is D's own reading: the row's own
             -- description names D around the row name.
-            CASE WHEN j.benchmark_resolution_strategy = 'dataset_scoped'
+            CASE WHEN j._stated_role IS NOT NULL THEN j._stated_role
+                 WHEN j.benchmark_resolution_strategy = 'dataset_scoped'
                       AND j._benchmark_dataset_evidence IN ('name_exact', 'description')
                       AND j._benchmark_id_dataset = j.benchmark_id
                  THEN 'whole'
@@ -4784,7 +4797,8 @@ def retrieved_instant_sql(column_expr: str) -> str:
 
 def _build_benchmark_catalog(con) -> int:
     """Create `benchmark_catalog`: every `canonical_benchmarks` row, plus a
-    row for each stem referenced as parent_benchmark_id but missing as id.
+    row for each stem referenced as parent_benchmark_id but missing as id,
+    plus a row naming each Kaggle board the registry does not know.
 
     When ≥2 siblings share a stem and no bare-stem canonical exists
     (e.g. `caparena-*` with no bare `caparena`), the slice-grouping
@@ -4806,6 +4820,12 @@ def _build_benchmark_catalog(con) -> int:
         "CREATE OR REPLACE TABLE benchmark_catalog AS "
         "SELECT * FROM canonical_benchmarks"
     )
+    boards = kaggle_boards.unregistered_boards(con)
+    if boards:
+        con.executemany(
+            "INSERT INTO benchmark_catalog (id, display_name) VALUES (?, ?)", boards)
+        log.info("Stage G: named %d Kaggle board(s) the registry does not know",
+                 len(boards))
     rows = con.execute(
         """
         WITH phantom_stems AS (
@@ -6008,6 +6028,7 @@ def stage_j_eval_results_view(
               AND benchmark_key         IS NOT NULL
               AND metric_key            IS NOT NULL
               AND composite_slug        IS NOT NULL
+            QUALIFY {kaggle_boards.drop_unscored_parts_sql()}
         ),
         cell_level AS (
             -- Which submitted aggregation level speaks for this cell.
