@@ -1,5 +1,5 @@
 {
-  "cache_schema_version": 39,
+  "cache_schema_version": 40,
   "tables": {
     "aliases": [
       ["raw_value", "VARCHAR"],
@@ -977,6 +977,7 @@
       ["_metric_qualifier", "VARCHAR"],
       ["_metric_extracted", "VARCHAR"],
       ["_metric_name_wins", "BOOLEAN"],
+      ["_metric_id_wins", "BOOLEAN"],
       ["_metric_raw", "VARCHAR"],
       ["_metric_id_resolved", "VARCHAR"],
       ["_benchmark_id_structured", "VARCHAR"],

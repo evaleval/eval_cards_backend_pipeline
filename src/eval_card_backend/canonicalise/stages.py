@@ -1828,9 +1828,16 @@ def stage_c_resolve_identities(con) -> None:
                 metric_name_wins(metric_config.metric_name,
                                  metric_config.evaluation_description,
                                  _metric_extracted, source_config)                AS _metric_name_wins,
+                -- The record's own undotted metric_id decides the row when it is
+                -- exactly a registry metric id and the description only
+                -- mentions a different metric's keyword in passing
+                -- (udfs.metric_id_wins).
+                NOT _metric_name_wins
+                    AND metric_id_wins(metric_config.metric_id, dm.metric_text,
+                                       _metric_extracted, source_config)          AS _metric_id_wins,
                 -- metric_raw records the value that actually resolved: the
                 -- structured id when that pre-step fired, the record's own
-                -- metric_name when it won, else the extraction result. NOTE
+                -- metric_name or metric_id when it won, else the extraction result. NOTE
                 -- resolution_hotfixes.py matches on literal metric_raw values
                 -- ('mean', 'score', 'Codegolf v2.2 benchmark'); a row whose
                 -- metric_name now resolves no longer carries the extraction
@@ -1843,6 +1850,8 @@ def stage_c_resolve_identities(con) -> None:
                      THEN trim(metric_config.metric_id)
                      WHEN _metric_name_wins
                      THEN trim(metric_config.metric_name)
+                     WHEN _metric_id_wins
+                     THEN trim(metric_config.metric_id)
                      ELSE COALESCE(
                          -- A record with no metric_id and no metric_name
                          -- whose description names no metric: its
@@ -1954,6 +1963,7 @@ def stage_c_resolve_identities(con) -> None:
             END                                                          AS benchmark_resolution_strategy,
             CASE WHEN _metric_id_structured IS NOT NULL THEN 'metric_id_structured'
                  WHEN _metric_name_wins THEN 'metric_name_direct'
+                 WHEN _metric_id_wins THEN 'metric_id_direct'
                  ELSE resolve_strategy(_metric_raw, 'metric', source_config)
             END                                                          AS metric_resolution_strategy,
             resolve_strategy(_org_raw,       'org',       source_config) AS org_resolution_strategy,

@@ -364,6 +364,56 @@ def make_resolver_udfs(resolver, metric_catch_all_ids: frozenset = frozenset()):
             return False
         return _name_refines(metric_name, extracted)
 
+    def metric_id_wins_py(
+        metric_id: str | None,
+        metric_text: str | None,
+        extracted: str | None,
+        source_config: str | None,
+    ) -> bool:
+        """Should the record's own undotted `metric_id` decide the metric,
+        rather than a keyword extraction found inside `metric_text` (the
+        description, else the name)?
+
+        The id wins when it IS a registry metric id (spelled exactly, not an
+        alias of one, and not a catch-all) and the keyword names a different
+        specific metric: "the judge ranks the two outputs" beside `win-rate`,
+        "mean average precision at rank 10" beside `map-at-10`. Whether the
+        two metrics point the same way makes no difference: a keyword in a
+        sentence is no better evidence when it happens to agree.
+
+        The text keeps winning when it is the more specific statement:
+          - the whole text, or the X of an "X on Y" text, is itself a metric
+            name (`final_acc` beside `accuracy`; "Task success rate" beside
+            `success-rate`; "Exact match on GSM8K" beside `accuracy`);
+          - the keyword refines the id ("Length-Controlled Win Rate" beside
+            `win-rate`), by the test `metric_name_wins` applies.
+        A namespaced id is the structured pre-step's to read, and a keyword
+        that is a catch-all or unknown is no competing metric.
+
+        Fail-safe like the other pre-steps: off without catch-all flags."""
+        if not metric_catch_all_ids:
+            return False
+        if not all(isinstance(v, str) and v.strip() for v in (metric_id, metric_text, extracted)):
+            return False
+        stated = metric_id.strip()
+        if "." in stated or "/" in stated or stated in metric_catch_all_ids:
+            return False
+        try:
+            if _resolve_cached(stated, "metric", source_config).canonical_id != stated:
+                return False
+            found = _resolve_cached(extracted, "metric", source_config).canonical_id
+            if found is None or found == stated or found in metric_catch_all_ids:
+                return False
+            whole = metric_text.strip()
+            for name in (whole, re.split(r"\s+on\s+", whole, maxsplit=1, flags=re.IGNORECASE)[0]):
+                if resolver.resolve(
+                    name, "metric", source_config, mode="exact"
+                ).canonical_id is not None:
+                    return False
+        except Exception:
+            return False
+        return not _name_refines(extracted, stated)
+
     def metric_stated_catch_all_py(
         metric_name: str | None,
         metric_id: str | None,
@@ -637,6 +687,7 @@ def make_resolver_udfs(resolver, metric_catch_all_ids: frozenset = frozenset()):
         metric_name_wins_py,
         metric_stated_catch_all_py,
         metric_from_evaluation_name_py,
+        metric_id_wins_py,
     )
 
 
