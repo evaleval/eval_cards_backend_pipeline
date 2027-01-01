@@ -60,9 +60,12 @@ _AVERAGE_WORDS = frozenset({"overall", "average", "avg", "mean"})
 _PERCENT_UNITS = frozenset({"percentages", "rawPercentages"})
 
 # A board's other columns are measures of the whole board when they are titled
-# as a metric, or when there are few of them in a unit the total is not in (cost
-# per turn, tokens per turn). The rest are its tasks.
+# as a metric, when there are few of them in a unit the total is not in (cost
+# per turn), or when they are a count titled as a statistic ("Avg. Tokens/Turn"
+# beside a game's score, which is a count too). The rest are its tasks.
 _MAX_MEASURES_PER_UNIT = 5
+_COUNT_UNITS = frozenset({"counts", "floatCounts"})
+_STATISTIC_WORDS = frozenset({"avg", "average", "mean", "total", "est"})
 
 # What Kaggle calls a column's metric, as registry names. Its "mean" is how
 # tasks were combined, not what was measured.
@@ -145,8 +148,10 @@ def classify_board(
     for c in columns:
         if c is total:
             roles[c.evaluation_name] = TOTAL
-        elif c.titled_as_metric or (
-            unit(c) != unit(total) and per_unit[unit(c)] <= _MAX_MEASURES_PER_UNIT
+        elif (
+            c.titled_as_metric
+            or (unit(c) != unit(total) and per_unit[unit(c)] <= _MAX_MEASURES_PER_UNIT)
+            or (c.unit in _COUNT_UNITS and _words(c.title).split(" ")[0] in _STATISTIC_WORDS)
         ):
             roles[c.evaluation_name] = MEASURE
         else:

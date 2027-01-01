@@ -67,6 +67,13 @@ def test_cost_beside_a_score_is_a_measure_but_many_columns_in_a_unit_are_tasks()
     assert {roles[f"task {i}"] for i in range(6)} == {"part"}
 
 
+def test_tokens_per_turn_is_a_measure_although_the_score_is_also_a_count():
+    assert _roles("Checkers", ("score", "Score", "counts"),
+                  ("tokens", "Avg. Tokens/Turn", "counts"),
+                  ("t1", "token-bucket", "counts")) == {
+        "Score": "total", "Avg. Tokens/Turn": "measure", "token-bucket": "part"}
+
+
 def test_a_column_titled_as_a_metric_is_a_measure_in_the_totals_own_unit():
     roles = _roles("B", ("", "(Overall)", PERCENT), ("f1", "F1", PERCENT, True),
                    ("t1", "t1", PERCENT))
