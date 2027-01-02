@@ -1,5 +1,5 @@
 {
-  "cache_schema_version": 39,
+  "cache_schema_version": 40,
   "tables": {
     "aliases": [
       ["raw_value", "VARCHAR"],
@@ -80,6 +80,11 @@
       ["card_generated_by", "VARCHAR"],
       ["card_flagged_count", "BIGINT"],
       ["card_missing_count", "BIGINT"]
+    ],
+    "board_categories": [
+      ["benchmark_id", "VARCHAR"],
+      ["category", "VARCHAR"],
+      ["hidden", "BOOLEAN"]
     ],
     "canonical_benchmarks": [
       ["id", "VARCHAR"],

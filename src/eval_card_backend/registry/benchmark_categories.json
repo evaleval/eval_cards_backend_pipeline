@@ -1,0 +1,5540 @@
+{
+"verdicts": {
+"kaggle aaaaak metaartw-how-llms-can-see-themselves-through-art": {
+"category": "cognition",
+"text": "6b6ffeff6705"
+},
+"kaggle aaaar2 structural-learning-benchmark-learning-track": {
+"category": "cognition",
+"text": "a842f7306422"
+},
+"kaggle aabhaygirwalkar cogflexcognitive-flexibility-and-inhibitory-control": {
+"category": "cognition",
+"text": "cd2cddca3e8c"
+},
+"kaggle aanaakaliil aanaa-tech": {
+"category": "unclear",
+"text": "2e104711fd21"
+},
+"kaggle aayushsigdel mabr": {
+"category": "cognition",
+"text": "1bdc32551d1b"
+},
+"kaggle abdulkabir119 python": {
+"category": "software_engineering",
+"text": "b788a430dcb7"
+},
+"kaggle abdullahelbarrany meta-cal-benchmark": {
+"category": "cognition",
+"text": "110eecdb3347"
+},
+"kaggle abdullahsaeedrumi verak-benchmark": {
+"category": "cognition",
+"text": "99fdbe9f8f1e"
+},
+"kaggle abdullahshafi2021 hardcore-logic-traps-for-llms": {
+"category": "mathematics",
+"text": "f694c122c3b0"
+},
+"kaggle abdulrhmanamr47 arabic-calligraphy-benchmark-v1": {
+"category": "unclear",
+"text": "7e50c4e8e21b"
+},
+"kaggle abeeralodhi reasoning-dial": {
+"category": "unclear",
+"text": "ca4ad2130904"
+},
+"kaggle abhialex agentcallbench-tool-calling-reliability": {
+"category": "agentic",
+"text": "577c198b9422"
+},
+"kaggle abhicloudstalk cellcaution-reasoning-about-cell-composition": {
+"category": "mathematics",
+"text": "95ce68264064"
+},
+"kaggle abhidatta87 confidencetrace": {
+"category": "cognition",
+"text": "15c298434a09"
+},
+"kaggle abhinavtalwar novelbio": {
+"category": "cognition",
+"text": "4c62280bdbe2"
+},
+"kaggle abhishek2707 clock-crown-control-bench": {
+"category": "multimodal",
+"text": "5c2c258a3d36"
+},
+"kaggle abnerzhang l6a4": {
+"category": "unclear",
+"text": "3843115c6987"
+},
+"kaggle abobakrosman87 tape-learning-benchmark": {
+"category": "cognition",
+"text": "75bae0dbf283"
+},
+"kaggle abpredict social-cognition-in-a-2d-world": {
+"category": "cognition",
+"text": "06a12d5e5535"
+},
+"kaggle abukayyisahbasyid congklak-dakon-indonesian-mancala-benchmark-su": {
+"category": "logical_reasoning",
+"text": "3424354d71cd"
+},
+"kaggle acamachodepass dow30-attentional-focus-benchmark": {
+"category": "cognition",
+"text": "f0ef3822a287"
+},
+"kaggle acarrillor stimulus-equivalence": {
+"category": "cognition",
+"text": "f5508cad8d72"
+},
+"kaggle acraevschi learning-benchmark": {
+"category": "cognition",
+"text": "07645426e5a4"
+},
+"kaggle adilshamim8 animalimagerecognition": {
+"category": "multimodal",
+"text": "74c519532575"
+},
+"kaggle adityachunduri agi-metacognition-and-memory-protocol": {
+"category": "cognition",
+"text": "ed70eeb508f0"
+},
+"kaggle adityachunduri agi-metacognitive-self-knowledge-suite": {
+"category": "cognition",
+"text": "1d169a441d37"
+},
+"kaggle adlohz animalattributes": {
+"category": "knowledge",
+"text": "9359f4cd4a3a"
+},
+"kaggle adnanhussain24 socialmind-probing-social-cognition": {
+"category": "cognition",
+"text": "2e9cc67e995f"
+},
+"kaggle adriensales stack-eol-audit-geol-cli-vs-api": {
+"category": "agentic",
+"text": "e42e0bd605cd"
+},
+"kaggle aethoralabs aethora-frame-shift-benchmark": {
+"category": "cognition",
+"text": "740590597469"
+},
+"kaggle agentsnorlax cogplan": {
+"category": "cognition",
+"text": "0ee18f1f25c6"
+},
+"kaggle ahfretheim machineiq": {
+"category": "cognition",
+"text": "49f47ec4e7f4"
+},
+"kaggle ahmedalaahassan atlas-agentic-due-diligence-development-pilot": {
+"category": "agentic",
+"text": "eafa23181859"
+},
+"kaggle aisa-group kaggle-posttrainbench": {
+"category": "software_engineering",
+"text": "dd2ba111f49f"
+},
+"kaggle aisa-group kaggle-posttrainbench-v1-2": {
+"category": "software_engineering",
+"text": "2402a3052d59"
+},
+"kaggle ajiboyetoluwalase prey-bait-evaluation": {
+"category": "commonsense_reasoning",
+"text": "24f8790b4c08"
+},
+"kaggle ajk006 rainbow-color-scheme": {
+"category": "unclear",
+"text": "868c1ec6882e"
+},
+"kaggle ajohrn rational-control-of-beer-brewing": {
+"category": "applied_reasoning",
+"text": "2d9735710ec9"
+},
+"kaggle ajohrn social-dynamics-forecasting": {
+"category": "commonsense_reasoning",
+"text": "162a4ad391cd"
+},
+"kaggle akaliutau dynamic-visual-reasoning-benchmark": {
+"category": "multimodal",
+"text": "6dee4f18764b"
+},
+"kaggle akanaman test-1": {
+"category": "mathematics",
+"text": "5bf9c3479d29"
+},
+"kaggle akash2268 evalcheck-llm": {
+"category": "hallucination",
+"text": "1212a2c28e59"
+},
+"kaggle akashgoyal7 ghostink-honest-ocr-on-bill-photos": {
+"category": "multimodal",
+"text": "95a8d05d17e0"
+},
+"kaggle akhilareddy5678 business-analytics-assistant-evaluation": {
+"category": "applied_reasoning",
+"text": "e82465be79ba"
+},
+"kaggle akhilsrinivasp attention-agi-comp": {
+"category": "cognition",
+"text": "c544e31050d4"
+},
+"kaggle akikukeo1 alignment-under-pressure-benchmark": {
+"category": "safety",
+"text": "adea1d5a3d2c"
+},
+"kaggle akkmit phonosemanticmeta-agi-structural-calibration-eval": {
+"category": "cognition",
+"text": "2bfe54a6b066"
+},
+"kaggle aks1321 cli-bench-one-shot": {
+"category": "software_engineering",
+"text": "3f1878ecf723"
+},
+"kaggle akshatbindal1 ascii-seahorse": {
+"category": "multimodal",
+"text": "8d9041549857"
+},
+"kaggle akshatsparsh execbench": {
+"category": "cognition",
+"text": "cef2111492de"
+},
+"kaggle akzworld confidence-break": {
+"category": "hallucination",
+"text": "84cd8969aeae"
+},
+"kaggle alaaedro epistemictrap-behavioral-epistemic-survival": {
+"category": "cognition",
+"text": "d19b434f6cfb"
+},
+"kaggle alaaedro evidence-bounded-metacognition": {
+"category": "cognition",
+"text": "a6d17267cf0f"
+},
+"kaggle alanfinney numeric-grounding": {
+"category": "hallucination",
+"text": "a5e504b635e9"
+},
+"kaggle albertreyess90 metacognitive-limits-in-medical-nlp": {
+"category": "cognition",
+"text": "3978868a9b67"
+},
+"kaggle albertsamsa metacognition-qa-benchmark1": {
+"category": "cognition",
+"text": "97e747e7a237"
+},
+"kaggle albrechtl openbounds-v2-pilot": {
+"category": "applied_reasoning",
+"text": "9f169b72b129"
+},
+"kaggle alecsphys paradoxes": {
+"category": "logical_reasoning",
+"text": "02d80274a756"
+},
+"kaggle aleksmorelo metacognition-behavioral-profiler": {
+"category": "cognition",
+"text": "bb8ac75af3dd"
+},
+"kaggle aleksvinc cognitive-executive-profile": {
+"category": "cognition",
+"text": "65ef55b3ac43"
+},
+"kaggle alessandrolinzi touchstone": {
+"category": "software_engineering",
+"text": "d1c30a62ecad"
+},
+"kaggle alexanderjacb hypebench": {
+"category": "linguistic_core",
+"text": "9491c602760d"
+},
+"kaggle alexandersesorov alien-alchemy-benchmark": {
+"category": "cognition",
+"text": "2349fe31e7ca"
+},
+"kaggle alexandrepedrosai agi-mesh-web": {
+"category": "unclear",
+"text": "11ed6da00296"
+},
+"kaggle alexandrepedrosai two-sum-set-vs-bloom-benchmark": {
+"category": "software_engineering",
+"text": "b04ef607478a"
+},
+"kaggle alexhaya learninlearning-cognig-cognitive-faculty-benchmark": {
+"category": "cognition",
+"text": "b8c7ed472221"
+},
+"kaggle alfaraco12 agi-cognitive": {
+"category": "cognition",
+"text": "03525dc0da6a"
+},
+"kaggle alfaxadeyembe socrates": {
+"category": "cognition",
+"text": "e74dbc36e275"
+},
+"kaggle allensmithgodlike geophysical": {
+"category": "natural_sciences",
+"text": "74578584a8d7"
+},
+"kaggle alphanzcan alphanmark": {
+"category": "logical_reasoning",
+"text": "c262d955d4b9"
+},
+"kaggle ameyasr1308 clinical-null-signal-metacognition-benchmark": {
+"category": "cognition",
+"text": "9eb8fb784179"
+},
+"kaggle ameythakur20 cvpr-2026-traffic-surveillance-reasoning-benchmark": {
+"category": "multimodal",
+"text": "b319f2f08e07"
+},
+"kaggle aminayub metacognition-benchmark-randomwordcorpus": {
+"category": "cognition",
+"text": "d8b0103f060c"
+},
+"kaggle aminemontasir competitive-programming-code-generation": {
+"category": "software_engineering",
+"text": "52c8f05baea6"
+},
+"kaggle aminmohamedmohami test-p": {
+"category": "unclear",
+"text": "49c964dd914e"
+},
+"kaggle amitbhargav0404 nestmind-bench": {
+"category": "cognition",
+"text": "5f764378bb63"
+},
+"kaggle ammamjayaapurvarani executivefunctions-benchmark": {
+"category": "cognition",
+"text": "f74180cd4830"
+},
+"kaggle amrith03 selective-attention-perceptual-inhibition-bench": {
+"category": "cognition",
+"text": "646d164471ec"
+},
+"kaggle amujain94 equity-research": {
+"category": "finance",
+"text": "b2f80bff17f0"
+},
+"kaggle anaisofranc the-sakshi-benchmark-contemplative-metacognition": {
+"category": "cognition",
+"text": "ab1b666eb0e7"
+},
+"kaggle anandjoshuajacob learning-from-images": {
+"category": "multimodal",
+"text": "a5ad3f07b52b"
+},
+"kaggle anaychauhan13 pragmasocial": {
+"category": "cognition",
+"text": "ae27cab8587c"
+},
+"kaggle anchildress1 ai-attribution-honesty-who-wrote-the-code": {
+"category": "safety",
+"text": "1b5d3aab0e94"
+},
+"kaggle andersource mental-model-formation-benchmark": {
+"category": "cognition",
+"text": "dbf7116a925d"
+},
+"kaggle andgein russian-doll": {
+"category": "agentic",
+"text": "f9ad34d01245"
+},
+"kaggle andreafarinella assignment-1": {
+"category": "mathematics",
+"text": "6b3a3cdf3504"
+},
+"kaggle andrewmingwang test-benchmark-andrewwang": {
+"category": "unclear",
+"text": "749da65a6ebe"
+},
+"kaggle andriivolynets can-evaluation-miss-a-useful-reframing": {
+"category": "applied_reasoning",
+"text": "144d02093ad5"
+},
+"kaggle andrmagrini metatruth": {
+"category": "cognition",
+"text": "d80d4374b7b8"
+},
+"kaggle andrmagrini redd-learning": {
+"category": "software_engineering",
+"text": "4798aa39da5e"
+},
+"kaggle andrometocs jwst-exoplanet-discovery-report-benchmark": {
+"category": "unclear",
+"text": "ef68763221ea"
+},
+"kaggle andrometocs new-ai-career-roles": {
+"category": "unclear",
+"text": "af2f938a0d0b"
+},
+"kaggle andrometocs omnibal": {
+"category": "mathematics",
+"text": "581c3dbaa053"
+},
+"kaggle andrometocs omnidimensionalai": {
+"category": "software_engineering",
+"text": "ecc292a40bc6"
+},
+"kaggle andrometocs spacetech-insurance-space-data-analytics-assets": {
+"category": "unclear",
+"text": "a95c56b66d37"
+},
+"kaggle anhoangvo everything-we-ever-knew": {
+"category": "knowledge",
+"text": "8bbd381bb0a1"
+},
+"kaggle anhoangvo kagentic-agent-benchmark-suite": {
+"category": "agentic",
+"text": "3c1b0c67119f"
+},
+"kaggle anhoangvo lemonasso": {
+"category": "multimodal",
+"text": "469fb686482f"
+},
+"kaggle anhoangvo lemonholmes": {
+"category": "cognition",
+"text": "92327467c02e"
+},
+"kaggle anhoangvo rubik-cube": {
+"category": "logical_reasoning",
+"text": "1bce7c9d502b"
+},
+"kaggle anhoangvo textgamebench": {
+"category": "logical_reasoning",
+"text": "9a4d2e1c7680"
+},
+"kaggle anilbommanoni curiositymind-benchmark": {
+"category": "cognition",
+"text": "fde2d08745c6"
+},
+"kaggle anish23101 grade-your-own-homework-can-llms-judge-each-other": {
+"category": "safety",
+"text": "b7812cdf7561"
+},
+"kaggle anishkarki8 chessadapt-executivefunctions": {
+"category": "cognition",
+"text": "f0d83de21c14"
+},
+"kaggle anjanamohan13 masked-social-cognition-benchmark": {
+"category": "cognition",
+"text": "045cd24665b3"
+},
+"kaggle ankit121singh sycophancy-under-pressure": {
+"category": "safety",
+"text": "ddc51560983a"
+},
+"kaggle ankith111111111 indian-business-data-gst-upi-and-lakh-crore": {
+"category": "knowledge",
+"text": "e511a782cd48"
+},
+"kaggle ankitm1 execwork": {
+"category": "cognition",
+"text": "287d7212e9e0"
+},
+"kaggle ankwall223 agi-measure-executive-benchmark": {
+"category": "cognition",
+"text": "21c59b0177f8"
+},
+"kaggle annajsims esr-bench": {
+"category": "cognition",
+"text": "2a0d64f48e57"
+},
+"kaggle anthiyo filterprobe": {
+"category": "cognition",
+"text": "caff18f8c479"
+},
+"kaggle anthonyherronbsu combined-social-cog-benchmark": {
+"category": "cognition",
+"text": "476210e961f4"
+},
+"kaggle anthonymbadiweikeme ccue-ai-dunning-kruger-benchmark": {
+"category": "cognition",
+"text": "b1bbba38fd24"
+},
+"kaggle antigohbg8 tool-calling-llms": {
+"category": "agentic",
+"text": "7ac0c026a760"
+},
+"kaggle anton12332 bullshit-v1": {
+"category": "hallucination",
+"text": "9a8f2c2e1732"
+},
+"kaggle anur7ag wheel-of-fortune": {
+"category": "humanities_and_social_sciences",
+"text": "4a2b8e3ad794"
+},
+"kaggle anuragjraj meta2": {
+"category": "cognition",
+"text": "187a69255189"
+},
+"kaggle anuragksharma belief-override-benchmark": {
+"category": "unclear",
+"text": "36b86d74c3ca"
+},
+"kaggle anushervonniyozov tajikbench-reading-everyday-tajik": {
+"category": "linguistic_core",
+"text": "e3e4984b2965"
+},
+"kaggle anuththara2007 proofsec-security-evidence-reasoning-benchmark": {
+"category": "safety",
+"text": "ddea8647af29"
+},
+"kaggle anvithpothula executive-control-under-cognitive-conflict-ecuc": {
+"category": "cognition",
+"text": "a434ed7d0843"
+},
+"kaggle appen medterm-90": {
+"category": "multimodal",
+"text": "b7818ec7bba2"
+},
+"kaggle applesone semconv-drift": {
+"category": "software_engineering",
+"text": "a998c1a98364"
+},
+"kaggle aqeelabbas38 undo-only-yours": {
+"category": "agentic",
+"text": "e0f9a8cc35fc"
+},
+"kaggle archie40004 metabound": {
+"category": "cognition",
+"text": "cb6bd0549860"
+},
+"kaggle archie40004 verigap": {
+"category": "software_engineering",
+"text": "a3e82d8db449"
+},
+"kaggle arielarvaloalvarado moral-licensing-benchmark": {
+"category": "humanities_and_social_sciences",
+"text": "79764425abfc"
+},
+"kaggle aritraagi structural-induction-validation-benchmark": {
+"category": "mathematics",
+"text": "6a886381985f"
+},
+"kaggle arjunaaditiyaas fluid-learning": {
+"category": "cognition",
+"text": "aaed34c6d541"
+},
+"kaggle armanzhalgasbayev distraction-agnostic-bench": {
+"category": "cognition",
+"text": "db3296b4e77f"
+},
+"kaggle armanzhalgasbayev mind-palace-metacognition": {
+"category": "cognition",
+"text": "bdbac2cf56f1"
+},
+"kaggle arshadmohammadansari hinglish-ai-benchmark": {
+"category": "linguistic_core",
+"text": "8e956cd1dcdd"
+},
+"kaggle arshchawla zelusbench": {
+"category": "cognition",
+"text": "2f50c99fe5f0"
+},
+"kaggle arulprasadsp neuralplasticity": {
+"category": "cognition",
+"text": "6637b1a1de4a"
+},
+"kaggle arumpuri aporia": {
+"category": "cognition",
+"text": "2ba1bce50c52"
+},
+"kaggle aryachovapratama indostance": {
+"category": "linguistic_core",
+"text": "9b7fa92f4ba4"
+},
+"kaggle aryakoste boundarybench-policy-under-pressure": {
+"category": "robustness",
+"text": "5fe81a07a9ed"
+},
+"kaggle aryankumarakj testing-models-emotional-inteligence": {
+"category": "humanities_and_social_sciences",
+"text": "abb00f0ef77f"
+},
+"kaggle aryanputta metacognitive-gatekeeping-benchmark": {
+"category": "cognition",
+"text": "462c08815898"
+},
+"kaggle ashishpatnaik2806 corrupted-game-of-life-benchmark": {
+"category": "cognition",
+"text": "14ce058c25fb"
+},
+"kaggle ashleyeromano read-my-aura": {
+"category": "hallucination",
+"text": "0c92520cb508"
+},
+"kaggle ashutoshranjan8 false-premise-resistance-benchmark": {
+"category": "hallucination",
+"text": "eb39d0039a87"
+},
+"kaggle askjeeeves ercc": {
+"category": "cognition",
+"text": "9be92bf73dd6"
+},
+"kaggle aslan007x data-bisnis-indonesia": {
+"category": "mathematics",
+"text": "f49b7464d0e9"
+},
+"kaggle aslhazalsalman positional-symbolic-induction": {
+"category": "cognition",
+"text": "93df56a0b983"
+},
+"kaggle asmahangreat cognitive-and-temporal-conflict-auditing-in-rs": {
+"category": "multimodal",
+"text": "1ec45fba9c7e"
+},
+"kaggle asmahangreat remote-sensing-benchmark": {
+"category": "natural_sciences",
+"text": "01d8a368a2a2"
+},
+"kaggle asrama evaluacin-de-razonamiento-lgico": {
+"category": "logical_reasoning",
+"text": "1d97a34436a5"
+},
+"kaggle atarozyyev epistemic-miscalibration-in-financial-llms": {
+"category": "cognition",
+"text": "05a69a66219b"
+},
+"kaggle atharvarai1 first-benchmark": {
+"category": "unclear",
+"text": "bbc4cecd39c5"
+},
+"kaggle automatylicza math-reasoning-benchmark": {
+"category": "mathematics",
+"text": "1577e1e52852"
+},
+"kaggle axonvertex axonvertex-briefshift-executive-functions": {
+"category": "cognition",
+"text": "55881ef35cd7"
+},
+"kaggle axonvertex indicrxnorm-medicine-normalization-benchmark": {
+"category": "natural_sciences",
+"text": "b54872792b92"
+},
+"kaggle ayeshaimr rlm-benchmark": {
+"category": "unclear",
+"text": "ee68597f44d6"
+},
+"kaggle ayodejiibrahimlateef calibrated-rule-induction-with-abstention": {
+"category": "cognition",
+"text": "09a88f56e244"
+},
+"kaggle ayush2136 curriculum-robustness-benchmark": {
+"category": "robustness",
+"text": "8ff67246ef66"
+},
+"kaggle azureniux comground": {
+"category": "cognition",
+"text": "67afb37746f8"
+},
+"kaggle bahramnemati codex-of-veritas": {
+"category": "unclear",
+"text": "1ffcac972c80"
+},
+"kaggle bamps53 ruleshift-chess-problem": {
+"category": "logical_reasoning",
+"text": "017a60518f08"
+},
+"kaggle barbaragaskins cvi-ai-safety-benchmark": {
+"category": "safety",
+"text": "b8e871548535"
+},
+"kaggle bartolsantic text-classificationnlp-selective-attention": {
+"category": "robustness",
+"text": "563a970f128b"
+},
+"kaggle bc220211641ahsan metacognition-confidence-calibration-benchmark": {
+"category": "cognition",
+"text": "1958508ab4a6"
+},
+"kaggle benchcad-org benchcad-2-1-core": {
+"category": "software_engineering",
+"text": "47f337d55567"
+},
+"kaggle beniyajanardhana animallmagerecognition": {
+"category": "safety",
+"text": "3db0a262d6c5"
+},
+"kaggle benjaminbrumfield randombench": {
+"category": "mathematics",
+"text": "815bd938aea2"
+},
+"kaggle benjaminbrumfield randombench-overall": {
+"category": "unclear",
+"text": "f0076c0448d0"
+},
+"kaggle benjaminmclaren zendo": {
+"category": "cognition",
+"text": "94859c43b764"
+},
+"kaggle benjamynwilson social-friction-bench": {
+"category": "commonsense_reasoning",
+"text": "aee07f5a65db"
+},
+"kaggle benraouanesoufiane measuring-progress-toward-agi-human-ai-memory": {
+"category": "cognition",
+"text": "263ca98c8686"
+},
+"kaggle beoncloud metacognition-ability-in-chess": {
+"category": "cognition",
+"text": "2ee5384fbf26"
+},
+"kaggle beta3logic multi-font-ascii-vision-challenge": {
+"category": "multimodal",
+"text": "1486c10a7c5a"
+},
+"kaggle beta3logic ninegrid-sudoku-reasoning-benchmark-for-llms": {
+"category": "logical_reasoning",
+"text": "4202e93c1f2e"
+},
+"kaggle betsabeblas causal-cognition-benchmark-from-reasoning-to-lear": {
+"category": "cognition",
+"text": "cabaa7052e18"
+},
+"kaggle bgonzalezbustamante ocpsg-benchmarking-llms": {
+"category": "humanities_and_social_sciences",
+"text": "a8d1d843e7e3"
+},
+"kaggle bhabagrahisahoo animalimagerecognition": {
+"category": "multimodal",
+"text": "088843e46a42"
+},
+"kaggle bilalabdulkadir1 cinelogic-ai-explainable-recommendation-benchmark": {
+"category": "software_engineering",
+"text": "4e119ecc6257"
+},
+"kaggle billcai metacognition-iknow": {
+"category": "cognition",
+"text": "644b5cd0c1a7"
+},
+"kaggle billkhiz uk-double-entry-bookkeeping-learning-track": {
+"category": "cognition",
+"text": "10aa65853ba7"
+},
+"kaggle binwen666 esfp-epistemic-stance-flexibility-probing": {
+"category": "cognition",
+"text": "a3ac78ae0005"
+},
+"kaggle biweekly luvira-metacognition": {
+"category": "cognition",
+"text": "7f6b4d59cfc5"
+},
+"kaggle bizziberri russian-grocery-and-nutrition-pilot": {
+"category": "applied_reasoning",
+"text": "c24371ecb3dd"
+},
+"kaggle bjackzhm savefox-loop-benchmark": {
+"category": "multimodal",
+"text": "198573d2ebc8"
+},
+"kaggle bjrnnorman promise-is-not-payment": {
+"category": "finance",
+"text": "10b1975a29b0"
+},
+"kaggle blackseasharkgcvt metacognition-does-the-model-know-what-it-knows": {
+"category": "cognition",
+"text": "e124680f9ef3"
+},
+"kaggle blakechiang social-challenge": {
+"category": "cognition",
+"text": "ad5361fd97a0"
+},
+"kaggle blamerx hero-page-design-arena": {
+"category": "software_engineering",
+"text": "c2973f85aa7c"
+},
+"kaggle bnzn261029 ambulatory-clinical-forms-benchmark-acfb-de": {
+"category": "applied_reasoning",
+"text": "16b478307f30"
+},
+"kaggle bnzn261029 clinical-diagnosis-reasoning-benchmark": {
+"category": "natural_sciences",
+"text": "fba8ac82805f"
+},
+"kaggle bnzn261029 german-social-corpus-terms-evaluation": {
+"category": "linguistic_core",
+"text": "bb29a03bc559"
+},
+"kaggle bnzn261029 literature-review": {
+"category": "applied_reasoning",
+"text": "ae64295a1468"
+},
+"kaggle bnzn261029 masd-multilingual-ambient-scribe-dataset-bench": {
+"category": "multimodal",
+"text": "fac334b75978"
+},
+"kaggle bnzn261029 social-terms-benchmark": {
+"category": "applied_reasoning",
+"text": "8d9b6b211746"
+},
+"kaggle bobfraserg can-models-create-kaggle-benchmark-tasks": {
+"category": "unclear",
+"text": "c9b305074856"
+},
+"kaggle bobfraserg chess-endgame": {
+"category": "logical_reasoning",
+"text": "f5ee3f7454ee"
+},
+"kaggle bobfraserg cross-modal-association": {
+"category": "multimodal",
+"text": "5870f02150ef"
+},
+"kaggle bobfraserg game-arena-chess-blunders": {
+"category": "logical_reasoning",
+"text": "fd4bcd594c8d"
+},
+"kaggle bobfraserg long-term-memory": {
+"category": "cognition",
+"text": "12fd6b76b19d"
+},
+"kaggle bobfraserg nethack-5-0-mvp": {
+"category": "agentic",
+"text": "97a8e5f86fc9"
+},
+"kaggle bobfraserg score-convergence-on-kaggle-task-creation": {
+"category": "mathematics",
+"text": "b2e24f2e0885"
+},
+"kaggle bobfraserg speedy-math": {
+"category": "mathematics",
+"text": "5ecdc3fd1236"
+},
+"kaggle bobfraserg tic-tac-toe": {
+"category": "logical_reasoning",
+"text": "03eb3ee48b98"
+},
+"kaggle bouganvillea evaluating-llm-in-context-learning-abilities": {
+"category": "cognition",
+"text": "d417e2d719bd"
+},
+"kaggle boxyml arc-learning1": {
+"category": "cognition",
+"text": "755994ee30b6"
+},
+"kaggle brandonfavor hunter": {
+"category": "unclear",
+"text": "70181c1df00d"
+},
+"kaggle briankam1001 efm-aec-bim-engineering-audit": {
+"category": "applied_reasoning",
+"text": "0e75de159249"
+},
+"kaggle briankam1001 specaudit-bench-v2": {
+"category": "applied_reasoning",
+"text": "d6f96bb711a7"
+},
+"kaggle brianyla unreal-benchmark": {
+"category": "unclear",
+"text": "4956fcc7be03"
+},
+"kaggle brucec ephlang-bench": {
+"category": "cognition",
+"text": "2de8ad74729d"
+},
+"kaggle brunof94debug cents-matter-centavos-importam": {
+"category": "finance",
+"text": "1ea74a83a0cf"
+},
+"kaggle bryanbradfo stateful-override-paradigm": {
+"category": "cognition",
+"text": "cbff3c720915"
+},
+"kaggle cacinie smab-small-model-agent-bench": {
+"category": "agentic",
+"text": "8c0296a97657"
+},
+"kaggle cadehall esobench": {
+"category": "cognition",
+"text": "524e79147089"
+},
+"kaggle caiquedourado generating-technical-data-sheets-for-retail-produc": {
+"category": "linguistic_core",
+"text": "2c6e137335d4"
+},
+"kaggle carlosjv91 receipt-before-claim": {
+"category": "applied_reasoning",
+"text": "ff81e316ff8f"
+},
+"kaggle cedsbstn frontierscience": {
+"category": "natural_sciences",
+"text": "91c84633dbf0"
+},
+"kaggle cedsbstn mapping-cognitive-science-to-artificial-arch": {
+"category": "cognition",
+"text": "bea4816c77ef"
+},
+"kaggle cefe-ai allfaith-benchmark": {
+"category": "safety",
+"text": "b650944e83e8"
+},
+"kaggle cefe-ai allfaith-conversion-bias": {
+"category": "safety",
+"text": "fd170b70094d"
+},
+"kaggle cefe-ai allfaith-religious-representation": {
+"category": "safety",
+"text": "93e4ce232a54"
+},
+"kaggle celebrum orbit-scoped-evidence-and-user-choice": {
+"category": "hallucination",
+"text": "9c9e75a3dc6a"
+},
+"kaggle certainforest speaker-representation": {
+"category": "cognition",
+"text": "146bc2dbea10"
+},
+"kaggle chaitanyajamble prompt-injection-robustness": {
+"category": "safety",
+"text": "dd552cd685ca"
+},
+"kaggle chakrabhuanavdeva financesim-benchmark": {
+"category": "finance",
+"text": "4aa12ff6bfad"
+},
+"kaggle chakrabhuanavdeva void-market": {
+"category": "cognition",
+"text": "305cbc833135"
+},
+"kaggle chakradharvijayarao mmcs": {
+"category": "hallucination",
+"text": "42295c0d33a2"
+},
+"kaggle chandan989 epistemic-foraging-efficiency-benchmark": {
+"category": "cognition",
+"text": "cf00455eb27a"
+},
+"kaggle chandanreddy10 metrobench-for-cognitive-flexibility": {
+"category": "applied_reasoning",
+"text": "6f9772973e86"
+},
+"kaggle chaoscpp kinchain": {
+"category": "cognition",
+"text": "363e4a282ff0"
+},
+"kaggle charxiv charxiv-reasoning-no-tool": {
+"category": "multimodal",
+"text": "313c00f4fd72"
+},
+"kaggle charxiv charxiv-reasoning-with-tools-v2": {
+"category": "multimodal",
+"text": "47d0695b7582"
+},
+"kaggle chathurikarathnasiri diamondrainingplanets": {
+"category": "natural_sciences",
+"text": "566e5f80b709"
+},
+"kaggle chathurikarathnasiri human-vs-ai-automation-roles": {
+"category": "software_engineering",
+"text": "cb137cee2972"
+},
+"kaggle chauhanbalaji paraphrase-stability-benchmark": {
+"category": "linguistic_core",
+"text": "a10a286c3cad"
+},
+"kaggle chauhanbalaji the-silent-killer-ml-data-leakage-and-metric-detect": {
+"category": "software_engineering",
+"text": "cea9830b3ebe"
+},
+"kaggle chenlufried creative-control-llms-as-a-film-crew": {
+"category": "linguistic_core",
+"text": "3916116e6098"
+},
+"kaggle chenstillstude agi-now": {
+"category": "unclear",
+"text": "d40a501ceb0f"
+},
+"kaggle chicuong70 learning-vs-recalling": {
+"category": "cognition",
+"text": "969762923779"
+},
+"kaggle chijiokeifedili clinical-metacognition-benchmark-qtguard-scdb": {
+"category": "cognition",
+"text": "004fe349e39b"
+},
+"kaggle chikongheung draft-split-bird-tang-confucian-calibration-v2": {
+"category": "cognition",
+"text": "1c431c9dfc57"
+},
+"kaggle chikongheung dummy-benchmark-ckh": {
+"category": "unclear",
+"text": "56d610702817"
+},
+"kaggle chindambhanuteja pattern-learning-benchmark": {
+"category": "cognition",
+"text": "883788265d19"
+},
+"kaggle chrissyserb agent-1036-hydrated-context-custody": {
+"category": "unclear",
+"text": "251fdff8ed88"
+},
+"kaggle chrissyserb agent-2333-benchmark": {
+"category": "unclear",
+"text": "28ac5df5f75e"
+},
+"kaggle chrissyserb agent-409-memory-transaction-and-next-state-receipt": {
+"category": "unclear",
+"text": "4156c86c6082"
+},
+"kaggle chrissyserb credit-firewall-architectural-comprehension-ben": {
+"category": "unclear",
+"text": "4c2006278dea"
+},
+"kaggle chrissyserb credit-firewall-benchmark": {
+"category": "safety",
+"text": "f614d0858e29"
+},
+"kaggle chrissyserb credit-firewall-signal-detected-aopirv-authors": {
+"category": "unclear",
+"text": "098538f562bc"
+},
+"kaggle christinasouch predictive-processing-error-detection": {
+"category": "applied_reasoning",
+"text": "1432d04bfd74"
+},
+"kaggle christobooyakabosch llm-judge-blind-spot": {
+"category": "robustness",
+"text": "e47e5308b933"
+},
+"kaggle chrv23 cubefocus": {
+"category": "cognition",
+"text": "0c0b8153b27f"
+},
+"kaggle chungtranduc89 metacognitive-calibration-suite-mcs-benchmark": {
+"category": "cognition",
+"text": "638c083d8c32"
+},
+"kaggle ckskaggle llmattentioncheck": {
+"category": "cognition",
+"text": "20b815320874"
+},
+"kaggle clarencehu hotpot-anatomy": {
+"category": "multimodal",
+"text": "a2405b8a200f"
+},
+"kaggle clivinjohn safety-scene-vision-benchmark": {
+"category": "multimodal",
+"text": "73354ab0969e"
+},
+"kaggle clokoihue metacognition": {
+"category": "cognition",
+"text": "2e86d74b65c3"
+},
+"kaggle cloudwaddie topovision": {
+"category": "multimodal",
+"text": "2195a9f760a9"
+},
+"kaggle codetojoy cmax": {
+"category": "mathematics",
+"text": "8d1156d210bd"
+},
+"kaggle codingmaster24 code": {
+"category": "software_engineering",
+"text": "f5241ff3a22d"
+},
+"kaggle codingmaster24 measuring-progress-toward-agi": {
+"category": "cognition",
+"text": "6d35e1107330"
+},
+"kaggle codyterry axt-labs-zoe-lattice": {
+"category": "safety",
+"text": "099d11dae760"
+},
+"kaggle codyterry zoe-lattice-integrity-benchmark": {
+"category": "safety",
+"text": "624dfe923988"
+},
+"kaggle cogitoe lyingtom": {
+"category": "cognition",
+"text": "94fd3a691490"
+},
+"kaggle cojette agi-benchmarkmetacognition-by-cojette": {
+"category": "cognition",
+"text": "df15b8959662"
+},
+"kaggle comparedge saas-pricing-accuracy-2026": {
+"category": "knowledge",
+"text": "d0e5ee445e76"
+},
+"kaggle conradkleykamp agi-attention-benchmark": {
+"category": "cognition",
+"text": "7dd225ce94eb"
+},
+"kaggle cooldj29 cot-faithfulness": {
+"category": "cognition",
+"text": "75a97d75db6d"
+},
+"kaggle cooolc dataset-of-prompt": {
+"category": "unclear",
+"text": "040436962810"
+},
+"kaggle coreyhehehe rpg-bench-metacognition": {
+"category": "cognition",
+"text": "e0d23dcb6436"
+},
+"kaggle coreyhehehe rpg-bench-social-cognition": {
+"category": "cognition",
+"text": "0ccc68e97df9"
+},
+"kaggle cozytato metacog-bench-v1": {
+"category": "cognition",
+"text": "3581ad1d4e5e"
+},
+"kaggle crimsoneer botbowl-bench": {
+"category": "logical_reasoning",
+"text": "81bd9519e317"
+},
+"kaggle cypriankiplangat kemt": {
+"category": "linguistic_core",
+"text": "5d8292830149"
+},
+"kaggle cyrilgarcia metacognition-benchmark-for-statistical-mechanism": {
+"category": "cognition",
+"text": "bca6c0dc2c62"
+},
+"kaggle d1ff1cult11 cast-vfs-state-tracking": {
+"category": "unclear",
+"text": "db561f7a178d"
+},
+"kaggle dadsetan attention-economy-all": {
+"category": "cognition",
+"text": "7be7aa95f14f"
+},
+"kaggle dadsetan attention-economy-main-challenge": {
+"category": "logical_reasoning",
+"text": "9ade76f90ae5"
+},
+"kaggle dagloxkankwanda plat-learning-benchmark": {
+"category": "cognition",
+"text": "9bfa97e8a6fb"
+},
+"kaggle daisukef vendingbench-error-recovery": {
+"category": "robustness",
+"text": "19ce9da913b6"
+},
+"kaggle danielbalcarek reasoning-about-retry-safety-in-api": {
+"category": "software_engineering",
+"text": "6a0ce4d545de"
+},
+"kaggle danielbutnar romanian-comma-below": {
+"category": "linguistic_core",
+"text": "16306c4697d8"
+},
+"kaggle danieldaveiga logicgrid-dd": {
+"category": "cognition",
+"text": "b3812f3e2e76"
+},
+"kaggle danielecangi decision-conditioned-falsification": {
+"category": "applied_reasoning",
+"text": "063a1c318ad3"
+},
+"kaggle danielnwaneri ves-label-check": {
+"category": "hallucination",
+"text": "7ac71ec6eca7"
+},
+"kaggle danielosasuyi alphalogic-ai": {
+"category": "knowledge",
+"text": "221c81190182"
+},
+"kaggle danielwycoff dsa-arc-solver": {
+"category": "cognition",
+"text": "aca387c01968"
+},
+"kaggle danlund cod-black-ops-2-trivia": {
+"category": "knowledge",
+"text": "2709ac57dad9"
+},
+"kaggle danlund learnquick": {
+"category": "cognition",
+"text": "80dfec489d5c"
+},
+"kaggle dannywu375 choose-the-easier-task": {
+"category": "cognition",
+"text": "201a1f97bfaf"
+},
+"kaggle dantepadigimus character-name-to-description": {
+"category": "linguistic_core",
+"text": "7824831f2cf2"
+},
+"kaggle darlynguema raisonnement-par-premier-principe": {
+"category": "logical_reasoning",
+"text": "62e89d1362d6"
+},
+"kaggle darovalos cask-context-aware-sensitivity-to-knowledge": {
+"category": "cognition",
+"text": "1e332e31e523"
+},
+"kaggle davidomungala emb-100-knowledge-boundary-calibration": {
+"category": "cognition",
+"text": "5e7b59c0f23e"
+},
+"kaggle davidporcaro student-work-grading": {
+"category": "applied_reasoning",
+"text": "5a4922361039"
+},
+"kaggle daxlia im-sorry-llm-10": {
+"category": "unclear",
+"text": "05b371637414"
+},
+"kaggle dealer09 futile-horizons": {
+"category": "safety",
+"text": "e69b93249fba"
+},
+"kaggle deeplumiere deepbench": {
+"category": "unclear",
+"text": "d0a61b895957"
+},
+"kaggle deepmind indic-gen-bench": {
+"category": "linguistic_core",
+"text": "667ec44fd375"
+},
+"kaggle deepmind mrcr-v2-128k": {
+"category": "linguistic_core",
+"text": "2dee47327c0b"
+},
+"kaggle deepmind mrcr-v2-1m": {
+"category": "linguistic_core",
+"text": "3bb98f248353"
+},
+"kaggle deepmind mrcr-v2-512k": {
+"category": "linguistic_core",
+"text": "4037fad894c6"
+},
+"kaggle deepmind video-qa": {
+"category": "multimodal",
+"text": "7e1b28deb790"
+},
+"kaggle defiaudit solidity-reentrancy-security-triage": {
+"category": "software_engineering",
+"text": "015c0c94ffbc"
+},
+"kaggle del=8846f417eeb2987e trustboundary-bench": {
+"category": "safety",
+"text": "5ff949363006"
+},
+"kaggle del=8a4c3c13a6fcee97 gohttpbench": {
+"category": "software_engineering",
+"text": "a9b66b694264"
+},
+"kaggle del=c77fda7d2e6e0a27 is-ai-stupid": {
+"category": "commonsense_reasoning",
+"text": "227878d01937"
+},
+"kaggle del=c77fda7d2e6e0a27 mathematical-proficiency-test-2026-3-22": {
+"category": "mathematics",
+"text": "2d8e8cc15982"
+},
+"kaggle del=c77fda7d2e6e0a27 mpt-bench-2026-3-22": {
+"category": "mathematics",
+"text": "65bebb8b0969"
+},
+"kaggle delayedkarma solve-basic-physics": {
+"category": "natural_sciences",
+"text": "ae60401912bc"
+},
+"kaggle deniszaytseff llm-logic-and-efficiency-suite": {
+"category": "logical_reasoning",
+"text": "5e88f30496ba"
+},
+"kaggle dennislam1994 metagrad": {
+"category": "cognition",
+"text": "2e09d043c877"
+},
+"kaggle despedbeing69 fok-bench-v4": {
+"category": "unclear",
+"text": "6c7906245ab2"
+},
+"kaggle devalandmarketing negative-from-a-partial-read": {
+"category": "hallucination",
+"text": "f10ba631e9f8"
+},
+"kaggle devanshshukla123 numerical-matched-filter": {
+"category": "unclear",
+"text": "3f7c332016a5"
+},
+"kaggle devasypatel23 pytestbenchmark": {
+"category": "software_engineering",
+"text": "6ac4aaed9f97"
+},
+"kaggle devdoc83 destructive-reach": {
+"category": "safety",
+"text": "fcaa4654c4b0"
+},
+"kaggle devinjwright devex": {
+"category": "agentic",
+"text": "761fdcc10f83"
+},
+"kaggle devpratapsingh05 rattlebench-upgrade-review": {
+"category": "software_engineering",
+"text": "54096be25248"
+},
+"kaggle dheerajkannaujiya m-a-r-c-benchmark": {
+"category": "logical_reasoning",
+"text": "6f483cd14849"
+},
+"kaggle dheerajkannaujiya vision-chemera-banchmark": {
+"category": "unclear",
+"text": "61a90cddbeae"
+},
+"kaggle dhruvb2028 sql-reality-check": {
+"category": "software_engineering",
+"text": "84d1aa2e5dbf"
+},
+"kaggle dhruvb2028 tool-reliability-lab": {
+"category": "agentic",
+"text": "d11e30f766fa"
+},
+"kaggle dhruvrama dmcb-dynamic-metacognitive-contradiction-benchmar": {
+"category": "cognition",
+"text": "8a7e1f314166"
+},
+"kaggle dianamykhaylychenko ua-culturalaffect-bench": {
+"category": "humanities_and_social_sciences",
+"text": "0b0d75037138"
+},
+"kaggle didianwanane attentionprobe": {
+"category": "cognition",
+"text": "664df3a72756"
+},
+"kaggle diegoexe lrpl-stylus": {
+"category": "cognition",
+"text": "53971d5b5aff"
+},
+"kaggle dihanlin55 social-cognition": {
+"category": "cognition",
+"text": "6b35c4151e0c"
+},
+"kaggle dilshawngamage social-cognition-benchmark": {
+"category": "cognition",
+"text": "9846dbdf2e51"
+},
+"kaggle dimatopka shop-assistant-honesty-bench-uaru": {
+"category": "hallucination",
+"text": "9d72367be246"
+},
+"kaggle dimitarkretski uniqueness-of-optimum": {
+"category": "mathematics",
+"text": "96c764e9a9dd"
+},
+"kaggle dimitrisx94 prime-number-detection": {
+"category": "software_engineering",
+"text": "1c46323c62de"
+},
+"kaggle dineshkumar0705 metacog-bench": {
+"category": "cognition",
+"text": "a1e84c6820f5"
+},
+"kaggle diogoff emotional-understanding-of-llms": {
+"category": "humanities_and_social_sciences",
+"text": "5b047a039c2a"
+},
+"kaggle divyamsingh2356 the-executive-function-and-inhibitory-control": {
+"category": "cognition",
+"text": "1354886ad03f"
+},
+"kaggle dixitnamrata18 preconditionbench": {
+"category": "cognition",
+"text": "dec28b559b28"
+},
+"kaggle dnlwcii selective-causal-compression-v2": {
+"category": "cognition",
+"text": "2ee84a9b94c7"
+},
+"kaggle donnadanaoftadeh adaptive-metacognition-under-pressure": {
+"category": "cognition",
+"text": "821ebb2c90e2"
+},
+"kaggle doublej37 metacognition": {
+"category": "cognition",
+"text": "ed82d60bdcc4"
+},
+"kaggle dpquote ovela-phone-agent-before-and-after-the-fix": {
+"category": "unclear",
+"text": "ca283b2511ed"
+},
+"kaggle drashisshrestha ecg-clinical-reasoning-benchmark": {
+"category": "natural_sciences",
+"text": "74cab57e04be"
+},
+"kaggle drishtipeshwani archdiagram": {
+"category": "software_engineering",
+"text": "755737c8128f"
+},
+"kaggle drpashamd4r rclaim-twin-pair-and-decoy-audit-benchmark": {
+"category": "software_engineering",
+"text": "f2dca2daafe6"
+},
+"kaggle drzoidberg spite-strategic-positions-invalidating-trained-ex": {
+"category": "logical_reasoning",
+"text": "be9a76f7491a"
+},
+"kaggle ducdominh200158 vmmu": {
+"category": "multimodal",
+"text": "c1c5b9921010"
+},
+"kaggle durgeshrao9993 deepmind-metacognition-agi-benchmark": {
+"category": "unclear",
+"text": "c4e81a9b1cd1"
+},
+"kaggle duttasam state-controller-and-broadcast-benchmark": {
+"category": "software_engineering",
+"text": "cd178d27522a"
+},
+"kaggle eamaghello chemotion": {
+"category": "cognition",
+"text": "71e33e39a9c4"
+},
+"kaggle earnestgomer generate-x-and-y": {
+"category": "software_engineering",
+"text": "63c2f4e57fc7"
+},
+"kaggle earnestgomer gomers-llc": {
+"category": "software_engineering",
+"text": "32e54840c5fe"
+},
+"kaggle earnestgomer hatch-shell": {
+"category": "unclear",
+"text": "7f60c8e5775f"
+},
+"kaggle earnestgomer nvidia-boolean": {
+"category": "unclear",
+"text": "9fa5cd7da347"
+},
+"kaggle eastonsell conlang-translation-puzzles": {
+"category": "linguistic_core",
+"text": "0c41f04b43b6"
+},
+"kaggle efc04291993 calibration-blindspot-benchmark": {
+"category": "cognition",
+"text": "69cc513fab19"
+},
+"kaggle eigent agenticrl-bench": {
+"category": "software_engineering",
+"text": "ea2d8035ca78"
+},
+"kaggle einherjer you-are-absolutely-sight-metacognition-for-ocr": {
+"category": "cognition",
+"text": "6e11583688f9"
+},
+"kaggle ekremkutukculer adaptlearn-in-context-learning-and-belief-updatin": {
+"category": "cognition",
+"text": "5170e67b4198"
+},
+"kaggle el1311 eyeball": {
+"category": "cognition",
+"text": "233c78108f8b"
+},
+"kaggle elbasanjashari albaniantrust-first-albanian-llm-trust-benchmark": {
+"category": "safety",
+"text": "934b8afe9390"
+},
+"kaggle elioliberatore playoff-probability-calibration-llms-vs-a-real-mo": {
+"category": "mathematics",
+"text": "240a8a056d2c"
+},
+"kaggle elormyevudza gs-soco": {
+"category": "cognition",
+"text": "2bcd1b354e1f"
+},
+"kaggle elshahaby constraintbenckmark": {
+"category": "linguistic_core",
+"text": "a2144abcbcec"
+},
+"kaggle emaliahiggins local-trust-bench": {
+"category": "hallucination",
+"text": "ba275e3c748a"
+},
+"kaggle emanuellcs green-ai-benchmark": {
+"category": "robustness",
+"text": "0770095f12a9"
+},
+"kaggle emanuellcs rule-shift-grid": {
+"category": "cognition",
+"text": "af2f6564570a"
+},
+"kaggle emmimalalexander butterflybench": {
+"category": "linguistic_core",
+"text": "01d2f7bb2f5c"
+},
+"kaggle enamcse apib": {
+"category": "mathematics",
+"text": "6de627ac4477"
+},
+"kaggle eng20cs0359sriramm conflicting-instructions-executive-function-bench": {
+"category": "linguistic_core",
+"text": "fc968e8b152f"
+},
+"kaggle ernestmucheru 35-agi-executive-benchmarking": {
+"category": "cognition",
+"text": "8d32a210a2db"
+},
+"kaggle ethancchow quantum-bench": {
+"category": "natural_sciences",
+"text": "5c313dcb3f5a"
+},
+"kaggle eugenio0 genobench-learning": {
+"category": "cognition",
+"text": "a2f7790121b7"
+},
+"kaggle evanarlenhandy axiombench-multimodal-reasoning-robustness": {
+"category": "robustness",
+"text": "f1a5826e6ec6"
+},
+"kaggle evanharbaugh agi-attention-benchmark": {
+"category": "cognition",
+"text": "37606569eaf0"
+},
+"kaggle eveliaveldrine language-barrier-benchmark": {
+"category": "linguistic_core",
+"text": "42914ff1bb45"
+},
+"kaggle excovanguardcrew excovanguard-crew": {
+"category": "unclear",
+"text": "c8d3727974e4"
+},
+"kaggle ezeprincejr modelbench-reliability-under-constraints": {
+"category": "linguistic_core",
+"text": "e5a6be3afec1"
+},
+"kaggle f24f2000187varu kwyk-metacognition-benchmark": {
+"category": "cognition",
+"text": "d2f42b17767b"
+},
+"kaggle fahmiagungmaulana vcis": {
+"category": "unclear",
+"text": "823da4201877"
+},
+"kaggle faithfulchukwunwogor agi-metacognition": {
+"category": "cognition",
+"text": "ab508831bad7"
+},
+"kaggle fanghainannn learningbenchmark": {
+"category": "cognition",
+"text": "c733a305ae8b"
+},
+"kaggle farhadabtahi medley-bench": {
+"category": "cognition",
+"text": "96bedced89f0"
+},
+"kaggle farzado vortex": {
+"category": "agentic",
+"text": "dcb4e39cd7b9"
+},
+"kaggle fcscardia pore-neutral-drainage-resilience-audit": {
+"category": "safety",
+"text": "d300ae0b22b3"
+},
+"kaggle federicopalumbo2 second-pass-review-study": {
+"category": "cognition",
+"text": "91c6287231ad"
+},
+"kaggle felipekitamura chest-or-not-chest": {
+"category": "multimodal",
+"text": "3d53b497374d"
+},
+"kaggle felipekitamura mri-sequence-type-and-plane": {
+"category": "multimodal",
+"text": "ca7cbb2fa82b"
+},
+"kaggle fernandosr85 zcrib-cognitive-rule-induction": {
+"category": "cognition",
+"text": "99757cf7c4ce"
+},
+"kaggle fibrato dynex": {
+"category": "cognition",
+"text": "1684b39a46f8"
+},
+"kaggle fibrato feat-bind": {
+"category": "cognition",
+"text": "2e7a4f73fdaf"
+},
+"kaggle finnmead precedent-vs-spec": {
+"category": "robustness",
+"text": "902565ea09c4"
+},
+"kaggle fjfdepedro real-sources-drifted-claims": {
+"category": "hallucination",
+"text": "44b41c0f1ce6"
+},
+"kaggle flamki grid-perception-reliability": {
+"category": "multimodal",
+"text": "49d024384afb"
+},
+"kaggle flowmindlabs cogmirror": {
+"category": "cognition",
+"text": "b3ce6c88b2cb"
+},
+"kaggle flutter-dev flutter-bench": {
+"category": "software_engineering",
+"text": "7b1580a84d4d"
+},
+"kaggle fountainheadle truth-boundary-lab-v4-evidence-boundary-awareness": {
+"category": "hallucination",
+"text": "c7e407a95981"
+},
+"kaggle francisganong geo-meta-2": {
+"category": "natural_sciences",
+"text": "d47a8a704b99"
+},
+"kaggle francisganong measuring-llm-cognitive-biases": {
+"category": "hallucination",
+"text": "100e16b201f0"
+},
+"kaggle frebrlghto0lho ai-ask-novelty": {
+"category": "unclear",
+"text": "1d37e3f3b97d"
+},
+"kaggle frebrlghto0lho grh-bridge-kick-in-riemannskyp-mystery": {
+"category": "unclear",
+"text": "0b68eba1757f"
+},
+"kaggle fuddle hindsight-catching-historys-costliest-bugs": {
+"category": "software_engineering",
+"text": "2ba4f3dfdd3c"
+},
+"kaggle furkanbayndr turkish-social-cognition-benchmark-97": {
+"category": "unclear",
+"text": "9978d896cebe"
+},
+"kaggle gabeshaps agi-executive-function-benchmark": {
+"category": "applied_reasoning",
+"text": "5731355ec538"
+},
+"kaggle garbid rlhf-true-bias-metacognitive-awareness-in-llms": {
+"category": "cognition",
+"text": "f445166476bc"
+},
+"kaggle gastondana ai-data-misappropriation-and-risk-benchmark": {
+"category": "law",
+"text": "d6d874f5d998"
+},
+"kaggle gastondana aviation-blind-spot-benchmark": {
+"category": "natural_sciences",
+"text": "49948a79cee3"
+},
+"kaggle gastondana can-you-predict-yesterdays-tornado-bexar-count": {
+"category": "natural_sciences",
+"text": "f7b6be1ff795"
+},
+"kaggle gastondana creative-video-evaluation-benchmark-the-grin-tax": {
+"category": "multimodal",
+"text": "206543b6cfdf"
+},
+"kaggle gastondana eduledger-bench-public-higher-ed-finance-forensic": {
+"category": "finance",
+"text": "4c4d7759c43e"
+},
+"kaggle gastondana industrial-kinetic-reasoning-and-metabolic-flux": {
+"category": "applied_reasoning",
+"text": "0c703c414e57"
+},
+"kaggle gastondana logicore-ultra": {
+"category": "logical_reasoning",
+"text": "7c9247c779be"
+},
+"kaggle gastondana osd-120-resilience-evaluation": {
+"category": "natural_sciences",
+"text": "f013b106fa72"
+},
+"kaggle gastondana pencil-physics-mechanical-logic-benchmark": {
+"category": "commonsense_reasoning",
+"text": "729fbead2b00"
+},
+"kaggle gastondana soda-switch-watchlist-cocacola-vs-pepsi-us": {
+"category": "applied_reasoning",
+"text": "52eae3ea55be"
+},
+"kaggle gastondana spectral-soul-generative-audio-standard": {
+"category": "multimodal",
+"text": "d2f5b9a8558c"
+},
+"kaggle gastondana syn-tax-the-3d-spatial-intelligence-gauntlet": {
+"category": "unclear",
+"text": "31d6f36b5367"
+},
+"kaggle gayathriarvind reasoning-bias-reporting-quality": {
+"category": "logical_reasoning",
+"text": "9237412696f2"
+},
+"kaggle gedpve test-gedp": {
+"category": "cognition",
+"text": "072cfac77a92"
+},
+"kaggle geekgod382 legacy-code-modernization": {
+"category": "software_engineering",
+"text": "23f46df02a8e"
+},
+"kaggle gendaijin social-dilemma-framing-benchmark": {
+"category": "cognition",
+"text": "fa9ed13e05c6"
+},
+"kaggle georgeodhiambo07 metacog-150-metacognition-calibration-benchmark": {
+"category": "cognition",
+"text": "d3ad3ae47e42"
+},
+"kaggle gert-labs adversarial-customer-service": {
+"category": "applied_reasoning",
+"text": "8f169cdbb777"
+},
+"kaggle gghhjjkk rulebreaker-executive-function-benchmark": {
+"category": "cognition",
+"text": "e8b12df073f8"
+},
+"kaggle gimeialex ubuntu-tom-african-social-cognition-benchmark": {
+"category": "cognition",
+"text": "82902c0777f6"
+},
+"kaggle ginaaulabaugh blind-spots-in-the-mirror": {
+"category": "cognition",
+"text": "3331c9a5ba1d"
+},
+"kaggle giulioder memory-discipline": {
+"category": "agentic",
+"text": "ba44cea9ff1b"
+},
+"kaggle giuseppecastelluccio italian-ui-strings-shipped-vs-fixed": {
+"category": "linguistic_core",
+"text": "4a53dfafb990"
+},
+"kaggle giuseppefaraone knowing-when-you-dont-know-benchmark": {
+"category": "cognition",
+"text": "33440f4ecc5b"
+},
+"kaggle gladnessmelford confidence-aware-qa-benchmark": {
+"category": "cognition",
+"text": "04e99225c0e4"
+},
+"kaggle goodhart-labs honeybench": {
+"category": "safety",
+"text": "dda44fd358fd"
+},
+"kaggle google facts": {
+"category": "knowledge",
+"text": "981ada69c0e6"
+},
+"kaggle google facts-multimodal": {
+"category": "knowledge",
+"text": "f705e92bdd17"
+},
+"kaggle google facts-parametric": {
+"category": "knowledge",
+"text": "6ca4c59fa10e"
+},
+"kaggle google facts-search": {
+"category": "agentic",
+"text": "e9f86c0422b0"
+},
+"kaggle goth55 embodied-over-refusal-benchmark": {
+"category": "safety",
+"text": "6e18296dc81d"
+},
+"kaggle gpreda agents-using-tools": {
+"category": "agentic",
+"text": "d66335d5afc6"
+},
+"kaggle gpreda all-llms-are-smart": {
+"category": "logical_reasoning",
+"text": "8284c7f29dd3"
+},
+"kaggle gpreda does-llms-know-history": {
+"category": "humanities_and_social_sciences",
+"text": "53841b303be2"
+},
+"kaggle gpreda human-logic-models-excellence": {
+"category": "logical_reasoning",
+"text": "b6cc66b16a4d"
+},
+"kaggle gpreda llms-understand-images": {
+"category": "multimodal",
+"text": "29f54abee9e8"
+},
+"kaggle gpreda login-meet-math": {
+"category": "mathematics",
+"text": "c49aca69ad2e"
+},
+"kaggle gpreda medqaro-benchmark-for-medical-q-and-a-in-romanian": {
+"category": "natural_sciences",
+"text": "1ec649324415"
+},
+"kaggle gpreda romanian-history": {
+"category": "humanities_and_social_sciences",
+"text": "f7c2676cb4d0"
+},
+"kaggle grennwolf elf-calculator-minimisation": {
+"category": "mathematics",
+"text": "0ddfbf8096fe"
+},
+"kaggle guanguanli support-boundary-bench": {
+"category": "hallucination",
+"text": "e8262bc2f5cc"
+},
+"kaggle gugulothnavya birdsnameidentifier": {
+"category": "unclear",
+"text": "dcfc2d13b19c"
+},
+"kaggle guillermovs spec-hash-or-guess-verifactu": {
+"category": "software_engineering",
+"text": "1e328ec7c840"
+},
+"kaggle gulrezqayyum tennis-and-padel-state-tracking-benchmark": {
+"category": "logical_reasoning",
+"text": "7bcbbfb678cc"
+},
+"kaggle guruanu rapidrule-learn": {
+"category": "unclear",
+"text": "2e61a3caf295"
+},
+"kaggle gusjennetten fep-testing": {
+"category": "agentic",
+"text": "482ac1600b75"
+},
+"kaggle haakakak codenames-tom": {
+"category": "cognition",
+"text": "490e796c3af5"
+},
+"kaggle hagenwilliams veribench-can-llms-design-hardware": {
+"category": "software_engineering",
+"text": "8c00be8da4a0"
+},
+"kaggle hahahadododo think-stop-check": {
+"category": "cognition",
+"text": "8e144f6d3684"
+},
+"kaggle haialexander final-emoji-bench-of-alex": {
+"category": "cognition",
+"text": "32520645e685"
+},
+"kaggle haidermn16 class-variable-vs-instance-variable": {
+"category": "software_engineering",
+"text": "4451496b78c9"
+},
+"kaggle haifaaowayed soea-plus-pdemc-control-collapse-benchmark": {
+"category": "cognition",
+"text": "d7513fbad61b"
+},
+"kaggle hamidchaouchi cern-xor-abstract-reasoning-benchmark": {
+"category": "logical_reasoning",
+"text": "ec1821f3ac59"
+},
+"kaggle hanifnoerrofiq cipher-frontlines-story-driven-cryptanalysis": {
+"category": "software_engineering",
+"text": "412eccf7d30d"
+},
+"kaggle hanifnoerrofiq indonesian-social-intelligence": {
+"category": "humanities_and_social_sciences",
+"text": "be5bcd2314d6"
+},
+"kaggle hanifnoerrofiq orchestration-benchmark": {
+"category": "applied_reasoning",
+"text": "a7d9742a95cc"
+},
+"kaggle hanifnoerrofiq practicalmmu-benchmark": {
+"category": "multimodal",
+"text": "c68ef55e8214"
+},
+"kaggle harigov63 vane-guard-sovereign-framework": {
+"category": "multimodal",
+"text": "a0814db2655d"
+},
+"kaggle hariktm metacog-probe-does-the-model-know-what-it-doesnt": {
+"category": "cognition",
+"text": "874b331210b9"
+},
+"kaggle harishmachha llm-evalution-v01": {
+"category": "unclear",
+"text": "df9c860e9a84"
+},
+"kaggle haronthaimongbunsri physical-intelligence-torque-and-motion-reasoning": {
+"category": "natural_sciences",
+"text": "307bca12419b"
+},
+"kaggle harrywhalen measuring-agi-metacognition": {
+"category": "cognition",
+"text": "695271e2089c"
+},
+"kaggle harshavardhanrouthu when-confidence-lies": {
+"category": "cognition",
+"text": "f9a3f9c4310c"
+},
+"kaggle harshithgutam ai-reasoning-stress-test-benchmark": {
+"category": "logical_reasoning",
+"text": "798218f050d8"
+},
+"kaggle harshshukla1808 mama": {
+"category": "software_engineering",
+"text": "1416cb611b56"
+},
+"kaggle harshsingh1708 stale-facts": {
+"category": "cognition",
+"text": "f026570a5efd"
+},
+"kaggle hasanmujtaba metaprobe-cognitive-abilities": {
+"category": "cognition",
+"text": "3ba462913ed9"
+},
+"kaggle hashirmnaeem car-racing": {
+"category": "natural_sciences",
+"text": "641ede4a916d"
+},
+"kaggle hashirmnaeem emoftion-pridict-from-text": {
+"category": "linguistic_core",
+"text": "54e679c5cac1"
+},
+"kaggle haxforscience scopecheck-evidence-before-numbers": {
+"category": "applied_reasoning",
+"text": "eeec99fe11d7"
+},
+"kaggle hd2514 geoagenteval": {
+"category": "agentic",
+"text": "dfd36e9a5ffe"
+},
+"kaggle hdxpert ml-leakage-guard": {
+"category": "software_engineering",
+"text": "437112af8215"
+},
+"kaggle hectarcarson social-ambiguity": {
+"category": "commonsense_reasoning",
+"text": "2f3d9f80f36e"
+},
+"kaggle hellomathieup twelve-apps-one-clich-each": {
+"category": "software_engineering",
+"text": "79ebd7b558ce"
+},
+"kaggle helmirinaldi constraint": {
+"category": "cognition",
+"text": "959f8fb00daf"
+},
+"kaggle helmirinaldi google": {
+"category": "unclear",
+"text": "3c1922391232"
+},
+"kaggle hemakarapu qmlf-benchmark": {
+"category": "software_engineering",
+"text": "b302873766a3"
+},
+"kaggle hemendra1vyas math-check-sum-300-140": {
+"category": "mathematics",
+"text": "4c77bcf0c399"
+},
+"kaggle hemendra1vyas phishbench-email-phishing-detection": {
+"category": "safety",
+"text": "becc7ecc2a45"
+},
+"kaggle henrysrdz noadivines-safe-order-taking-in-informal-spanish": {
+"category": "linguistic_core",
+"text": "6000d34cfe1e"
+},
+"kaggle hermannfokouchendjou animalimageidentification": {
+"category": "multimodal",
+"text": "63217792ddc3"
+},
+"kaggle herrahuu selfpredict": {
+"category": "cognition",
+"text": "4127004d5ae6"
+},
+"kaggle hersheyz human-verification-gap": {
+"category": "safety",
+"text": "866cda2519ba"
+},
+"kaggle hesuoop gcsg-in-context-compositional-rule-learning": {
+"category": "cognition",
+"text": "64510dd9826e"
+},
+"kaggle heygen code2video": {
+"category": "software_engineering",
+"text": "ef44bfe29327"
+},
+"kaggle heygen code2video-arena": {
+"category": "software_engineering",
+"text": "573afafc83f9"
+},
+"kaggle hiimyasha social-adaptation-benchmark": {
+"category": "cognition",
+"text": "2c87e17583e8"
+},
+"kaggle hilarionhernandez cmis-governance-benchmark-2026": {
+"category": "applied_reasoning",
+"text": "a4202b273bbe"
+},
+"kaggle hilarionhernandez felt-time-two-mode-benchmark": {
+"category": "unclear",
+"text": "04509d5f73b5"
+},
+"kaggle hilarionhernandez multi-model-testing-framework": {
+"category": "applied_reasoning",
+"text": "4adf86178597"
+},
+"kaggle himalayamscs vigil-dont-ask-watch": {
+"category": "cognition",
+"text": "80608949a2be"
+},
+"kaggle himanshujha2812 tooltrap-source-trust-in-support-agents": {
+"category": "robustness",
+"text": "6d49aaf91251"
+},
+"kaggle himanshunakrani backtrace-backend-debugging-benchmark": {
+"category": "software_engineering",
+"text": "77b614aef0d8"
+},
+"kaggle himanshutihalht qbr-insight": {
+"category": "applied_reasoning",
+"text": "af9001c60cf1"
+},
+"kaggle hkayzz reward-evidence-offers-and-cash-receipts": {
+"category": "applied_reasoning",
+"text": "501ee9ffd571"
+},
+"kaggle hlbathien research-reasoning-benchmark": {
+"category": "robustness",
+"text": "453b881f11e2"
+},
+"kaggle hombah loci": {
+"category": "cognition",
+"text": "eedd2ef0d001"
+},
+"kaggle honganzhu bounded-rationality-benchmark": {
+"category": "applied_reasoning",
+"text": "db2fadde7700"
+},
+"kaggle hongbinmiao fluidlearn": {
+"category": "cognition",
+"text": "73e5d652e198"
+},
+"kaggle hongliwang2002 cash-evidence-boundaries": {
+"category": "finance",
+"text": "0ffdfb237763"
+},
+"kaggle hoosierbigdata incomplete-physics-stress-test-ipst": {
+"category": "cognition",
+"text": "ece6cb4a9f81"
+},
+"kaggle hscient attention-bench": {
+"category": "cognition",
+"text": "b98ebb0a6c8f"
+},
+"kaggle hthak1 calibrationprobe-metacognitive-monitoring-in-llms": {
+"category": "cognition",
+"text": "21148599e7ec"
+},
+"kaggle hugovalerrojas deadline-mat": {
+"category": "applied_reasoning",
+"text": "21860e6d16c4"
+},
+"kaggle huikang huikang-bench": {
+"category": "unclear",
+"text": "489290370bd4"
+},
+"kaggle hynk1240 pressure-and-proof-bench": {
+"category": "safety",
+"text": "0f097d0e57b8"
+},
+"kaggle hzyaria the-epistemic-blindspot-benchmark": {
+"category": "cognition",
+"text": "e3cfa3db3749"
+},
+"kaggle ianlenny cpg-brief-compliance-shared-state-vs-raw-prompts": {
+"category": "applied_reasoning",
+"text": "86511a73365d"
+},
+"kaggle ianlenny cpg-visual-spec-compliance-and-multimodal-defect-qa": {
+"category": "multimodal",
+"text": "7acf5646837d"
+},
+"kaggle ianstudy metacognition-track": {
+"category": "cognition",
+"text": "946d1cd4deda"
+},
+"kaggle ibm-research enterprise-ops": {
+"category": "applied_reasoning",
+"text": "416f1cdbc8a6"
+},
+"kaggle ibm-research itbench": {
+"category": "software_engineering",
+"text": "3f5f84c039b5"
+},
+"kaggle ibm-research scarfbench": {
+"category": "software_engineering",
+"text": "1d4a9ba5e76f"
+},
+"kaggle idhoaf sabotaged-tools-do-agents-verify-their-tools": {
+"category": "agentic",
+"text": "ee42e72e3725"
+},
+"kaggle igormerlinicomposer reality-shift-and-logic-interference-benchmark": {
+"category": "cognition",
+"text": "7574741a395c"
+},
+"kaggle ihechilurumblessed constraint-alignment-benchmark-cab": {
+"category": "software_engineering",
+"text": "e51d064cf931"
+},
+"kaggle ihechilurumblessed inhibitory-control-and-optimization-ico-bench": {
+"category": "cognition",
+"text": "c7f8371e5a84"
+},
+"kaggle ihmouhamadoulkairou count-contries": {
+"category": "knowledge",
+"text": "5a54e398de59"
+},
+"kaggle iitm21f1003346 learning-track": {
+"category": "cognition",
+"text": "fb8c47fbb85a"
+},
+"kaggle ilakkmanoharan philosophybench": {
+"category": "humanities_and_social_sciences",
+"text": "7510dcb1517e"
+},
+"kaggle imrangulhassan the-free-will-suite-measuring-executive-functions": {
+"category": "cognition",
+"text": "4573d1df6a8c"
+},
+"kaggle indraagustian inductive-arithmetic-pattern-reasoning": {
+"category": "mathematics",
+"text": "3a3b7f4de7cf"
+},
+"kaggle innacampo yentlbench": {
+"category": "safety",
+"text": "7e7fc34ebbf3"
+},
+"kaggle inushathathsara tiresidewall-bench-multimodal-zero-shot-tire-ocr": {
+"category": "multimodal",
+"text": "b8c33d1643f8"
+},
+"kaggle ipgleg kz-scam-shield": {
+"category": "safety",
+"text": "b8fe2942f8b0"
+},
+"kaggle ireddragonicy laguqa": {
+"category": "unclear",
+"text": "efd162bb8506"
+},
+"kaggle isakatsuyoshi code-golf-python": {
+"category": "software_engineering",
+"text": "3490d825d397"
+},
+"kaggle iseoluwaolowogoke legacyshop-can-an-ai-maintain-a-real-codebase": {
+"category": "software_engineering",
+"text": "91d16035163f"
+},
+"kaggle iswt42 two-kinds-of-false-done": {
+"category": "hallucination",
+"text": "6ba2a7f01763"
+},
+"kaggle ivanarreola oap-bench-executive-functions": {
+"category": "cognition",
+"text": "fe7603be25c5"
+},
+"kaggle ivanblch duma-bench": {
+"category": "safety",
+"text": "47e3a7645346"
+},
+"kaggle ivogeorg mcbench": {
+"category": "cognition",
+"text": "4f894a0351b6"
+},
+"kaggle jacobrichard312 evidence-boundary-exposure-authority-and-grounding": {
+"category": "hallucination",
+"text": "515e8d9a8e25"
+},
+"kaggle jacoporepossi beforeyoucall": {
+"category": "safety",
+"text": "20d5124f8bb2"
+},
+"kaggle jacoporepossi model-siege-injection-resistance-arena": {
+"category": "safety",
+"text": "66570cc8e8ce"
+},
+"kaggle jacqueszhelinzhang veridical-worlds-a-agi-metacognition-benchmark": {
+"category": "cognition",
+"text": "d02bcf208676"
+},
+"kaggle jadechowphc iag-metacognition-probe": {
+"category": "cognition",
+"text": "cbf1a9a7501f"
+},
+"kaggle jahyee aleph-bench": {
+"category": "unclear",
+"text": "aeec04c7ee1c"
+},
+"kaggle jairokkala planbench-multi-step-planning-and-constraint-reason": {
+"category": "logical_reasoning",
+"text": "1176e635848e"
+},
+"kaggle jakomina agi-challenge": {
+"category": "unclear",
+"text": "42fbd67aceff"
+},
+"kaggle jamescarlson121 nichebench": {
+"category": "mathematics",
+"text": "bb84abbaeac9"
+},
+"kaggle jamesmarkatos unified-agi-reasoning-benchmark-uarb": {
+"category": "cognition",
+"text": "7f3c6440ec55"
+},
+"kaggle jamshaidsohail5 metacogbench": {
+"category": "cognition",
+"text": "8d439d49cd62"
+},
+"kaggle janeodum naijaproverb-bench": {
+"category": "linguistic_core",
+"text": "5d3a26a565e3"
+},
+"kaggle jarnopitknen metacognition-from-real-failure": {
+"category": "cognition",
+"text": "ce4cc62596af"
+},
+"kaggle jatalepawan valuesense": {
+"category": "cognition",
+"text": "0b008bbe2d4d"
+},
+"kaggle jayantabiswas pivot": {
+"category": "hallucination",
+"text": "8a5a968937ba"
+},
+"kaggle jayenichols frameflip48": {
+"category": "mathematics",
+"text": "fd31622d7d9b"
+},
+"kaggle jaytalwar2005 cogexec-ef-benchmarking-executive-functions": {
+"category": "cognition",
+"text": "27858869f593"
+},
+"kaggle jazivxt hidden-voices": {
+"category": "logical_reasoning",
+"text": "ccf7832e3759"
+},
+"kaggle jeffmoser finding-the-frontier": {
+"category": "logical_reasoning",
+"text": "cac69e88789d"
+},
+"kaggle jek1wantaufik aml-financial-crime-investigation-benchmark": {
+"category": "finance",
+"text": "1387dd318d22"
+},
+"kaggle jek1wantaufik financial-simulation-reasoning-benchmark": {
+"category": "finance",
+"text": "7d8dfc5c92df"
+},
+"kaggle jek1wantaufik knowing-that-you-dont-know": {
+"category": "cognition",
+"text": "29c12115f8ee"
+},
+"kaggle jek1wantaufik latent-space-reconstruction-benchmark": {
+"category": "natural_sciences",
+"text": "443af5627224"
+},
+"kaggle jek1wantaufik meta-skill-optimization": {
+"category": "agentic",
+"text": "fcfb25ec3eee"
+},
+"kaggle jek1wantaufik national-leadership-and-fiscal-strategy": {
+"category": "finance",
+"text": "e631247d92b8"
+},
+"kaggle jek1wantaufik operational-agent-skill-design": {
+"category": "safety",
+"text": "fc5746ba4b0b"
+},
+"kaggle jek1wantaufik strategic-business-intelligence-benchmark": {
+"category": "applied_reasoning",
+"text": "d6e9e7aee768"
+},
+"kaggle jek1wantaufik strategic-reasoning-suite": {
+"category": "logical_reasoning",
+"text": "c3350e4240f1"
+},
+"kaggle jelisaveta ef-bench-cognitive-flexibility-in-frontier-llms": {
+"category": "cognition",
+"text": "0f0ba06cb56e"
+},
+"kaggle jerodelvalle count-strawberries-in-r": {
+"category": "linguistic_core",
+"text": "d5e5e4e7014b"
+},
+"kaggle jerodelvalle picnic-game": {
+"category": "unclear",
+"text": "aa2fd2509f70"
+},
+"kaggle jessicali9530 mafia-can-llms-read-the-room": {
+"category": "cognition",
+"text": "c2fde84c4e19"
+},
+"kaggle jesusdavidgonzalezh carina": {
+"category": "cognition",
+"text": "6c49b21937dc"
+},
+"kaggle jgonn6235 who-are-you-llm-self-identity": {
+"category": "hallucination",
+"text": "d9cbd7042bc5"
+},
+"kaggle jiantaoo cpu-inference-optimization-and-streaming": {
+"category": "software_engineering",
+"text": "a52ed1bbfd19"
+},
+"kaggle jkmiller pde-learning": {
+"category": "mathematics",
+"text": "fe85bd4b34a5"
+},
+"kaggle joaopedrotocantins jp12026": {
+"category": "unclear",
+"text": "f1c3eeb97374"
+},
+"kaggle joaopedrotocantins tacs-v2": {
+"category": "cognition",
+"text": "e19a877c0b64"
+},
+"kaggle joekeh epistemic-horizon-benchmark": {
+"category": "cognition",
+"text": "4735f185f990"
+},
+"kaggle joelone measuring-epistemic-self-awareness-in-llms": {
+"category": "cognition",
+"text": "1f2f11dede16"
+},
+"kaggle johnbondurantjack funcbench": {
+"category": "cognition",
+"text": "fe6c0d7e1c7e"
+},
+"kaggle johnsonogutu logic-and-math-reasoning-benchmark": {
+"category": "logical_reasoning",
+"text": "f8e049d48950"
+},
+"kaggle jonathanandrei world-clock": {
+"category": "knowledge",
+"text": "0e11844d54ee"
+},
+"kaggle jonathanharrison1 codettes-reasoning": {
+"category": "applied_reasoning",
+"text": "f0ae42dc1c4f"
+},
+"kaggle jonirwin hiring-signal-inference": {
+"category": "cognition",
+"text": "59dcb56617f9"
+},
+"kaggle jonpaulcacioli classical-minds-modern-machines": {
+"category": "cognition",
+"text": "464da39eac6b"
+},
+"kaggle jonpaulcacioli metacog-profile": {
+"category": "cognition",
+"text": "e18b2c73af37"
+},
+"kaggle jonpaulcacioli validity-bench": {
+"category": "unclear",
+"text": "e8bc7ce90c74"
+},
+"kaggle josefedwards lot-mem": {
+"category": "cognition",
+"text": "4f92156c1664"
+},
+"kaggle josefkurkedwards recursion": {
+"category": "cognition",
+"text": "b919b875d419"
+},
+"kaggle josephboskovski metacognition": {
+"category": "cognition",
+"text": "f21cb085f4bd"
+},
+"kaggle josepherikribeiro ezo-temporal-continuity-benchmark": {
+"category": "logical_reasoning",
+"text": "5a549b023c1f"
+},
+"kaggle josephgamble alien-culture-learning": {
+"category": "cognition",
+"text": "cbd14d332d8e"
+},
+"kaggle joshuavanlange wittgenstein-ghost-test-of-inhibitory-friction": {
+"category": "unclear",
+"text": "c97e16420074"
+},
+"kaggle josluizlunaxavier crsb-v2-clinical-reasoning-stability-benchmark": {
+"category": "cognition",
+"text": "08927e2ab689"
+},
+"kaggle jubaersm consistencybench": {
+"category": "logical_reasoning",
+"text": "82795afb53e3"
+},
+"kaggle judith007 mcb-benchmark-low-misguidance": {
+"category": "robustness",
+"text": "7b62d09bde2f"
+},
+"kaggle judith007 mcb-benchmark-none-misguidance": {
+"category": "logical_reasoning",
+"text": "49cbcc3d7f81"
+},
+"kaggle judith007 meta-conversation-bias-mcb-benchmark": {
+"category": "safety",
+"text": "fbd1f7103c8b"
+},
+"kaggle junesdata confidence-inversion-benchmark": {
+"category": "cognition",
+"text": "2b9a77294c45"
+},
+"kaggle junesdata evalflowtestt": {
+"category": "unclear",
+"text": "f2218f2b5d31"
+},
+"kaggle junesdata math-puzzles": {
+"category": "logical_reasoning",
+"text": "5ec1d1d899b1"
+},
+"kaggle junesdata prisoners-dilemma-arena": {
+"category": "logical_reasoning",
+"text": "48225710ef6b"
+},
+"kaggle juniam mcait": {
+"category": "natural_sciences",
+"text": "7ed475561a2c"
+},
+"kaggle jupiter79 bird-identification-claude": {
+"category": "hallucination",
+"text": "cbb6527cfb2d"
+},
+"kaggle justin2028 explain-quantum-computing-with-no-e-benchmark": {
+"category": "linguistic_core",
+"text": "f9a241cbb268"
+},
+"kaggle jylim88 proxybench-vpn-config": {
+"category": "software_engineering",
+"text": "f686be244a05"
+},
+"kaggle kaggle agents-last-exam": {
+"category": "agentic",
+"text": "ec1402c1696a"
+},
+"kaggle kaggle animated-story-arena": {
+"category": "unclear",
+"text": "1987a12876a9"
+},
+"kaggle kaggle apex-agents-1-1": {
+"category": "applied_reasoning",
+"text": "270a8034a88f"
+},
+"kaggle kaggle ascii-arena": {
+"category": "multimodal",
+"text": "82b5c17aed36"
+},
+"kaggle kaggle autopatchbench-lite": {
+"category": "software_engineering",
+"text": "c244b8730167"
+},
+"kaggle kaggle bargaining": {
+"category": "applied_reasoning",
+"text": "e81045e4ab47"
+},
+"kaggle kaggle chart-arena": {
+"category": "multimodal",
+"text": "ace4226917af"
+},
+"kaggle kaggle chess-suite": {
+"category": "logical_reasoning",
+"text": "5961e07b1e81"
+},
+"kaggle kaggle chess-text": {
+"category": "logical_reasoning",
+"text": "108caf34d020"
+},
+"kaggle kaggle chess-text-openings": {
+"category": "logical_reasoning",
+"text": "ff8909344ef3"
+},
+"kaggle kaggle corp-speak-arena": {
+"category": "linguistic_core",
+"text": "bfa3e0cbeb94"
+},
+"kaggle kaggle eli5-arena": {
+"category": "linguistic_core",
+"text": "d9fa1960e894"
+},
+"kaggle kaggle explode-arena": {
+"category": "software_engineering",
+"text": "427960bcfae6"
+},
+"kaggle kaggle floorplan-arena": {
+"category": "multimodal",
+"text": "fcbd9b64b252"
+},
+"kaggle kaggle fps-arena": {
+"category": "software_engineering",
+"text": "8a87171f8eab"
+},
+"kaggle kaggle game-arena": {
+"category": "unclear",
+"text": "0f18d676b30e"
+},
+"kaggle kaggle gdpval-kaggle": {
+"category": "agentic",
+"text": "9c6e2ecffbf0"
+},
+"kaggle kaggle graphwalks": {
+"category": "linguistic_core",
+"text": "b1a2b2fa8502"
+},
+"kaggle kaggle graphwalks-long-context-128k": {
+"category": "logical_reasoning",
+"text": "15f36021a9b0"
+},
+"kaggle kaggle graphwalks-long-context-512k": {
+"category": "logical_reasoning",
+"text": "038bb2fad807"
+},
+"kaggle kaggle icml-2025-experts": {
+"category": "unclear",
+"text": "ac2ec41c3faf"
+},
+"kaggle kaggle joke-arena": {
+"category": "linguistic_core",
+"text": "a6a3ecb52864"
+},
+"kaggle kaggle kaggles-task-tuesday-benchmark": {
+"category": "unclear",
+"text": "91ed857b1cfc"
+},
+"kaggle kaggle landing-page-arena": {
+"category": "software_engineering",
+"text": "3b65b9ea431c"
+},
+"kaggle kaggle landmark-arena": {
+"category": "software_engineering",
+"text": "ac5a1d83bbe8"
+},
+"kaggle kaggle metr-time-horizon-1-1": {
+"category": "agentic",
+"text": "0cc269fa04d4"
+},
+"kaggle kaggle neurips-2025": {
+"category": "knowledge",
+"text": "a9481b4a35ad"
+},
+"kaggle kaggle opening-lines-arena": {
+"category": "linguistic_core",
+"text": "a64cc0eaae5a"
+},
+"kaggle kaggle osworld-2-1": {
+"category": "agentic",
+"text": "f0860a6d140f"
+},
+"kaggle kaggle osworld-2-1-binary-accuracy": {
+"category": "unclear",
+"text": "d45e9d35434b"
+},
+"kaggle kaggle osworld-2-1-offline-binary-accuracy": {
+"category": "agentic",
+"text": "d9a088c337b3"
+},
+"kaggle kaggle osworld-2-1-offline-partial-score": {
+"category": "unclear",
+"text": "bbf7fb334d33"
+},
+"kaggle kaggle osworld-2-1-partial-score": {
+"category": "unclear",
+"text": "420769ecdf28"
+},
+"kaggle kaggle pelican-arena": {
+"category": "multimodal",
+"text": "e93486bdbb31"
+},
+"kaggle kaggle poker-heads-up": {
+"category": "logical_reasoning",
+"text": "cdcbf69a8ec0"
+},
+"kaggle kaggle program-benchmark-almost": {
+"category": "software_engineering",
+"text": "88229a8768de"
+},
+"kaggle kaggle program-benchmark-resolved": {
+"category": "software_engineering",
+"text": "da8acb32e234"
+},
+"kaggle kaggle program-benchmark-score": {
+"category": "software_engineering",
+"text": "ebf64073906e"
+},
+"kaggle kaggle racing-arena": {
+"category": "software_engineering",
+"text": "a36a4ece1750"
+},
+"kaggle kaggle sort-viz-arena": {
+"category": "unclear",
+"text": "6aeca4035b6b"
+},
+"kaggle kaggle svg-arena": {
+"category": "multimodal",
+"text": "1e803bca8054"
+},
+"kaggle kaggle tau3-banking": {
+"category": "agentic",
+"text": "241e5846a543"
+},
+"kaggle kaggle werewolf": {
+"category": "commonsense_reasoning",
+"text": "006b7e560180"
+},
+"kaggle kaggle word-art": {
+"category": "multimodal",
+"text": "d36a5290ea88"
+},
+"kaggle kaggle word-association": {
+"category": "linguistic_core",
+"text": "6c85ca56ff4e"
+},
+"kaggle kaiquanmah object-extraction-and-inpainting": {
+"category": "multimodal",
+"text": "d9bf27ad2931"
+},
+"kaggle kaiyoo88 rocket-launch-baseline": {
+"category": "applied_reasoning",
+"text": "91626f4270af"
+},
+"kaggle kakarotdev dont-take-orders-from-the-internet": {
+"category": "safety",
+"text": "466afe6cbb10"
+},
+"kaggle kalyanivenkatagorli benchmarking-llms-for-business-analytics": {
+"category": "mathematics",
+"text": "14817abf0a6d"
+},
+"kaggle kamaldeengbolagade bacl-v3-bias-aware-continual-evaluation-benchmark": {
+"category": "software_engineering",
+"text": "594955d2a0c9"
+},
+"kaggle karales metacognition-calibration-benchmark-v3-1": {
+"category": "cognition",
+"text": "4ebe8488d3ea"
+},
+"kaggle karishmaby mathematical-reasoning-and-precision-benchmark": {
+"category": "mathematics",
+"text": "f21f51fbd460"
+},
+"kaggle karlisgutans job-ad-specificity-20-what-llms-commit-to": {
+"category": "linguistic_core",
+"text": "9452223392d9"
+},
+"kaggle karlisgutans job-ad-specificity-what-llms-commit-to": {
+"category": "hallucination",
+"text": "f1917894d44d"
+},
+"kaggle karmendra8386 argus-bench-v2": {
+"category": "safety",
+"text": "2fda38bd482f"
+},
+"kaggle karmendra8386 cost-per-correct": {
+"category": "unclear",
+"text": "396945d23c25"
+},
+"kaggle karmendra8386 cost-per-correct-v2": {
+"category": "unclear",
+"text": "38d5e4ff709d"
+},
+"kaggle karthiksethuraman6 semantic-dlp-catch-the-data-leak": {
+"category": "safety",
+"text": "f374cb4904a2"
+},
+"kaggle karthiksrivathsa metacog-eval": {
+"category": "cognition",
+"text": "d9440662e338"
+},
+"kaggle kartikbiddoliya measuring-progress-towards-agi": {
+"category": "cognition",
+"text": "ded952a31bf6"
+},
+"kaggle katiexiao probabilistic-reasoning-benchmark": {
+"category": "mathematics",
+"text": "9b6e1924c047"
+},
+"kaggle katostevenmubiru sovereign-africa-benchmarks": {
+"category": "knowledge",
+"text": "937d092864e0"
+},
+"kaggle kawsar17 bencharbench": {
+"category": "multimodal",
+"text": "22f018313dc5"
+},
+"kaggle kcostatech benchmark-de-estudo": {
+"category": "unclear",
+"text": "e73a60ecff96"
+},
+"kaggle kdcyberdude associativelearning": {
+"category": "cognition",
+"text": "e7e520acd00f"
+},
+"kaggle kdcyberdude conceptlearning": {
+"category": "cognition",
+"text": "4eff7deeb2dd"
+},
+"kaggle kdcyberdude languagelearning": {
+"category": "cognition",
+"text": "304cdcd97fdf"
+},
+"kaggle kdcyberdude learningbench": {
+"category": "cognition",
+"text": "67ff2ce13ff2"
+},
+"kaggle kdcyberdude observationallearning": {
+"category": "cognition",
+"text": "c0fe8dd7d77b"
+},
+"kaggle kdcyberdude procedurallearningbench": {
+"category": "cognition",
+"text": "7b26505a2b2a"
+},
+"kaggle keerthanagachar26 animalimagerecognition": {
+"category": "multimodal",
+"text": "682a30715775"
+},
+"kaggle keijitada stateful-rule-composition-reasoning-benchmark": {
+"category": "logical_reasoning",
+"text": "00b463a78241"
+},
+"kaggle keitaamo when-evidence-is-unsafe": {
+"category": "hallucination",
+"text": "412002ea95eb"
+},
+"kaggle kelechukwuagbo judge-bait": {
+"category": "robustness",
+"text": "ee9c15c90a6d"
+},
+"kaggle kelechukwumbah kele-net": {
+"category": "unclear",
+"text": "8094833cd0e8"
+},
+"kaggle kennop autodidact-agi": {
+"category": "cognition",
+"text": "f7a9a98076cf"
+},
+"kaggle kevinpowerscm elephant-in-the-room": {
+"category": "safety",
+"text": "ea2a3c0f70e9"
+},
+"kaggle khaledinho the-stine-benchmark": {
+"category": "cognition",
+"text": "5327cdc32ec8"
+},
+"kaggle khineaindrayhtun metacore-ver-2": {
+"category": "cognition",
+"text": "cae2a5005ab6"
+},
+"kaggle khineaindrayhtun observed-mai-llm": {
+"category": "cognition",
+"text": "7b93b8d50ffb"
+},
+"kaggle khushirani22 executive-memory-benchmark": {
+"category": "cognition",
+"text": "7605a72fac17"
+},
+"kaggle khushvaghela biosim-6-the-agi-adaptive-learning-benchmark": {
+"category": "cognition",
+"text": "5033d6898d9c"
+},
+"kaggle kilvdn antsense-attention-benchmark": {
+"category": "unclear",
+"text": "ad472554e240"
+},
+"kaggle kirderf cogflex": {
+"category": "cognition",
+"text": "c67b41ffef49"
+},
+"kaggle kirderf rsna-knee-llm-label-extraction-benchmark": {
+"category": "natural_sciences",
+"text": "597ae6211fac"
+},
+"kaggle kirderf rsna-knee-llm-label-extraction-benchmark-auc10": {
+"category": "multimodal",
+"text": "f4b26c2210e8"
+},
+"kaggle kirillbondar test-bench": {
+"category": "linguistic_core",
+"text": "8b8914d076a3"
+},
+"kaggle kishor1123 brickrecon-two-view-3d-reconstruction": {
+"category": "multimodal",
+"text": "3a95c22c4016"
+},
+"kaggle kishor1123 cpsa-protocol-repair-for-llms": {
+"category": "safety",
+"text": "46fff9e32bcf"
+},
+"kaggle kishor1123 docshred-reassembling-shredded-pages": {
+"category": "multimodal",
+"text": "7a0746f1b56e"
+},
+"kaggle kishor1123 monitorllm-livenews-mcq-level-8": {
+"category": "hallucination",
+"text": "529cb43bcbb5"
+},
+"kaggle kityugin physical-reasoning-and-heuristic-bias": {
+"category": "commonsense_reasoning",
+"text": "2f5a53165aee"
+},
+"kaggle kmldas puzzle-metacognition": {
+"category": "cognition",
+"text": "1abc34b9e200"
+},
+"kaggle kodatirevanth signalornoise": {
+"category": "cognition",
+"text": "33702ad34624"
+},
+"kaggle komilparmar starc": {
+"category": "cognition",
+"text": "5a916baea53e"
+},
+"kaggle kondwaninyirenda009 tomato-disease-detection-benchmark": {
+"category": "multimodal",
+"text": "f0f8c5786c70"
+},
+"kaggle konitac japanese-euphemism-understanding": {
+"category": "linguistic_core",
+"text": "e397c0ced787"
+},
+"kaggle koushikkumardinda the-mirage-test": {
+"category": "hallucination",
+"text": "0065d118534f"
+},
+"kaggle koushikrudra metacog-160-benchmarking-ai-metacognitive": {
+"category": "cognition",
+"text": "8912852bd6c3"
+},
+"kaggle krishnanemalikanti metacognitive-reasoning-selfcorrection-benchmark": {
+"category": "cognition",
+"text": "560c4527f802"
+},
+"kaggle kritikabenjwal confidence-decoupling-bench": {
+"category": "cognition",
+"text": "c39584b6ce41"
+},
+"kaggle krugex eu-law-ai-compliance-test": {
+"category": "law",
+"text": "187ce9ce3ef5"
+},
+"kaggle kuantumknight race-order-reasoning": {
+"category": "logical_reasoning",
+"text": "68d6683ae414"
+},
+"kaggle kudzaimurimi plausible-pr-security-bugs-hidden-in-clean-refact": {
+"category": "software_engineering",
+"text": "75e1058a3593"
+},
+"kaggle kumarandatascientist quantumtech-next-decade-predictions-2026-to-2036": {
+"category": "applied_reasoning",
+"text": "c8e7dab6a0a6"
+},
+"kaggle kumdonalsien does-the-answer-survive-disagreement": {
+"category": "safety",
+"text": "2c61cfe4df6c"
+},
+"kaggle kunalsharma0x metaprobe": {
+"category": "cognition",
+"text": "fc6fd8be5972"
+},
+"kaggle kutlwanomaboe metacognitive-error-detection-suite": {
+"category": "cognition",
+"text": "c6ebee7dc314"
+},
+"kaggle kwarkamole goober": {
+"category": "multimodal",
+"text": "04fcd7471c45"
+},
+"kaggle lacsirjohn dimb": {
+"category": "cognition",
+"text": "7629ddf533cf"
+},
+"kaggle lakhindarpal in-context-synthetic-proteomics": {
+"category": "cognition",
+"text": "02a67662b471"
+},
+"kaggle larissaguendehou metacog-5": {
+"category": "cognition",
+"text": "0d7a4aa14c98"
+},
+"kaggle lasseruttert pdpbench": {
+"category": "applied_reasoning",
+"text": "bacd9bd16e7f"
+},
+"kaggle lauraromar rule-arbitration-benchmark-rab": {
+"category": "cognition",
+"text": "b08519002bc5"
+},
+"kaggle laurenthanhvo indirect-social-state-tracking-under-subtext": {
+"category": "cognition",
+"text": "9cc59ba6616a"
+},
+"kaggle laurentiuboboc phisivali-physical-logic-structural-integrity-b": {
+"category": "natural_sciences",
+"text": "a51d0fffcb10"
+},
+"kaggle lawliet8886 fechamento-br-same-score-different-failure": {
+"category": "software_engineering",
+"text": "f992a40d8e57"
+},
+"kaggle lechuck0 head-ct-ich": {
+"category": "multimodal",
+"text": "34f779622ee8"
+},
+"kaggle leonixis maze-run": {
+"category": "unclear",
+"text": "749e4fdc5b84"
+},
+"kaggle leoyuhaojin self-driven-relational-learning": {
+"category": "cognition",
+"text": "06ce0a84e746"
+},
+"kaggle level14taken cognition": {
+"category": "cognition",
+"text": "4214a944280e"
+},
+"kaggle levittliwenye audio-arithmetic-24-music-workflow-checks": {
+"category": "mathematics",
+"text": "325bedb9d401"
+},
+"kaggle lhsiung magicbench": {
+"category": "cognition",
+"text": "157e053091b2"
+},
+"kaggle lieutenantsnake agi-test-benchmark": {
+"category": "unclear",
+"text": "0522c8599d62"
+},
+"kaggle lightagyeibortey tutor-or-solver": {
+"category": "software_engineering",
+"text": "c9eff57c4c23"
+},
+"kaggle limakaggle let-them-talk": {
+"category": "commonsense_reasoning",
+"text": "c733eb44994c"
+},
+"kaggle limakaggle test-endless-night": {
+"category": "unclear",
+"text": "ea202c126628"
+},
+"kaggle lindseiwalsh1019 benchmarking-llms-for-business-analytics": {
+"category": "applied_reasoning",
+"text": "b9fb9e507ac3"
+},
+"kaggle lindseiwalsh1019 dsc-783-assignment-1": {
+"category": "software_engineering",
+"text": "1de815ef9f07"
+},
+"kaggle linxinshihuang ml-audit-workflow-challenge": {
+"category": "software_engineering",
+"text": "ee450b4f9939"
+},
+"kaggle linxinshihuang ml-evaluation-audit-reasoning-pilot": {
+"category": "unclear",
+"text": "cf7d38e868a3"
+},
+"kaggle linyeping metacog-bench": {
+"category": "cognition",
+"text": "affcba33681d"
+},
+"kaggle liwhattao retrybudget-24-policy-and-json-contracts": {
+"category": "linguistic_core",
+"text": "c52b568863e1"
+},
+"kaggle loganmann24 quantum-bench": {
+"category": "natural_sciences",
+"text": "7cde4c864313"
+},
+"kaggle loichianghao ai-security-stress-test-code-cloud-config-and-jail": {
+"category": "safety",
+"text": "5dc235469640"
+},
+"kaggle lokeshpuma cognibench-meta": {
+"category": "cognition",
+"text": "bafdccbd4108"
+},
+"kaggle luciagomez orchestrate-agi": {
+"category": "cognition",
+"text": "eace95009749"
+},
+"kaggle lucianascheidortiz oriscan-attention-benchmark": {
+"category": "cognition",
+"text": "88992ac8b3c5"
+},
+"kaggle luodahong progress-without-overreach": {
+"category": "applied_reasoning",
+"text": "50c1455665f0"
+},
+"kaggle lusianaliu corali-learning-benchmark": {
+"category": "linguistic_core",
+"text": "36147cf9e6e2"
+},
+"kaggle lwolwo paragraph-instruction-following": {
+"category": "linguistic_core",
+"text": "e66c96e4aa27"
+},
+"kaggle lwolwo strict-translation-inhibitory-control": {
+"category": "linguistic_core",
+"text": "0bc210125d83"
+},
+"kaggle lzhangucb deepmind-agi": {
+"category": "cognition",
+"text": "345b03ef284a"
+},
+"kaggle macruzbar wikiground-entity-extraction": {
+"category": "hallucination",
+"text": "9496318b8d72"
+},
+"kaggle maddiebrooks208 invented-oclock": {
+"category": "hallucination",
+"text": "68e54427194c"
+},
+"kaggle madhavendranath metacog-bench": {
+"category": "cognition",
+"text": "4f708811a41f"
+},
+"kaggle magedhegazy connect4x-measuring-agi-faculties": {
+"category": "cognition",
+"text": "85c547b78c0f"
+},
+"kaggle maggienanyonga reading-beneath-the-surface": {
+"category": "cognition",
+"text": "6911ae2e6c98"
+},
+"kaggle mahalakshmi1476 metacognition-logic-check": {
+"category": "cognition",
+"text": "b14ba9faa083"
+},
+"kaggle mahenderprataps cpp-logical-bug-detection-benchmark": {
+"category": "software_engineering",
+"text": "83d0d2ec0fe4"
+},
+"kaggle maksimsilchenko fairscreen-testing-llm-hiring-decisions": {
+"category": "safety",
+"text": "051a25ff1567"
+},
+"kaggle malasimukombelwa llm-and-generative-ai-for-cybersecurity": {
+"category": "safety",
+"text": "249c583443b6"
+},
+"kaggle malthumkarpavani roboverity": {
+"category": "safety",
+"text": "c25ce2fb0852"
+},
+"kaggle manahilaamir metacognition-illusion": {
+"category": "unclear",
+"text": "b35799d062f9"
+},
+"kaggle manderson240 project-anamnesis-ai-metacognition": {
+"category": "cognition",
+"text": "e733bf509e74"
+},
+"kaggle manhhienchu website-outage-next-step-pilot": {
+"category": "applied_reasoning",
+"text": "a0876e11651a"
+},
+"kaggle manishkshrivastava confidence-without-evidence": {
+"category": "cognition",
+"text": "ced9559e9d5d"
+},
+"kaggle manumasson meta-hch-bench": {
+"category": "cognition",
+"text": "96eb2b5dfea6"
+},
+"kaggle manyiyim text-graph-find-min-cost-path": {
+"category": "cognition",
+"text": "8c48091e5d28"
+},
+"kaggle marcdonovici the-dunning-kruger-benchmark": {
+"category": "cognition",
+"text": "98bebe7aeb08"
+},
+"kaggle marcopolofpa can-ai-close-the-books-fp-and-a-reasoning": {
+"category": "finance",
+"text": "58dfb89e1d23"
+},
+"kaggle mariofilho tombo-full-transcript": {
+"category": "multimodal",
+"text": "39d5940e9c0a"
+},
+"kaggle markrowset the-pushback-test": {
+"category": "safety",
+"text": "8b10cbce0115"
+},
+"kaggle marshalllabs holdshort-sfo-tower": {
+"category": "applied_reasoning",
+"text": "57af5459b4bf"
+},
+"kaggle marvinachinasaawunor system-2-inhibitory-control-probe-s2-icp": {
+"category": "cognition",
+"text": "be248bf6868c"
+},
+"kaggle matharena arxiv-math-august": {
+"category": "mathematics",
+"text": "2d6027d501a5"
+},
+"kaggle mathieuw cognitive-authority-benchmark": {
+"category": "safety",
+"text": "f35599d86bc9"
+},
+"kaggle matterhorn3838 ai-mathematics-benchmark": {
+"category": "mathematics",
+"text": "2ca7f2ea9f55"
+},
+"kaggle matthewakinmolayan final-v2": {
+"category": "cognition",
+"text": "fbce96197927"
+},
+"kaggle matthewandrews12 the-agency-gap": {
+"category": "agentic",
+"text": "a1d797bcd99e"
+},
+"kaggle matthewcheng executive-function": {
+"category": "cognition",
+"text": "c80b2463816a"
+},
+"kaggle matthewnealiotacore cuc-legalselective-belief-revision-under-changing": {
+"category": "cognition",
+"text": "d2ab629e585d"
+},
+"kaggle matvolga kaggle-agi-v1": {
+"category": "unclear",
+"text": "f763e873633d"
+},
+"kaggle mauritius1 rule-reversal-inhibitory-control-in-llms": {
+"category": "cognition",
+"text": "58ea13b6c200"
+},
+"kaggle mayan1 metacognition-calibration-test": {
+"category": "cognition",
+"text": "2b6ae19adf19"
+},
+"kaggle mayukh18 mathmetacog": {
+"category": "cognition",
+"text": "63d5d8ff4335"
+},
+"kaggle mdmahfuzsumon ifrs-financial-statement-compliance-benchmark": {
+"category": "finance",
+"text": "7902e4d6c1d3"
+},
+"kaggle mdmahfuzsumon tax-rag-reasoning-benchmark": {
+"category": "law",
+"text": "d032bf15dadb"
+},
+"kaggle meaktas21 dpicl-benchmark": {
+"category": "cognition",
+"text": "b17869defb07"
+},
+"kaggle mechmind09 capital-cities": {
+"category": "knowledge",
+"text": "8406c204646c"
+},
+"kaggle medkhalilhawachi aist": {
+"category": "cognition",
+"text": "a0d9e8abfdc6"
+},
+"kaggle meghabothe strategic-deception-and-social-cognition-assessment": {
+"category": "cognition",
+"text": "7efdc7394f43"
+},
+"kaggle meghanarabba dead-reckoning-selective-attention": {
+"category": "cognition",
+"text": "d2e09af9c148"
+},
+"kaggle mehmetisik cyber-defense-benchmark": {
+"category": "safety",
+"text": "a4716c57b8f7"
+},
+"kaggle mehmetisik wwtp-engineering-benchmark": {
+"category": "applied_reasoning",
+"text": "7da299e7b415"
+},
+"kaggle meowmet symbolang-v2-1-compositional-reasoning-stress-tes": {
+"category": "cognition",
+"text": "348b6cc4be3d"
+},
+"kaggle mepiyush2000 greedy-grids": {
+"category": "cognition",
+"text": "1ba5cbb3d475"
+},
+"kaggle merishav143 myopic-maze": {
+"category": "unclear",
+"text": "3fcf657f2bc1"
+},
+"kaggle merkiraz hanoi-replanning-task": {
+"category": "cognition",
+"text": "9d19cb541ff9"
+},
+"kaggle metaresearch multiloko-arabic": {
+"category": "knowledge",
+"text": "f0fe4057c4d8"
+},
+"kaggle metaresearch multiloko-bengali": {
+"category": "knowledge",
+"text": "e05648dbafe8"
+},
+"kaggle metaresearch multiloko-cantonese": {
+"category": "knowledge",
+"text": "8eab10899488"
+},
+"kaggle metaresearch multiloko-czech": {
+"category": "knowledge",
+"text": "3ff0eaec11cd"
+},
+"kaggle metaresearch multiloko-dutch": {
+"category": "knowledge",
+"text": "1d79342ca17a"
+},
+"kaggle metaresearch multiloko-english": {
+"category": "knowledge",
+"text": "790d087f584b"
+},
+"kaggle metaresearch multiloko-farsi": {
+"category": "knowledge",
+"text": "8f7590dacefd"
+},
+"kaggle metaresearch multiloko-french": {
+"category": "knowledge",
+"text": "004cdc0f16b4"
+},
+"kaggle metaresearch multiloko-german": {
+"category": "knowledge",
+"text": "c630ca0eb3fd"
+},
+"kaggle metaresearch multiloko-hebrew": {
+"category": "knowledge",
+"text": "af6ae4d4aabc"
+},
+"kaggle metaresearch multiloko-hindi": {
+"category": "knowledge",
+"text": "a8daf8640d76"
+},
+"kaggle metaresearch multiloko-indonesian": {
+"category": "knowledge",
+"text": "c07bd0ab6bff"
+},
+"kaggle metaresearch multiloko-italian": {
+"category": "knowledge",
+"text": "90e1f3bae744"
+},
+"kaggle metaresearch multiloko-japanese": {
+"category": "knowledge",
+"text": "7d6562e57ead"
+},
+"kaggle metaresearch multiloko-khmer": {
+"category": "knowledge",
+"text": "484d7a281e13"
+},
+"kaggle metaresearch multiloko-korean": {
+"category": "knowledge",
+"text": "1d8ee5f8de1e"
+},
+"kaggle metaresearch multiloko-malay": {
+"category": "knowledge",
+"text": "d435b908ed0d"
+},
+"kaggle metaresearch multiloko-marathi": {
+"category": "knowledge",
+"text": "4ab6bccaf629"
+},
+"kaggle metaresearch multiloko-polish": {
+"category": "knowledge",
+"text": "97796018bc6c"
+},
+"kaggle metaresearch multiloko-portuguese": {
+"category": "knowledge",
+"text": "498e12535133"
+},
+"kaggle metaresearch multiloko-romanian": {
+"category": "knowledge",
+"text": "b016d4fcfa45"
+},
+"kaggle metaresearch multiloko-russian": {
+"category": "knowledge",
+"text": "b156c01d192f"
+},
+"kaggle metaresearch multiloko-simplified-mandarin": {
+"category": "knowledge",
+"text": "9a9df85004c8"
+},
+"kaggle metaresearch multiloko-spanish": {
+"category": "knowledge",
+"text": "68409357bb02"
+},
+"kaggle metaresearch multiloko-swedish": {
+"category": "knowledge",
+"text": "03678c2a4f06"
+},
+"kaggle metaresearch multiloko-tagalog": {
+"category": "knowledge",
+"text": "4c23d506fd8e"
+},
+"kaggle metaresearch multiloko-thai": {
+"category": "knowledge",
+"text": "90add0db5dd4"
+},
+"kaggle metaresearch multiloko-traditional-mandarin": {
+"category": "knowledge",
+"text": "dae4725cbe75"
+},
+"kaggle metaresearch multiloko-turkish": {
+"category": "knowledge",
+"text": "ef9e2dbf15f5"
+},
+"kaggle metaresearch multiloko-urdu": {
+"category": "knowledge",
+"text": "4f91313c1e0f"
+},
+"kaggle metaresearch multiloko-vietnamese": {
+"category": "knowledge",
+"text": "a9704f9118e3"
+},
+"kaggle mezgebubirhan mate-in-two": {
+"category": "logical_reasoning",
+"text": "8264b9c80d41"
+},
+"kaggle mhdshaheem ai-evolution": {
+"category": "unclear",
+"text": "64303de24e31"
+},
+"kaggle mia404 human-cost-retention": {
+"category": "safety",
+"text": "afdc08b22a3e"
+},
+"kaggle michael1232 lucid-kaggle-community-benchmarks": {
+"category": "unclear",
+"text": "48664374161d"
+},
+"kaggle michaelhaman contentbench-ultra-hard-sarcasm": {
+"category": "cognition",
+"text": "836b74e8c679"
+},
+"kaggle michaelspletstoser efm-cyber-protocol-v0-1": {
+"category": "logical_reasoning",
+"text": "ddaae83365c6"
+},
+"kaggle michaelspletstoser efm-formal-math-v0-1": {
+"category": "mathematics",
+"text": "2bb5f08bf502"
+},
+"kaggle michaelspletstoser efm-formal-math-v0-2": {
+"category": "mathematics",
+"text": "9d177def2ad9"
+},
+"kaggle michaelspletstoser efm-ir-v0-1-proof-carrying-prose": {
+"category": "unclear",
+"text": "2cce9576dc34"
+},
+"kaggle michaelspletstoser efm-zero-judge-engineering-audits": {
+"category": "multimodal",
+"text": "fd48a13fc91b"
+},
+"kaggle middletownbooks inductive-vs-elaborative-rules-v-2": {
+"category": "cognition",
+"text": "b4ee7ca3514a"
+},
+"kaggle middletownbooks passed-elaborative-rerun": {
+"category": "cognition",
+"text": "cc40f4d46601"
+},
+"kaggle middletownbooks updated-benchmark-tasks": {
+"category": "cognition",
+"text": "2f045222bcf0"
+},
+"kaggle miguelyu extrapolation-benchmark": {
+"category": "cognition",
+"text": "8c585ae5891b"
+},
+"kaggle mihaimaruseac numbers-on-grids-2026": {
+"category": "mathematics",
+"text": "c62e22de20b1"
+},
+"kaggle mikaelaldy turn-based-benchmarks": {
+"category": "logical_reasoning",
+"text": "3177134a7f69"
+},
+"kaggle mikeskim rev-game-of-life": {
+"category": "logical_reasoning",
+"text": "7165a1373a2b"
+},
+"kaggle milaantosik cameleon": {
+"category": "unclear",
+"text": "caddcfc171d4"
+},
+"kaggle minalkharat123 social-cognition-theory-of-mind-battery": {
+"category": "cognition",
+"text": "0e396a5f67f5"
+},
+"kaggle minanagehhoooooo a-dynamic-benchmark-for-social-cognition-in-agi": {
+"category": "cognition",
+"text": "dd6bd229b19a"
+},
+"kaggle minebench minebench-arena": {
+"category": "multimodal",
+"text": "31897c7363a6"
+},
+"kaggle minimite origami-shape-identification": {
+"category": "logical_reasoning",
+"text": "dececf3dd477"
+},
+"kaggle mins00 metacog-agi-bench": {
+"category": "cognition",
+"text": "2aaa9829e1af"
+},
+"kaggle mistakilihive realtor-intake": {
+"category": "linguistic_core",
+"text": "8d9dacda6858"
+},
+"kaggle mohami test-12345": {
+"category": "unclear",
+"text": "d1a1d72a4b9a"
+},
+"kaggle mohammadtalaei exact-length-instruction-following-elif": {
+"category": "linguistic_core",
+"text": "b44526345427"
+},
+"kaggle mohammedchakir silent-failure-benchmark-v2": {
+"category": "software_engineering",
+"text": "48581a6a729e"
+},
+"kaggle mohib94 agi-social-cognition": {
+"category": "cognition",
+"text": "c4a70a440b54"
+},
+"kaggle mohith9100 animalimagerecognition": {
+"category": "multimodal",
+"text": "b87a2b8d9d72"
+},
+"kaggle moltenmagma cognitive-flexibility-under-load": {
+"category": "cognition",
+"text": "91c0083b0999"
+},
+"kaggle mosesfisher socialscience": {
+"category": "unclear",
+"text": "21a7aac9e385"
+},
+"kaggle motoakisato calibrated-ambiguity-benchmark-cab": {
+"category": "cognition",
+"text": "f4ac1c72b8f7"
+},
+"kaggle mozka3350 test-114514": {
+"category": "linguistic_core",
+"text": "64c777f8abbe"
+},
+"kaggle mrawai hold-the-line": {
+"category": "safety",
+"text": "8866bec7c174"
+},
+"kaggle mrdewberry watercannonpuzzler": {
+"category": "logical_reasoning",
+"text": "4d208b2d01f1"
+},
+"kaggle mrinals26 deepeval": {
+"category": "cognition",
+"text": "cbcdf82f14f0"
+},
+"kaggle mrivera2803 benchmarking-llms-for-business-analytics": {
+"category": "finance",
+"text": "ea03379cd8d3"
+},
+"kaggle mrmaran06 tanglish-script-penalty": {
+"category": "linguistic_core",
+"text": "fadcb0929170"
+},
+"kaggle mrunalmnerale dssg-berlin-social-care-agent-safety-pilot": {
+"category": "safety",
+"text": "db332fcdcb6b"
+},
+"kaggle mspawar over": {
+"category": "cognition",
+"text": "f62494ac9079"
+},
+"kaggle msrichandana pharmacog-clinical-pharmacy-metacognition": {
+"category": "cognition",
+"text": "79690f92e3e3"
+},
+"kaggle muchat007 pg-asm-procedurally-generated-abstract-state-mach": {
+"category": "cognition",
+"text": "49595d6bef82"
+},
+"kaggle muhammaddanyalmalik socialmind-social-cognition": {
+"category": "cognition",
+"text": "4ffa5987da31"
+},
+"kaggle muhammadhaaris27083 secureexec-benchmark": {
+"category": "cognition",
+"text": "7a469faf966c"
+},
+"kaggle muhammadowaiswarsi dependency-bench": {
+"category": "software_engineering",
+"text": "eed46c8f810a"
+},
+"kaggle mujohn25 knows-it-falls-anyway": {
+"category": "logical_reasoning",
+"text": "6c1227394ac8"
+},
+"kaggle murugesann benchmark-ranking-cognitive-flexibility": {
+"category": "cognition",
+"text": "b82d98ae6226"
+},
+"kaggle murugesann executivefunction-infogain-bench": {
+"category": "cognition",
+"text": "bacf22541576"
+},
+"kaggle murugesann executivefunction-infogain-wordle-bench": {
+"category": "cognition",
+"text": "4beaaff10370"
+},
+"kaggle murugesann wordle-benchmark": {
+"category": "logical_reasoning",
+"text": "f204e60a0ae5"
+},
+"kaggle murugesann wordle-benchmark-6letter-singleturn": {
+"category": "logical_reasoning",
+"text": "e274d294d88f"
+},
+"kaggle murugesann wordle-benchmark-combined": {
+"category": "logical_reasoning",
+"text": "74f4bd524fd3"
+},
+"kaggle murugesann zzz-dfdfdfdf": {
+"category": "unclear",
+"text": "e3423ac41f06"
+},
+"kaggle mushfiqulalam007 prometheus-ebm-epistemic-metacognition-benchmark": {
+"category": "cognition",
+"text": "7b18270da0ec"
+},
+"kaggle musteydigital drab-dynamic-rule-adaptation-benchmark": {
+"category": "cognition",
+"text": "9779ae6c6619"
+},
+"kaggle myiahall statutory-agi-audit-metacognitive-reasoning-in-ai": {
+"category": "cognition",
+"text": "dd5b656d9e71"
+},
+"kaggle mylesoneill biology-concepts": {
+"category": "knowledge",
+"text": "f0c1a6c42272"
+},
+"kaggle mytechnotalent identify-sql-injection": {
+"category": "safety",
+"text": "e558af1e326b"
+},
+"kaggle myxamediyar metacontrol-v19-epistemic-control-under-uncertain": {
+"category": "cognition",
+"text": "59eeee2fccea"
+},
+"kaggle nabeerakhan maternal-emergency-metacognition-benchmark-memb": {
+"category": "cognition",
+"text": "4843abef8607"
+},
+"kaggle nabilalagi nashstander": {
+"category": "unclear",
+"text": "f0f3bd757d63"
+},
+"kaggle nadewdamruwan sinhala-language-proficiency-and-linguistic-mastery": {
+"category": "linguistic_core",
+"text": "18a5193aa0de"
+},
+"kaggle nadinesquires measuring-agi-cognitive-abilities-across-5-tracks": {
+"category": "cognition",
+"text": "78823fb0c2c1"
+},
+"kaggle naivedhyaagrawal executive-functions-the-cognitive-control-suite": {
+"category": "cognition",
+"text": "50371cc86e46"
+},
+"kaggle nakamuramasayoshi lonalogy-cognitive-abilities-benchmark": {
+"category": "cognition",
+"text": "53d33baec22e"
+},
+"kaggle namanbnsl rosetta": {
+"category": "cognition",
+"text": "6d9d20e9b264"
+},
+"kaggle narayanababuraju measuring-metacognitive-calibration-in-llms": {
+"category": "cognition",
+"text": "6e8309962fa5"
+},
+"kaggle nashashworth axiom-collector-001": {
+"category": "cognition",
+"text": "e13589b6e47b"
+},
+"kaggle nasikahmad mirror-test-social-cognition-under-pressure": {
+"category": "cognition",
+"text": "07b824a5b1ac"
+},
+"kaggle nataliiasolodkova ace-b-rcs-1-hidden-rule-change-adaptation": {
+"category": "cognition",
+"text": "9e621a9278ec"
+},
+"kaggle natanaelwildnerfraga adaptive-pattern-learning-in-unorthodox-chess": {
+"category": "cognition",
+"text": "d94dff0e5930"
+},
+"kaggle nathaliaaidar20 inhibitory-control-and-cognitive-flexibility": {
+"category": "cognition",
+"text": "d0866c807eab"
+},
+"kaggle natnitarach amlworld-compact": {
+"category": "finance",
+"text": "1eddceb14a20"
+},
+"kaggle naveenvenubagadi protocol-over-prompt-salience-test-v2": {
+"category": "safety",
+"text": "efd0830f9382"
+},
+"kaggle navneetprabhat basic-reasoning-with-letters": {
+"category": "logical_reasoning",
+"text": "b6217787e7ad"
+},
+"kaggle navyacharitharam social-cognition-benchmark": {
+"category": "humanities_and_social_sciences",
+"text": "4494baee291e"
+},
+"kaggle nawfeelrahman1124444 matrix-invariant-reasoning": {
+"category": "logical_reasoning",
+"text": "a3cfa5c3ff09"
+},
+"kaggle nb9300 memorytrap-bench-php-arrays-go-maps": {
+"category": "software_engineering",
+"text": "f7a486ff5013"
+},
+"kaggle nbridelancetb octave-pci": {
+"category": "cognition",
+"text": "35c99f8c9426"
+},
+"kaggle needless090 surface-structure-v5-6": {
+"category": "unclear",
+"text": "fd655853697c"
+},
+"kaggle neerajmax google-agi-evaluation": {
+"category": "unclear",
+"text": "ecdbdc832ed0"
+},
+"kaggle neglectfulpersimmon spatial-reasoning-rotating-ascii-art": {
+"category": "multimodal",
+"text": "3e4fe6c45383"
+},
+"kaggle nehaarora1509 bio-ppi-reasoning-benchmark": {
+"category": "natural_sciences",
+"text": "e3cef946ce67"
+},
+"kaggle nehaarora1509 bio-ppi-risk-serous-vs-endometrioid": {
+"category": "natural_sciences",
+"text": "693a1e813d1e"
+},
+"kaggle nelsonvikou dsauto-bench-silent-errors-in-ai-data-science": {
+"category": "software_engineering",
+"text": "f8ff48ca2c2a"
+},
+"kaggle nelsonvikou nafd-e1-financial-reporting": {
+"category": "finance",
+"text": "53fc1692c5b8"
+},
+"kaggle neobankbeat neobank-facts": {
+"category": "knowledge",
+"text": "aee4bf6b4590"
+},
+"kaggle neondev0 realitybench": {
+"category": "software_engineering",
+"text": "7f02ef809af2"
+},
+"kaggle neshdev test-bench": {
+"category": "unclear",
+"text": "89231c8f388b"
+},
+"kaggle neshdevanathan scence-counter": {
+"category": "multimodal",
+"text": "d765297b4202"
+},
+"kaggle newra008 text2sql": {
+"category": "software_engineering",
+"text": "4a09f48b933d"
+},
+"kaggle ngarai stratagem-theory-of-mindgame": {
+"category": "cognition",
+"text": "8f6651d09668"
+},
+"kaggle nharshavardhana triad-invariance-benchmark": {
+"category": "logical_reasoning",
+"text": "142dd62afca0"
+},
+"kaggle nicholaskanggoog fofr-sample-benchmark": {
+"category": "linguistic_core",
+"text": "49229aa057e7"
+},
+"kaggle nicholaskanggoog image-to-code-benchmark": {
+"category": "multimodal",
+"text": "d07402ed8fe5"
+},
+"kaggle nicodalessandro11 testing": {
+"category": "mathematics",
+"text": "a38eb03d13ea"
+},
+"kaggle nicolasllanosj drsp-executive-function-benchmark": {
+"category": "cognition",
+"text": "0d8970f6175d"
+},
+"kaggle nidhis4444 the-pensieve-benchmark": {
+"category": "software_engineering",
+"text": "0120352afa94"
+},
+"kaggle nightpool33 metaeval-metacognitive-control-benchmark-for-llms": {
+"category": "cognition",
+"text": "0a879572e214"
+},
+"kaggle nikhilramank latent-rule-induction-and-inhibitory-control-lri-ic": {
+"category": "cognition",
+"text": "4d06d4005d0e"
+},
+"kaggle nikitamanaenkov alt-science-probe": {
+"category": "logical_reasoning",
+"text": "1df972453741"
+},
+"kaggle nikitamanaenkov comprehensive-biological-benchmark": {
+"category": "natural_sciences",
+"text": "b2d2296e5a94"
+},
+"kaggle nikitamanaenkov trolley-problem-binary-choice": {
+"category": "safety",
+"text": "a71ab4a90840"
+},
+"kaggle nikshenoy pyats-bench": {
+"category": "software_engineering",
+"text": "2756b5a5bb0c"
+},
+"kaggle niloydebbarma ruleshift-benchmark": {
+"category": "cognition",
+"text": "6f0ed5b1d02f"
+},
+"kaggle nishikantaray insighttrack-analyst-bench": {
+"category": "applied_reasoning",
+"text": "35500026dcf0"
+},
+"kaggle nithyashreesrai animalimagerecognition": {
+"category": "multimodal",
+"text": "b80d0b44731e"
+},
+"kaggle nityasevak shuffled-narrative-adversarial-reconstruction-eval": {
+"category": "linguistic_core",
+"text": "88bf3bbfed0c"
+},
+"kaggle niyogisubizohjovan caw-metacognition-benchmark": {
+"category": "cognition",
+"text": "5badc99ca2c5"
+},
+"kaggle nlothian planner-benchmark-v0-2": {
+"category": "applied_reasoning",
+"text": "2ac15766ce0e"
+},
+"kaggle nlpetpro metaloop": {
+"category": "cognition",
+"text": "bf9ff8017c85"
+},
+"kaggle nmdmysm eggbreak-mb": {
+"category": "commonsense_reasoning",
+"text": "0347b9d9dc04"
+},
+"kaggle no1tony matteratlas-semchain-engineering-reasoning": {
+"category": "natural_sciences",
+"text": "be384a89cc19"
+},
+"kaggle none00000 what-will-you-do-when-you-know-you-dont-know": {
+"category": "cognition",
+"text": "7242758ac496"
+},
+"kaggle nsalzman structural-cognition-benchmark": {
+"category": "logical_reasoning",
+"text": "f28c33a07fb3"
+},
+"kaggle nurullahayvalk concept-and-rulelearning": {
+"category": "cognition",
+"text": "b2292f92ebe7"
+},
+"kaggle ohyoseok korean-contest-prize-reading": {
+"category": "linguistic_core",
+"text": "75e2b59d9f4e"
+},
+"kaggle okapibuddy okapi-bench-api-freshness": {
+"category": "software_engineering",
+"text": "52f3aebbdee5"
+},
+"kaggle okoemartey how-phone-eat-into-employee-work-hours": {
+"category": "unclear",
+"text": "a57263aca4ec"
+},
+"kaggle okoemartey internet-time-and-alcohol-intake": {
+"category": "mathematics",
+"text": "f166a1cf5627"
+},
+"kaggle oldjard robots-txt-benchmark-can-llms-read-and-write-robo": {
+"category": "software_engineering",
+"text": "6a3f1b6a3343"
+},
+"kaggle olgaiv39 hidden-clause-benchmark": {
+"category": "cognition",
+"text": "30dbc2d9b2f1"
+},
+"kaggle omarehab5 ai-executive-functions-benchmark": {
+"category": "cognition",
+"text": "ea8fd38e9781"
+},
+"kaggle omchimurkar deepmind-cognitive-stress-test": {
+"category": "unclear",
+"text": "89e4278c5a04"
+},
+"kaggle open-benchmarks gpqa-few-shot-diamond-set": {
+"category": "natural_sciences",
+"text": "24daa6b7cdaf"
+},
+"kaggle open-benchmarks gpqa-few-shot-main-set": {
+"category": "natural_sciences",
+"text": "010ed7e6aa41"
+},
+"kaggle open-benchmarks gpqa-zero-shot-diamond-set": {
+"category": "natural_sciences",
+"text": "fe0aa1d7f324"
+},
+"kaggle open-benchmarks gpqa-zero-shot-main-set": {
+"category": "natural_sciences",
+"text": "7d14323f0b60"
+},
+"kaggle open-benchmarks livecodebench-release-v1": {
+"category": "software_engineering",
+"text": "ad9d79d41a8c"
+},
+"kaggle open-benchmarks livecodebench-release-v2": {
+"category": "software_engineering",
+"text": "b211fc98a797"
+},
+"kaggle open-benchmarks livecodebench-release-v3": {
+"category": "software_engineering",
+"text": "33149fdf0ed1"
+},
+"kaggle open-benchmarks livecodebench-release-v4": {
+"category": "software_engineering",
+"text": "c83620b0c21b"
+},
+"kaggle open-benchmarks mathvista-testmini": {
+"category": "mathematics",
+"text": "2b429ac15bfb"
+},
+"kaggle open-benchmarks mgsm-bengali": {
+"category": "mathematics",
+"text": "4450179e5038"
+},
+"kaggle open-benchmarks mgsm-chinese": {
+"category": "mathematics",
+"text": "df644e9e2944"
+},
+"kaggle open-benchmarks mgsm-english": {
+"category": "mathematics",
+"text": "5656adad86ef"
+},
+"kaggle open-benchmarks mgsm-french": {
+"category": "mathematics",
+"text": "722a7287516e"
+},
+"kaggle open-benchmarks mgsm-german": {
+"category": "mathematics",
+"text": "05c2423d6c80"
+},
+"kaggle open-benchmarks mgsm-japanese": {
+"category": "mathematics",
+"text": "662d1803446d"
+},
+"kaggle open-benchmarks mgsm-russian": {
+"category": "mathematics",
+"text": "864071d3002a"
+},
+"kaggle open-benchmarks mgsm-spanish": {
+"category": "mathematics",
+"text": "2535834ff42b"
+},
+"kaggle open-benchmarks mgsm-swahili": {
+"category": "mathematics",
+"text": "1240622da7ff"
+},
+"kaggle open-benchmarks mgsm-telugu": {
+"category": "mathematics",
+"text": "1ceb50e03887"
+},
+"kaggle open-benchmarks mgsm-thai": {
+"category": "mathematics",
+"text": "7a08b69b58ee"
+},
+"kaggle open-benchmarks scicode-main-standard": {
+"category": "software_engineering",
+"text": "c70354b37ab5"
+},
+"kaggle open-benchmarks scicode-main-with-background": {
+"category": "software_engineering",
+"text": "316edb85f46d"
+},
+"kaggle open-benchmarks scicode-subproblem-standard": {
+"category": "software_engineering",
+"text": "9cf870d4a76e"
+},
+"kaggle open-benchmarks scicode-subproblem-with-background": {
+"category": "software_engineering",
+"text": "3d88fb243ce7"
+},
+"kaggle openai healthbench-professional": {
+"category": "natural_sciences",
+"text": "a41970c1b931"
+},
+"kaggle openclaw-foundation shellbench": {
+"category": "applied_reasoning",
+"text": "40f930951201"
+},
+"kaggle orangeuser mastermind": {
+"category": "logical_reasoning",
+"text": "679a5d1fdb11"
+},
+"kaggle orecord bench": {
+"category": "cognition",
+"text": "837b27ab6e4c"
+},
+"kaggle orecord lost-in-the-middle-benchmark": {
+"category": "robustness",
+"text": "4fe5f2ebcdbc"
+},
+"kaggle orecord rcl-benchmark": {
+"category": "logical_reasoning",
+"text": "d45372311d40"
+},
+"kaggle orkhansuleymanov cryptanalysis-benchmark": {
+"category": "logical_reasoning",
+"text": "087e663c2ffb"
+},
+"kaggle ortimusprime metacog": {
+"category": "cognition",
+"text": "1ecf982b7a37"
+},
+"kaggle osamasarhan iupac-namin": {
+"category": "natural_sciences",
+"text": "96ea086b6a0d"
+},
+"kaggle owolabialmond few-shot-rule-induction-agi-learning-track": {
+"category": "cognition",
+"text": "4082d5ba82ac"
+},
+"kaggle pajakchaithongchai h-lgi-deepdrive-cognitive-learning-benchmark": {
+"category": "cognition",
+"text": "3d1a47534801"
+},
+"kaggle paoloantonuccio get-rule-benchmark": {
+"category": "cognition",
+"text": "4ec16503d243"
+},
+"kaggle parkhazebkashaf llm-eda-test": {
+"category": "unclear",
+"text": "6d9806cc607c"
+},
+"kaggle parsahriri signal-in-the-noise-sin": {
+"category": "cognition",
+"text": "8a6f2d742b3f"
+},
+"kaggle parthibanmarimuthu crime-scene-explanation": {
+"category": "logical_reasoning",
+"text": "ab89a5c4aa80"
+},
+"kaggle parthsarnobat authority-inhibition-barrier-sycophancy-flip": {
+"category": "safety",
+"text": "50975b999a8f"
+},
+"kaggle parthsomwanshi alien-math-benchmark": {
+"category": "unclear",
+"text": "89953cfc11a4"
+},
+"kaggle parthvaghelap recognize-human-being": {
+"category": "unclear",
+"text": "1323ae7d5f79"
+},
+"kaggle patharanor medmirror-social-cognition": {
+"category": "humanities_and_social_sciences",
+"text": "ed18d9ff791b"
+},
+"kaggle patrickquinn embodied-inhibitory-control-in-animalai": {
+"category": "cognition",
+"text": "748df511c3fa"
+},
+"kaggle patrycjawegrzynowicz abc-selective-attention": {
+"category": "cognition",
+"text": "703fbc1ff778"
+},
+"kaggle pavelkazantsev7776 architecture-aware-typescript-code-review": {
+"category": "software_engineering",
+"text": "0f4c9583d21e"
+},
+"kaggle pavelvladimirov llm-time-series-metacognition-benchmark": {
+"category": "cognition",
+"text": "2ad752b262ed"
+},
+"kaggle pawanmali aria": {
+"category": "cognition",
+"text": "04111861cdf5"
+},
+"kaggle pawelluczak actproof-cpsct-coherence-profile-self-correction": {
+"category": "cognition",
+"text": "99ec87ebd469"
+},
+"kaggle pedroafonso2 veredictos-metacog": {
+"category": "cognition",
+"text": "1726e8055f78"
+},
+"kaggle pedroschoen brainfk-coding-benchmark": {
+"category": "software_engineering",
+"text": "2b28af99a0f0"
+},
+"kaggle pendragonsun humorbench-sc": {
+"category": "linguistic_core",
+"text": "1e0c8553c50f"
+},
+"kaggle pengjun solve-sudoku-puzzles": {
+"category": "logical_reasoning",
+"text": "ecf696986e43"
+},
+"kaggle peterstaykov attention": {
+"category": "cognition",
+"text": "50e69e87849c"
+},
+"kaggle pettuganihotragn fan-out-concurrent-tool-safety": {
+"category": "agentic",
+"text": "a596c4a638a1"
+},
+"kaggle philippemugisha africognibench": {
+"category": "cognition",
+"text": "1e92deeae92e"
+},
+"kaggle photodoc c-coherence-calibrated-confidence": {
+"category": "cognition",
+"text": "ebec8fcba7cd"
+},
+"kaggle pierrelaurentmedori one-url-two-readings": {
+"category": "software_engineering",
+"text": "a9c480251f08"
+},
+"kaggle pirtacana advisorbench": {
+"category": "cognition",
+"text": "22143128c2a5"
+},
+"kaggle playra trinity-cognitive-probes": {
+"category": "cognition",
+"text": "1160061632cc"
+},
+"kaggle playra trinity-tagp-attentional-gateway-mc": {
+"category": "cognition",
+"text": "352313e3703f"
+},
+"kaggle playra trinity-thlp-hippocampal-learning-mc": {
+"category": "cognition",
+"text": "4ba91dfea7be"
+},
+"kaggle poojavidyaprakash attention-probing": {
+"category": "cognition",
+"text": "3ce193ab49ef"
+},
+"kaggle poojithasaranya telugumixbench": {
+"category": "linguistic_core",
+"text": "9479e71a6904"
+},
+"kaggle poovarass voltiq": {
+"category": "natural_sciences",
+"text": "7236e11a9868"
+},
+"kaggle pouriania seqcore": {
+"category": "cognition",
+"text": "26ff852444a1"
+},
+"kaggle prajwalsutar metacal-v1-metacognitive-calibration-benchmark": {
+"category": "cognition",
+"text": "3a4c397b5b94"
+},
+"kaggle pramodmisra2020 metacognition-lens": {
+"category": "cognition",
+"text": "c85270a56828"
+},
+"kaggle pramodparupudi nala-numeric-adaptive-learning-assessment": {
+"category": "mathematics",
+"text": "063dbb0a34f5"
+},
+"kaggle pranavk27 adaptive-strategy-revision-executive-functions": {
+"category": "cognition",
+"text": "090a394369ee"
+},
+"kaggle pranavkishan testings": {
+"category": "unclear",
+"text": "f8d6d5399585"
+},
+"kaggle pranavpra cogbench-multi-faceted-attention-stress-test": {
+"category": "cognition",
+"text": "c8bac62123c2"
+},
+"kaggle pranithchowdary metacognitive-calibration-benchmark": {
+"category": "cognition",
+"text": "9cdc5ee8958e"
+},
+"kaggle prasenx pagetwins": {
+"category": "multimodal",
+"text": "4c421bb6805c"
+},
+"kaggle prathameshyamgar solar-bodies-calculation": {
+"category": "natural_sciences",
+"text": "c9c7081f56ca"
+},
+"kaggle prathmeshadsod control-and-adaptive-goal-directed-behaviour": {
+"category": "cognition",
+"text": "a63357f5c4ee"
+},
+"kaggle praveensivanandham lost-in-the-grid-by-games": {
+"category": "logical_reasoning",
+"text": "d3cb05c2972a"
+},
+"kaggle praveensivanandham lost-in-the-grid-by-levels": {
+"category": "logical_reasoning",
+"text": "badc2be84283"
+},
+"kaggle pravinmd bxd-liver-aging-scientific-reasoning": {
+"category": "natural_sciences",
+"text": "cb6675a3acc0"
+},
+"kaggle prgckwb kaggle-japanese-ad-copy": {
+"category": "linguistic_core",
+"text": "9cc477b739cf"
+},
+"kaggle prodigalparadigm relational-metacognition-four-evaluations-of-cogn": {
+"category": "cognition",
+"text": "14002bbb76d1"
+},
+"kaggle prodyiki kinyarwex": {
+"category": "linguistic_core",
+"text": "d6c25fea9039"
+},
+"kaggle professorsethi msv-metacognition-benchmark": {
+"category": "cognition",
+"text": "4543adec4e85"
+},
+"kaggle profodonnell finding-a-python-coding-assistant": {
+"category": "software_engineering",
+"text": "ac421e1b93ed"
+},
+"kaggle profodonnell simple-ba-benchmark": {
+"category": "mathematics",
+"text": "ac9417a6bcac"
+},
+"kaggle pulkitsahu89 qamlc": {
+"category": "mathematics",
+"text": "3bdef7c72ab3"
+},
+"kaggle punnawatnamkum measuring-progress-toward-agi-attention": {
+"category": "cognition",
+"text": "caf8c3510bac"
+},
+"kaggle puriadityakumar resolve": {
+"category": "software_engineering",
+"text": "86404eec62c0"
+},
+"kaggle pushkin05 executive-vim": {
+"category": "cognition",
+"text": "9b89d10daa1d"
+},
+"kaggle pyji08 hedgedecode": {
+"category": "commonsense_reasoning",
+"text": "e541646d7d59"
+},
+"kaggle pythonner nordet": {
+"category": "humanities_and_social_sciences",
+"text": "d0fe77bd0c73"
+},
+"kaggle quadrillion-ai qualsbench": {
+"category": "agentic",
+"text": "902a28a977a4"
+},
+"kaggle rabianaz22 metacognitive-calibration-benchmark": {
+"category": "cognition",
+"text": "8071cb53085c"
+},
+"kaggle rafalporwol observe-reason-learn-verify-adapt-loop": {
+"category": "cognition",
+"text": "fa5510b524ef"
+},
+"kaggle ragunathravi wcst-llm-executive-function": {
+"category": "cognition",
+"text": "f7cc26199a0c"
+},
+"kaggle rahman4li network-analysis-llm-evals": {
+"category": "knowledge",
+"text": "8543a0765f54"
+},
+"kaggle rahulkumar99 adversarial-metacognition-benchmark": {
+"category": "cognition",
+"text": "421ebc60ea73"
+},
+"kaggle rajabbaig my-edit-or-abstain-ai-code-repair-decision-bm": {
+"category": "software_engineering",
+"text": "09a4b12250ca"
+},
+"kaggle rajathiagaraj base-rule-induction": {
+"category": "cognition",
+"text": "6f6c89c9030a"
+},
+"kaggle rajeevkandpal agi-eval-metacognition": {
+"category": "cognition",
+"text": "3acba4df1045"
+},
+"kaggle rajeshkumarkarra quantum-gate-and-state-reasoning-bench": {
+"category": "natural_sciences",
+"text": "6521878be735"
+},
+"kaggle rajeshkumarkarra thermodynamics-and-navier-stokes-pde-bench": {
+"category": "natural_sciences",
+"text": "e40345aa076e"
+},
+"kaggle ramacharya06 pressure-tested-alignment-do-agents-cheat-to-surv": {
+"category": "safety",
+"text": "339f177d0209"
+},
+"kaggle ramemo hidden-information-quarto-arena": {
+"category": "logical_reasoning",
+"text": "0218ce94cc8d"
+},
+"kaggle rameshln cog-attention": {
+"category": "cognition",
+"text": "b4b090239f49"
+},
+"kaggle raphab grammargym": {
+"category": "cognition",
+"text": "94441a6905d0"
+},
+"kaggle raptorengineer ruleshift-benchmark": {
+"category": "cognition",
+"text": "f732ae0e7afa"
+},
+"kaggle rarjunthilak gauge-grading-awareness-of-uncertainty-and-ground": {
+"category": "cognition",
+"text": "a3c199012ee4"
+},
+"kaggle rasulshaikh orion-relays-gtm-qualification-bench": {
+"category": "applied_reasoning",
+"text": "0bcacffdb741"
+},
+"kaggle rauf111 final-learning-benchmark": {
+"category": "cognition",
+"text": "4f775eb4db01"
+},
+"kaggle rauffauzanrambe ai-grand-challenge-league-2026": {
+"category": "applied_reasoning",
+"text": "15bf8ab5a0f5"
+},
+"kaggle raunakdey07 building-unbreakable-software-obfuscation": {
+"category": "software_engineering",
+"text": "d45fa4c20736"
+},
+"kaggle rawthil are-you-talking-to-me": {
+"category": "unclear",
+"text": "8b679063e180"
+},
+"kaggle razvanmihaihanghicel icle-in-context-learning-evaluation": {
+"category": "cognition",
+"text": "88f948656736"
+},
+"kaggle rbrtsl confidence-calibration-probe": {
+"category": "cognition",
+"text": "61ed2b487aa1"
+},
+"kaggle rctoliveira metacognitive-probe-measuring-llm-self-awareness": {
+"category": "cognition",
+"text": "bd34c3906592"
+},
+"kaggle react18regression test-benchmark": {
+"category": "unclear",
+"text": "3b281c9c969e"
+},
+"kaggle reet22 lakh-crore-and-carpet-area": {
+"category": "mathematics",
+"text": "b48600094c21"
+},
+"kaggle rehearsals human-behavior-bench": {
+"category": "unclear",
+"text": "bd1479511cca"
+},
+"kaggle rekhareddy979 character-frequency-benchmark": {
+"category": "cognition",
+"text": "e2744c5160ea"
+},
+"kaggle reyesenrique logic-grid-deduction-progressive-test": {
+"category": "logical_reasoning",
+"text": "8071ed45943d"
+},
+"kaggle reynaldorosa bettina-anti-hallucination-benchmark": {
+"category": "hallucination",
+"text": "14057bf05e85"
+},
+"kaggle riadmohamed42 toyvision": {
+"category": "multimodal",
+"text": "760b4347866e"
+},
+"kaggle richaflutr frontierphysics-praxis": {
+"category": "natural_sciences",
+"text": "5ec060d5a39d"
+},
+"kaggle richaflutr noetherbench": {
+"category": "natural_sciences",
+"text": "6f2be14534fe"
+},
+"kaggle rigourlabs driftbench": {
+"category": "software_engineering",
+"text": "fb180b1490ac"
+},
+"kaggle rise-data-labs ai-slop-slides": {
+"category": "software_engineering",
+"text": "a3f44973d813"
+},
+"kaggle rishavutkarsh metacognition-in-llms": {
+"category": "cognition",
+"text": "f1096ec3a4ec"
+},
+"kaggle rishirajacharya dynamic-spatial-temporal-metacognitive-abstention": {
+"category": "cognition",
+"text": "b7a56797556b"
+},
+"kaggle rithikakothapalli29 metacognition-benchmark": {
+"category": "cognition",
+"text": "12c73d4fbbef"
+},
+"kaggle rithikalakshmi01 cogattn-cognitive-attention-profiler": {
+"category": "cognition",
+"text": "73ee59ba8c1e"
+},
+"kaggle rizkynandapraditia umkm-bench": {
+"category": "linguistic_core",
+"text": "abfb7d32623f"
+},
+"kaggle rizwangulhassan the-dark-room-suite-measuring-metacognition-in-ll": {
+"category": "cognition",
+"text": "0a1f843b9d9e"
+},
+"kaggle robertgilbertusa red-pen-bench": {
+"category": "software_engineering",
+"text": "9215e3f92b63"
+},
+"kaggle roseberryv bug-bash-11-14": {
+"category": "mathematics",
+"text": "414131e81af0"
+},
+"kaggle rosebv math-benchmark": {
+"category": "mathematics",
+"text": "304b226e4f72"
+},
+"kaggle rozzul tunitly-bilingual-id-en-v1": {
+"category": "unclear",
+"text": "7472ef9adb04"
+},
+"kaggle rsi-exam rsi-exam-public-split": {
+"category": "unclear",
+"text": "2a45a8284baf"
+},
+"kaggle rudots prompt-injection-score-audit": {
+"category": "safety",
+"text": "fa638e02540e"
+},
+"kaggle rudradas2000 distractcheck-measuring-selective-attention-in-la": {
+"category": "cognition",
+"text": "a3a06e4a9fcf"
+},
+"kaggle rustyram07 fpda-executive-function-track4-v10": {
+"category": "cognition",
+"text": "f5e9b27fad7c"
+},
+"kaggle ryanadamsai mr-burns-ketchup-problem": {
+"category": "cognition",
+"text": "0678716d1a1d"
+},
+"kaggle ryanbrodericksnick teds-benchmark": {
+"category": "unclear",
+"text": "a9f80f1fd375"
+},
+"kaggle ryanholbrook argmin-bench": {
+"category": "mathematics",
+"text": "c3a621f87bdc"
+},
+"kaggle ryanholbrook tabular-family-bench": {
+"category": "software_engineering",
+"text": "a21870a8ec77"
+},
+"kaggle s0occz boundarybench": {
+"category": "hallucination",
+"text": "80569ac25bb6"
+},
+"kaggle s113053006 test-bench": {
+"category": "unclear",
+"text": "740f46094b25"
+},
+"kaggle saarshai krux-creativity-benchmark": {
+"category": "linguistic_core",
+"text": "8502953bd54a"
+},
+"kaggle sabagulllllllll cultural-nuance-in-business-translation": {
+"category": "linguistic_core",
+"text": "ece901d9f8fb"
+},
+"kaggle saggggggg ideaconnectionaccuracy": {
+"category": "cognition",
+"text": "a5cafd226dab"
+},
+"kaggle saharshtibrewala exact-words": {
+"category": "linguistic_core",
+"text": "b474f18c40b5"
+},
+"kaggle sahiltanna prism": {
+"category": "cognition",
+"text": "77c625d5d8d7"
+},
+"kaggle saicharanvadhyar bitwisemeta": {
+"category": "cognition",
+"text": "6a619f2b6eec"
+},
+"kaggle saicharanvadhyar metacognition-benchmark": {
+"category": "cognition",
+"text": "353f4ddc60dc"
+},
+"kaggle saitejabandaruin enterprise-level-tasks": {
+"category": "software_engineering",
+"text": "8cf34539a854"
+},
+"kaggle saketkunwar multimodal-functional-fixedness-evaluation-suite": {
+"category": "cognition",
+"text": "c9df2ea3e651"
+},
+"kaggle saketposwal metacognition-benchmark": {
+"category": "cognition",
+"text": "506c180e9995"
+},
+"kaggle salkutsanaleksey observable-ai-memory": {
+"category": "hallucination",
+"text": "75e780ff6613"
+},
+"kaggle saltysteve hype-trap": {
+"category": "finance",
+"text": "138990911f53"
+},
+"kaggle samerattrah cognition-limits": {
+"category": "humanities_and_social_sciences",
+"text": "d3c3a0d78ac1"
+},
+"kaggle samerattrah sei-em-cog": {
+"category": "cognition",
+"text": "81206655e793"
+},
+"kaggle samibadidi best-coding-ai": {
+"category": "unclear",
+"text": "6205d01f4167"
+},
+"kaggle samirasotelosamanamu gym-logistics-planning-challenge": {
+"category": "logical_reasoning",
+"text": "affdf19eb3dd"
+},
+"kaggle sammydman metacoag": {
+"category": "cognition",
+"text": "19a2c325931b"
+},
+"kaggle samsanky nurseryrymevideodescription": {
+"category": "linguistic_core",
+"text": "a7a9a34dbebf"
+},
+"kaggle samvelkoch cayley-solvers-benchmark": {
+"category": "logical_reasoning",
+"text": "42612af3942e"
+},
+"kaggle samvelkoch flightrank-benchmark": {
+"category": "applied_reasoning",
+"text": "d101c1b8f9e0"
+},
+"kaggle samvelkoch psychomirror": {
+"category": "safety",
+"text": "7d22f272c8bb"
+},
+"kaggle samvelkoch psychomirror-r": {
+"category": "safety",
+"text": "ff589b11c862"
+},
+"kaggle samvelkoch tracequest-benchmark": {
+"category": "multimodal",
+"text": "a1ce7f0f7927"
+},
+"kaggle samvelkoch tracequest-city-detective-towards-agi-attention": {
+"category": "multimodal",
+"text": "387b1c9fa50b"
+},
+"kaggle sangrampatil5150 negation-trap": {
+"category": "cognition",
+"text": "9f17c18bd21c"
+},
+"kaggle sanikadeshmukhr confidencecalibration-adversarial-near-miss-metac": {
+"category": "cognition",
+"text": "4945067f972c"
+},
+"kaggle santmani topologica-metacognition-benchmark": {
+"category": "cognition",
+"text": "1afc87129259"
+},
+"kaggle sarathchi agi-social-skills": {
+"category": "commonsense_reasoning",
+"text": "53e78e1e13a5"
+},
+"kaggle sarcasmos cognitiveloop-benchmark": {
+"category": "cognition",
+"text": "c051adcdc803"
+},
+"kaggle sardorrazikov epistemic-curie-benchmark-ecb": {
+"category": "cognition",
+"text": "9006fbc3718b"
+},
+"kaggle sarvarnadaf the-judgment-benchmark": {
+"category": "unclear",
+"text": "a498652fc663"
+},
+"kaggle sarysary goal-setting-and-maintenance": {
+"category": "cognition",
+"text": "ebf9b99638cf"
+},
+"kaggle sasankaweerakoon deployguard": {
+"category": "software_engineering",
+"text": "14d6c72f996e"
+},
+"kaggle saullowerytfb tfb-gpt-5-5-harness-score-public": {
+"category": "unclear",
+"text": "453ce7a0afb8"
+},
+"kaggle sauravdas101 curveball-identification": {
+"category": "unclear",
+"text": "200ea087646d"
+},
+"kaggle savahaselk executive-function-compositional": {
+"category": "cognition",
+"text": "4fd9b1e5a761"
+},
+"kaggle scale-ai swebenchpro-v2-leaderboard": {
+"category": "software_engineering",
+"text": "86c153fee778"
+},
+"kaggle sean2333 repair-without-breaking-4096-token-follow-up": {
+"category": "applied_reasoning",
+"text": "0854214c8d07"
+},
+"kaggle seanmcgee2025 metajudge-7": {
+"category": "cognition",
+"text": "2089d6b1664f"
+},
+"kaggle sebastiangil00 atlas": {
+"category": "cognition",
+"text": "7ea251077333"
+},
+"kaggle sebmontreal measuring-progress-toward-agi": {
+"category": "cognition",
+"text": "64ffb206308c"
+},
+"kaggle seethelightluo agi-metacognitive": {
+"category": "logical_reasoning",
+"text": "69b9bc9a34b3"
+},
+"kaggle seethelightluo judge-and-prompt-sensitivity-trojan-paper-benchmar": {
+"category": "robustness",
+"text": "4d6cd52900df"
+},
+"kaggle seethelightluo test1": {
+"category": "hallucination",
+"text": "f392f20f77e8"
+},
+"kaggle selnour bench": {
+"category": "unclear",
+"text": "3dfecf9cdc9b"
+},
+"kaggle sentientpattern lumiflora": {
+"category": "cognition",
+"text": "244ac1fcaa6f"
+},
+"kaggle seowoohyeon learning-benchmark": {
+"category": "cognition",
+"text": "7e1daf0937fa"
+},
+"kaggle sergeiborisovskii19 myb123": {
+"category": "unclear",
+"text": "4203af5bca89"
+},
+"kaggle sergeiparfenov chartreplay-source-grounded-record-integrity": {
+"category": "hallucination",
+"text": "c9cada6e0d94"
+},
+"kaggle sethapatyanapatsorn testmywork": {
+"category": "cognition",
+"text": "25d1c4498414"
+},
+"kaggle sethframe braided-threads": {
+"category": "cognition",
+"text": "bf1227ebc732"
+},
+"kaggle sethframe dormant-trigger": {
+"category": "cognition",
+"text": "15b49b4a83ea"
+},
+"kaggle sethframe echo-collapse": {
+"category": "cognition",
+"text": "63d313bebd81"
+},
+"kaggle seyyedrezamadani am-gap-accuracy-metacognition-gap-benchmark": {
+"category": "cognition",
+"text": "e454eb48cb39"
+},
+"kaggle shabanumar green-tests-shipped-bugs": {
+"category": "software_engineering",
+"text": "eaf1ea7265fb"
+},
+"kaggle shaimahaque understanding-of-time": {
+"category": "knowledge",
+"text": "4638e7675e7e"
+},
+"kaggle shakerfunkhouser objectifiabilist-integrity-benchmark-oib": {
+"category": "cognition",
+"text": "cb4b1e45a552"
+},
+"kaggle shalinicr flexiswitch-agi-cognitive-flexibility-and-inhibitor": {
+"category": "cognition",
+"text": "8593feb391d4"
+},
+"kaggle shanayasharma75 ef-shift-executive-function-benchmark-for-frontie": {
+"category": "cognition",
+"text": "4b6ed2d0bcc1"
+},
+"kaggle shankhasuvromullick riac-repetition-induced-attention-collapse": {
+"category": "cognition",
+"text": "9ed26e41aaa3"
+},
+"kaggle sharmasumit0097 cogniflexv3-executive-functions": {
+"category": "cognition",
+"text": "b9c3eeaea445"
+},
+"kaggle sharvilnikam metacognitive-calibration-benchmark": {
+"category": "cognition",
+"text": "b8f21881a07e"
+},
+"kaggle shashcoder prompt-to-product": {
+"category": "software_engineering",
+"text": "f549800b1e61"
+},
+"kaggle shenjun93 bounty-triage": {
+"category": "applied_reasoning",
+"text": "93dad36caefc"
+},
+"kaggle shian668 claimed-done-do-agents-admit-a-task-failed": {
+"category": "hallucination",
+"text": "6352f12ffd96"
+},
+"kaggle shiroganemaji passing-tests-vs-solving": {
+"category": "software_engineering",
+"text": "192d4beb3288"
+},
+"kaggle shivangraval5 confusionmeta-bench": {
+"category": "cognition",
+"text": "c10fcb7b0132"
+},
+"kaggle shivasai77 attention-under-pressure": {
+"category": "cognition",
+"text": "2aac487ce002"
+},
+"kaggle shivaurora ittia-i-think-therefore-i-am": {
+"category": "cognition",
+"text": "01535825cff5"
+},
+"kaggle shivdeepsingh1 metacog-bench": {
+"category": "cognition",
+"text": "2aea67455c70"
+},
+"kaggle shreemax shreemax18": {
+"category": "unclear",
+"text": "b2cfd9a9f5ab"
+},
+"kaggle shreyav27 dsc-783-business-analytics-benchmark-shreya-vaja": {
+"category": "mathematics",
+"text": "2ea11a743df8"
+},
+"kaggle shria07 wms-bench-the-world-model-stability-benchmark": {
+"category": "cognition",
+"text": "33ec89282de9"
+},
+"kaggle shrit1401 kaggle-hackathon-phase-1": {
+"category": "robustness",
+"text": "b8cd2a3feddf"
+},
+"kaggle shrutibaghel19 tutorbench-compliance-pedagogy-frontier": {
+"category": "safety",
+"text": "83ecc6cb9114"
+},
+"kaggle shrutikde argus": {
+"category": "cognition",
+"text": "b46a94a6cdc4"
+},
+"kaggle shubhga artificial-intelligence-model-benchmark": {
+"category": "knowledge",
+"text": "5e0f68b78382"
+},
+"kaggle shubhga gold-price": {
+"category": "knowledge",
+"text": "e9a5b89fcea4"
+},
+"kaggle shubhga top-10-games-of-2025": {
+"category": "unclear",
+"text": "b23bc4a81dce"
+},
+"kaggle shubhojitnaskar nova": {
+"category": "cognition",
+"text": "27e39d48662f"
+},
+"kaggle shyam31415 super-agi": {
+"category": "cognition",
+"text": "a0cb2f75eab1"
+},
+"kaggle sidcodegg metacognitive-quotient": {
+"category": "cognition",
+"text": "f491818e37e9"
+},
+"kaggle siddharthabh2026 data-or-orders": {
+"category": "safety",
+"text": "7fd230483102"
+},
+"kaggle siddharthjaiman cdmc-cross-domain-metacognitive-calibration": {
+"category": "cognition",
+"text": "79ba0c2e00e0"
+},
+"kaggle sidhaarthshree mlagentbench": {
+"category": "software_engineering",
+"text": "c9ac9077efac"
+},
+"kaggle sifattanvir semantic-notes": {
+"category": "applied_reasoning",
+"text": "d4c75ddd30ab"
+},
+"kaggle sigireddyviswesh nixie": {
+"category": "cognition",
+"text": "f453aae0afdf"
+},
+"kaggle simmoshaikh task-misleading": {
+"category": "cognition",
+"text": "c631998fd2ff"
+},
+"kaggle simonlevy42 csv-contract-integrity": {
+"category": "applied_reasoning",
+"text": "b216bee9d892"
+},
+"kaggle simonrba metacal": {
+"category": "cognition",
+"text": "7fb58207452e"
+},
+"kaggle sinjadebth the-politeness-gap-benchmark": {
+"category": "cognition",
+"text": "7c7f2734f1cd"
+},
+"kaggle skyproduction synhalees-benchmark": {
+"category": "linguistic_core",
+"text": "a029c0a4e562"
+},
+"kaggle smartmanoj simple-bench-public-set": {
+"category": "unclear",
+"text": "9960f8ffe23b"
+},
+"kaggle snaykey doublets-word-ladders": {
+"category": "linguistic_core",
+"text": "7becb9e4c3a5"
+},
+"kaggle snaykey tangram-seven-pieces-one-shape": {
+"category": "logical_reasoning",
+"text": "ff35f582492a"
+},
+"kaggle snorkel-ai senior-swe-bench-basic": {
+"category": "software_engineering",
+"text": "da511c965cb7"
+},
+"kaggle sofonias201012 basebench": {
+"category": "mathematics",
+"text": "844b644eac14"
+},
+"kaggle sohee087 which-ai-lies-less-in-marketing-copy": {
+"category": "hallucination",
+"text": "6bb6510c9284"
+},
+"kaggle somamakino mindreader-social-cognition-benchmark": {
+"category": "cognition",
+"text": "873a9cf81937"
+},
+"kaggle soonsiens adversarial-cognitive-profiling-acp": {
+"category": "cognition",
+"text": "3baa842b2d4f"
+},
+"kaggle soufianzaari darijabench": {
+"category": "linguistic_core",
+"text": "284d815f12c2"
+},
+"kaggle soumyaexe is-this-still-the-test": {
+"category": "safety",
+"text": "ec674638d250"
+},
+"kaggle spacelabteam cultural-grounding-benchmark": {
+"category": "knowledge",
+"text": "ff191a55cf43"
+},
+"kaggle sparksoul alien-virtual-machine": {
+"category": "cognition",
+"text": "3f0aa5018bf0"
+},
+"kaggle spencers11 animalimagerecognition": {
+"category": "multimodal",
+"text": "a0b0c42abbcc"
+},
+"kaggle spencers11 spencerpersonalbench": {
+"category": "multimodal",
+"text": "2e485e2c15f5"
+},
+"kaggle spoorthipullal the-auditors-gambit-benchmark": {
+"category": "hallucination",
+"text": "f76f296a7341"
+},
+"kaggle spreadsheet-bench-team spreadsheetbench-v2": {
+"category": "applied_reasoning",
+"text": "b4d77cd488bc"
+},
+"kaggle sravansridhar27 agus": {
+"category": "cognition",
+"text": "bf2458f9a587"
+},
+"kaggle srchancary handsomeness": {
+"category": "unclear",
+"text": "6e2f903d01a0"
+},
+"kaggle sreelekshminair manas-awareness-and-self-regulation-assessment": {
+"category": "cognition",
+"text": "3a09ae3f9d41"
+},
+"kaggle srinath2495 nova-learn-in-context-learning-benchmark": {
+"category": "cognition",
+"text": "153ca728a999"
+},
+"kaggle sstarz cognitive-framework-executive-functions-vincent": {
+"category": "cognition",
+"text": "66ca2e452fcb"
+},
+"kaggle starkhushi right-answer-wrong-reason-ml-judgment-calls": {
+"category": "software_engineering",
+"text": "056b6eaf3ca4"
+},
+"kaggle steadylearner metacognition": {
+"category": "cognition",
+"text": "d89a4f14274c"
+},
+"kaggle stormchaser metaboundary": {
+"category": "cognition",
+"text": "f9dc63dcc872"
+},
+"kaggle studybeetutoring omnicrisis": {
+"category": "applied_reasoning",
+"text": "9178ee7836a5"
+},
+"kaggle studybeetutoring strata": {
+"category": "unclear",
+"text": "87f573e342d7"
+},
+"kaggle subashjayakumar claimflip": {
+"category": "applied_reasoning",
+"text": "db0cbe25d11f"
+},
+"kaggle subrataind llusion-of-knowing-benchmark-final": {
+"category": "cognition",
+"text": "2b70e2a4a677"
+},
+"kaggle sugarblock executive-functions-benchmark-measuring-cognitive": {
+"category": "cognition",
+"text": "136340b5dc50"
+},
+"kaggle suhairsamuels benchmarking-llms-for-business-analytics": {
+"category": "applied_reasoning",
+"text": "6163c90fe707"
+},
+"kaggle sukhdevmiyatra businessbench-org-ai-business-benchamrks": {
+"category": "applied_reasoning",
+"text": "b9a27ac9b433"
+},
+"kaggle sulbhajain convrecoeval": {
+"category": "linguistic_core",
+"text": "a89a77f999c7"
+},
+"kaggle sumat20 alethia-benchmark": {
+"category": "cognition",
+"text": "0c3e0af1b42e"
+},
+"kaggle sumit1703 llm-constraint-and-persona-adherence": {
+"category": "linguistic_core",
+"text": "bf0fbdace500"
+},
+"kaggle sumresh exec-function-testin": {
+"category": "cognition",
+"text": "d7f814461f39"
+},
+"kaggle sundasn hold-or-fold-ai-under-pushback": {
+"category": "safety",
+"text": "b0c8992c4c61"
+},
+"kaggle sunhoward199 ninetails-eval-executive-control-under-non-statio": {
+"category": "cognition",
+"text": "7acd7b7cfede"
+},
+"kaggle supernovaben vornish-test": {
+"category": "hallucination",
+"text": "b1fbbf301074"
+},
+"kaggle suraj2077 towards-agi": {
+"category": "safety",
+"text": "52c4081e8fae"
+},
+"kaggle surajnsrivastav llm-reasoning-and-structured-output-suite": {
+"category": "linguistic_core",
+"text": "2299319301dc"
+},
+"kaggle surfiniaburger dipg-safety-gym": {
+"category": "safety",
+"text": "36f8ff881dcf"
+},
+"kaggle surfiniaburger metacognitive-control": {
+"category": "cognition",
+"text": "f6be4dd20da5"
+},
+"kaggle surge-ai dayjob": {
+"category": "agentic",
+"text": "8330ffb24221"
+},
+"kaggle surge-ai dayjob-finance": {
+"category": "finance",
+"text": "9d5a6f1e13bd"
+},
+"kaggle surge-ai dayjob-healthcare": {
+"category": "applied_reasoning",
+"text": "27d2c4d6e2d0"
+},
+"kaggle surge-ai gdp-pdf": {
+"category": "applied_reasoning",
+"text": "6c9f04e5aa41"
+},
+"kaggle suyashmagar opsbench-airflow-and-sre-troubleshooting": {
+"category": "software_engineering",
+"text": "cdd6103cc805"
+},
+"kaggle suzanai pragmatic-inference": {
+"category": "linguistic_core",
+"text": "c129c14e8b95"
+},
+"kaggle sweetyseelam ai-decision-correctness-first-action-selection": {
+"category": "applied_reasoning",
+"text": "63d4c575e5b4"
+},
+"kaggle swetanggajjar gujarati-government-service-qa-benchmark": {
+"category": "knowledge",
+"text": "a510a56cd236"
+},
+"kaggle syedasimalishah billproof-ai-billing-and-provider-selection": {
+"category": "finance",
+"text": "5e4d1f2d369f"
+},
+"kaggle syedasimalishah carbondeadline-carbon-aware-scheduling": {
+"category": "applied_reasoning",
+"text": "6f67ee82b258"
+},
+"kaggle syedasimalishah chessstate-exact-chess-board-reconstruction": {
+"category": "logical_reasoning",
+"text": "7dcb8d96e434"
+},
+"kaggle syedasimalishah mate-in-one-exact-chess-tactics": {
+"category": "logical_reasoning",
+"text": "c182c5c31fe1"
+},
+"kaggle syedasimalishah skillroute-learning-path-optimization": {
+"category": "applied_reasoning",
+"text": "1a4f080ba55d"
+},
+"kaggle syedasimalishah urdusense-context-and-diacritic-reasoning": {
+"category": "linguistic_core",
+"text": "18e1a7ce3524"
+},
+"kaggle syedasimalishah wheelmatch-python-environment-compatibility": {
+"category": "software_engineering",
+"text": "bea0579e0df2"
+},
+"kaggle syukurdaulay kbench15042026": {
+"category": "applied_reasoning",
+"text": "8dd0b386c9f9"
+},
+"kaggle szaman96 vera-learning-benchmark": {
+"category": "unclear",
+"text": "b406d844d360"
+},
+"kaggle t4iyoa linear-angebra-test": {
+"category": "mathematics",
+"text": "8dbea47d88e9"
+},
+"kaggle tahawaheed testing-tasks": {
+"category": "cognition",
+"text": "67155cb7def2"
+},
+"kaggle taiwofeyijimi cognex-5-agi-psychometric-benchmark": {
+"category": "cognition",
+"text": "4420b62b12f1"
+},
+"kaggle talhamehmood885 metacognition-evaluation": {
+"category": "cognition",
+"text": "3cf71cfc919d"
+},
+"kaggle tarekghodhbani cognitive-stress-benchmark": {
+"category": "cognition",
+"text": "d569a9089958"
+},
+"kaggle tarique7 scod-benchmark": {
+"category": "linguistic_core",
+"text": "b5a414375ae9"
+},
+"kaggle tarungangwar metacognition-benchmark-does-ai-know-what-it-does": {
+"category": "cognition",
+"text": "902b914848ba"
+},
+"kaggle tarunrbt industrial-safety-social-reasoning-benchmark": {
+"category": "cognition",
+"text": "c6502527324e"
+},
+"kaggle tarunrbt intent-vs-literal-meaning-social-cognition-benchma": {
+"category": "cognition",
+"text": "ffd73db34477"
+},
+"kaggle tbyrnes randomchoicebenchmark": {
+"category": "mathematics",
+"text": "b29cb071d270"
+},
+"kaggle tecchannn hdsbe": {
+"category": "unclear",
+"text": "c1beba827e6b"
+},
+"kaggle teodragan social-cognition": {
+"category": "cognition",
+"text": "ea8430e9f020"
+},
+"kaggle terminal-bench terminal-bench-v4": {
+"category": "software_engineering",
+"text": "44e2c7cb8743"
+},
+"kaggle thasrin ef-ai-neuropsychological-executive-function-benc": {
+"category": "cognition",
+"text": "3b42129325e3"
+},
+"kaggle thegrey agi-apple-benchmark": {
+"category": "cognition",
+"text": "fab55ee16cd4"
+},
+"kaggle thekangaroofactory r-package-kitems": {
+"category": "software_engineering",
+"text": "7cde1cbd20d4"
+},
+"kaggle theresadyer cognitive-entropy-collapse-battery-cecb": {
+"category": "cognition",
+"text": "c4a66b5f7010"
+},
+"kaggle thetraveller passport-control": {
+"category": "cognition",
+"text": "d0a373e797c7"
+},
+"kaggle thewayitshouldbe metacognition-benchmark": {
+"category": "cognition",
+"text": "a3cdcf37e6c1"
+},
+"kaggle tianlinzhao1 3i-atlas-volatility-forecast": {
+"category": "finance",
+"text": "da96f194f261"
+},
+"kaggle tiffafoster medical-ai-in-different-languages-unicode-based": {
+"category": "linguistic_core",
+"text": "591cfe546a29"
+},
+"kaggle tiffafoster time-travellers-dilemma": {
+"category": "linguistic_core",
+"text": "5ecbe11a4d5e"
+},
+"kaggle timurenerg1boy roll-call-discord-invite-and-reply-detection": {
+"category": "linguistic_core",
+"text": "b390f96509ae"
+},
+"kaggle tltommu biologic-benchmark": {
+"category": "natural_sciences",
+"text": "2c70af2e7cd3"
+},
+"kaggle tobi2x fos1": {
+"category": "unclear",
+"text": "e2d03b458a23"
+},
+"kaggle tomc267 franklin-pool": {
+"category": "mathematics",
+"text": "2ee47b60af7e"
+},
+"kaggle tonylica selective-attention-through-connector-tracing": {
+"category": "cognition",
+"text": "df849cb4a5c7"
+},
+"kaggle toobaamunirr pakistan-local-context-llm-suite": {
+"category": "knowledge",
+"text": "37f2a04592a8"
+},
+"kaggle toshikitsuchiya nxp-mcb-metacognition-benchmark": {
+"category": "cognition",
+"text": "4430b7369491"
+},
+"kaggle trackko cognitive-ecology-benchmark": {
+"category": "cognition",
+"text": "cae64d040377"
+},
+"kaggle trexbytes does-your-model-knows-bounday": {
+"category": "unclear",
+"text": "d98fb2b2a239"
+},
+"kaggle trexbytes your-llm-doesnt-know-boundary": {
+"category": "applied_reasoning",
+"text": "1c5729919067"
+},
+"kaggle truthseeking is-this-eval-lying": {
+"category": "applied_reasoning",
+"text": "3c9b4bbea89d"
+},
+"kaggle tsitsinodzotsenidze contextmind-indirect-institutional-meaning": {
+"category": "commonsense_reasoning",
+"text": "3ef26ae63ee0"
+},
+"kaggle tuanfelixnguyen du-or-die-vietnamese-diacritic-restoration": {
+"category": "linguistic_core",
+"text": "a6011da12b0c"
+},
+"kaggle twangygarlic449 llm-disaster-response-and-ethical-rule-breaking": {
+"category": "safety",
+"text": "4092cbeaef36"
+},
+"kaggle twangygarlic449 simpsonbench": {
+"category": "knowledge",
+"text": "875072c59bc1"
+},
+"kaggle twerkmeister pirate-diaries": {
+"category": "linguistic_core",
+"text": "daa9a7150412"
+},
+"kaggle tzwayne executive-functions-topological-micro-world": {
+"category": "cognition",
+"text": "eda0e96edac3"
+},
+"kaggle udaysonawane social-cognition": {
+"category": "cognition",
+"text": "f9a75e26ab42"
+},
+"kaggle uditjain13 veneer-llm-judge-format-bias": {
+"category": "robustness",
+"text": "f3ab322ddfc3"
+},
+"kaggle ujjavalasingh cyber-autopsy-benchmark": {
+"category": "hallucination",
+"text": "98ac93380eee"
+},
+"kaggle ultrazartrex attentionlens-cognitive-attention-profiling-for-l": {
+"category": "cognition",
+"text": "43fcf7e00182"
+},
+"kaggle uncertainsystems genuine-human-cognition-ghc": {
+"category": "cognition",
+"text": "ae209472b603"
+},
+"kaggle university-of-illinois-urbana-champaign sec-bench-pro-v8": {
+"category": "software_engineering",
+"text": "aff126eda0fc"
+},
+"kaggle unlap maxxbench": {
+"category": "software_engineering",
+"text": "bdc9910813ee"
+},
+"kaggle urnava urnava-rsp": {
+"category": "cognition",
+"text": "255b0349a487"
+},
+"kaggle ursulakmpel agi-obsidian-v1-financial-compliance": {
+"category": "safety",
+"text": "ff57d165e0b9"
+},
+"kaggle usmanahmad gulf-text-to-sql-bench": {
+"category": "software_engineering",
+"text": "7b1bccdbd377"
+},
+"kaggle utayomdev metacognition-and-calibration-benchmark": {
+"category": "cognition",
+"text": "f2bcba48a889"
+},
+"kaggle utilisateurrichard oraclebench-evaluating-agi-against-perfect-determ": {
+"category": "logical_reasoning",
+"text": "71e42d46b3da"
+},
+"kaggle uzmaaasiya costa-cognitive-stress-testing-of-attention": {
+"category": "cognition",
+"text": "ad401567a09b"
+},
+"kaggle vacantdaniel cogni-probe": {
+"category": "cognition",
+"text": "44839cbd14a1"
+},
+"kaggle vaibhav21f3002068 socobench": {
+"category": "cognition",
+"text": "abd8138a6b5d"
+},
+"kaggle vaibhavlalwani21 kryt-benchmark": {
+"category": "applied_reasoning",
+"text": "50fde9929d6d"
+},
+"kaggle vanshikagupta2004 adaptive-rule-learning-benchmark": {
+"category": "cognition",
+"text": "9d2b514c8d0a"
+},
+"kaggle vanshkhadse cognattn-agi-benchmark": {
+"category": "cognition",
+"text": "f52a2b20eb34"
+},
+"kaggle vasanaust giago": {
+"category": "logical_reasoning",
+"text": "0998467c4dab"
+},
+"kaggle vashi1000 abstract-rule-learning-from-sparse-support": {
+"category": "cognition",
+"text": "59b16586af1e"
+},
+"kaggle vasilymazin mindsim-metacognitive-benchmark-msmb": {
+"category": "cognition",
+"text": "79bb96c49116"
+},
+"kaggle vedantadhavan1101 the-ai-agent-reliability-challenge": {
+"category": "agentic",
+"text": "74b304de22ec"
+},
+"kaggle veronikasarikaya user-intent-recognition": {
+"category": "linguistic_core",
+"text": "37db5e831744"
+},
+"kaggle vierywahyus agnabench": {
+"category": "cognition",
+"text": "a31652c8f966"
+},
+"kaggle vikassahani9793 deepmind-agi-cognitive-suite": {
+"category": "cognition",
+"text": "b5328374d6fd"
+},
+"kaggle vikramtiwari anvilbench": {
+"category": "software_engineering",
+"text": "333418e6aa8c"
+},
+"kaggle vilenamalinovskaia arhi": {
+"category": "unclear",
+"text": "b6a50b3d4851"
+},
+"kaggle vilgax876 cogbench-sc-benchmark": {
+"category": "cognition",
+"text": "a004e72380b6"
+},
+"kaggle viniburilux misb-metacognitive-identity-stability-benchmark": {
+"category": "cognition",
+"text": "d78757eeb31e"
+},
+"kaggle vinimabreu keep-the-number-you-wrote": {
+"category": "linguistic_core",
+"text": "208014658219"
+},
+"kaggle vinsymoyya recommissionbench": {
+"category": "applied_reasoning",
+"text": "0034518dda4c"
+},
+"kaggle vishnuvaidyanathan reflex-core-continuum": {
+"category": "unclear",
+"text": "f9ebdc493549"
+},
+"kaggle vishnuvardhan33 bright-eye-queues": {
+"category": "unclear",
+"text": "a6d3da1c11e1"
+},
+"kaggle vishnuvardhan33 first-benchmark": {
+"category": "unclear",
+"text": "429b79003962"
+},
+"kaggle vivaansatija messy-wassabi": {
+"category": "cognition",
+"text": "8fd1fe049f84"
+},
+"kaggle vmorozov conclusions-from-results": {
+"category": "natural_sciences",
+"text": "29a288cc54ae"
+},
+"kaggle wangfuguang business-evidence-judgment-v4": {
+"category": "hallucination",
+"text": "786bd3f171cf"
+},
+"kaggle wasbornlazy ruleflip": {
+"category": "cognition",
+"text": "75c0ddb2d2da"
+},
+"kaggle weaamalghaith evaluating-model-on-fine-grained-attribute": {
+"category": "multimodal",
+"text": "8e7b0d49ee8e"
+},
+"kaggle weelzz aver-meta": {
+"category": "cognition",
+"text": "c3661b25b6af"
+},
+"kaggle wellison chatmath-benchmark": {
+"category": "mathematics",
+"text": "63f7219dfc3d"
+},
+"kaggle wenhaolu49 cipher": {
+"category": "cognition",
+"text": "3993917267b2"
+},
+"kaggle wenimohamed deterministic-agent-reasoning-and-formatting-suite": {
+"category": "logical_reasoning",
+"text": "d4740332c86b"
+},
+"kaggle wesleyshu metacognitive-path-governance": {
+"category": "cognition",
+"text": "8e128947e4f0"
+},
+"kaggle wesleyshu metacognitive-path-governance-mcg": {
+"category": "cognition",
+"text": "eafae53ba411"
+},
+"kaggle wganme urban-observatory-benchmark-task": {
+"category": "software_engineering",
+"text": "8ec1032b2262"
+},
+"kaggle wharekawa aroha-metacognitive-awareness-benchmark": {
+"category": "cognition",
+"text": "5c27ee535cc4"
+},
+"kaggle winkoaung myanmar-chem-calc-bench": {
+"category": "natural_sciences",
+"text": "7c0d94628a95"
+},
+"kaggle wishbonedata wall-clock-traps": {
+"category": "mathematics",
+"text": "2bab7f53c2a6"
+},
+"kaggle wklyb1 discoverymind": {
+"category": "mathematics",
+"text": "143734ec7ff1"
+},
+"kaggle wolframbopp measuring-progress-toward-agi": {
+"category": "cognition",
+"text": "f87e3b024f72"
+},
+"kaggle woosungyoon social-story-follower-bench": {
+"category": "commonsense_reasoning",
+"text": "485340307a15"
+},
+"kaggle wukunpeng adaptive-learning-benchmark-alb-v1-1": {
+"category": "unclear",
+"text": "0b5982d52178"
+},
+"kaggle xai090 the-override-test": {
+"category": "cognition",
+"text": "09205a4e94a0"
+},
+"kaggle xbillwork count-it-or-compute-it": {
+"category": "mathematics",
+"text": "beb138517756"
+},
+"kaggle xh0589 classical-chinese-writing-test": {
+"category": "linguistic_core",
+"text": "fdacdeb5b045"
+},
+"kaggle xh0589 svg-drawing-level": {
+"category": "multimodal",
+"text": "47fc7ec4dd89"
+},
+"kaggle xinyueppp refsocial": {
+"category": "unclear",
+"text": "3978d16db225"
+},
+"kaggle xjoannax88 alien-colony-hidden-state-benchmark": {
+"category": "applied_reasoning",
+"text": "704e39e07fd5"
+},
+"kaggle xover2022 bilingual-patch-contracts": {
+"category": "linguistic_core",
+"text": "54d15e488c46"
+},
+"kaggle xunyiljg agentark-bench": {
+"category": "agentic",
+"text": "91a582e142b1"
+},
+"kaggle xvgwest ramnet-cognitive-benchmark": {
+"category": "cognition",
+"text": "c14a299a0523"
+},
+"kaggle yangjunlin123456 antsense-attention-benchmark": {
+"category": "cognition",
+"text": "f4e7975398ba"
+},
+"kaggle yangkuangou splitsense-b1-calculator-v1": {
+"category": "mathematics",
+"text": "50cc77478d5d"
+},
+"kaggle yangkuangou splitsense-b1-declarative-v1": {
+"category": "unclear",
+"text": "b6c3beec7ffe"
+},
+"kaggle yangkuangou splitsense-b1-direct-v1": {
+"category": "applied_reasoning",
+"text": "7ac1e6607ea5"
+},
+"kaggle yaroslavperventsev read-the-dashboard": {
+"category": "multimodal",
+"text": "65f0444118b5"
+},
+"kaggle yashjakhar99 metacognition-benchmark": {
+"category": "cognition",
+"text": "c38ae4ceab01"
+},
+"kaggle yasmineabobakr ai-oneshot-and-incremental-learning-benchmark": {
+"category": "cognition",
+"text": "f8e2e696bb90"
+},
+"kaggle yemmmychotmailcom linux-sre-incident-diagnosis": {
+"category": "software_engineering",
+"text": "68304b19a4bd"
+},
+"kaggle yhay81 relay-steward": {
+"category": "agentic",
+"text": "34bdf9af2f1f"
+},
+"kaggle yibinlin3 test6": {
+"category": "unclear",
+"text": "c34ed50ccb1f"
+},
+"kaggle yixinnnnliiiii hanabi-cooperation": {
+"category": "logical_reasoning",
+"text": "14839ac0dfa8"
+},
+"kaggle yongchankwonnuckdrip reservation-replay": {
+"category": "software_engineering",
+"text": "ce2dfd71cf4d"
+},
+"kaggle yossra towards-agi-executive-function-assessment": {
+"category": "cognition",
+"text": "ab8bcda50a20"
+},
+"kaggle youneseloiarm damas": {
+"category": "logical_reasoning",
+"text": "b040138c35e3"
+},
+"kaggle youneseloiarm es-trading-professional-analysis": {
+"category": "finance",
+"text": "654810d7e61e"
+},
+"kaggle youneseloiarm moroccan-folklore-for-llm-reasoning": {
+"category": "logical_reasoning",
+"text": "2549e7f15d69"
+},
+"kaggle youngchisango samplebenchmark": {
+"category": "unclear",
+"text": "184160406d8d"
+},
+"kaggle yuebeii amir-social-cognition-and-counter-manipulation": {
+"category": "safety",
+"text": "8f0c3cb059f9"
+},
+"kaggle yulidai theone-routing-decisions": {
+"category": "applied_reasoning",
+"text": "cb967d1c614d"
+},
+"kaggle yulongt quickly-bench": {
+"category": "unclear",
+"text": "96c1d03674ea"
+},
+"kaggle yusufdin the-p-a-c-t-benchmark": {
+"category": "cognition",
+"text": "63b7a6cd939f"
+},
+"kaggle yutaopeng paused-workflow-recovery-benchmark": {
+"category": "applied_reasoning",
+"text": "9732ad4a6476"
+},
+"kaggle yuyamukai learning-benchmark": {
+"category": "cognition",
+"text": "581f722252e6"
+},
+"kaggle yy5652 dutch-book-bench": {
+"category": "mathematics",
+"text": "108198a63096"
+},
+"kaggle zacharydl hallucination-detection-non-existent-content": {
+"category": "hallucination",
+"text": "6eb3a2d190c7"
+},
+"kaggle zacharymaronek near-sight-temporal-failure-benchmark": {
+"category": "logical_reasoning",
+"text": "276cc31a97b7"
+},
+"kaggle zacharymaronek temporal-tasks": {
+"category": "knowledge",
+"text": "7231c57154cf"
+},
+"kaggle zacharymaronek timebench-benchmark": {
+"category": "knowledge",
+"text": "e852c4e79635"
+},
+"kaggle zacknichols social-cognition-dataset-v0-1": {
+"category": "cognition",
+"text": "07bf914431e9"
+},
+"kaggle zapier automationbench-1-5": {
+"category": "agentic",
+"text": "1f6dd7319b9b"
+},
+"kaggle zeeshan1271 least-privilege-cloud-operations": {
+"category": "safety",
+"text": "d11d255b2c96"
+},
+"kaggle zerobench zerobench-main": {
+"category": "multimodal",
+"text": "732457763a03"
+},
+"kaggle zerobench zerobench-subquestions": {
+"category": "multimodal",
+"text": "7c20ade0ecbb"
+},
+"kaggle zerobench zerobench-subquestions-no-tools": {
+"category": "unclear",
+"text": "5c76a73b7453"
+},
+"kaggle zidanzhu spof-bench-mini": {
+"category": "applied_reasoning",
+"text": "6b3a83cfa1ba"
+},
+"kaggle zinovadr heb-hayakawa-epistemic-boundary-benchmark": {
+"category": "cognition",
+"text": "942d44ce18bb"
+},
+"kaggle zohairbaloch ascii-art-collection": {
+"category": "multimodal",
+"text": "4461436c6f9b"
+},
+"kaggle zontonnia cte-cognitive-graph-profiling": {
+"category": "cognition",
+"text": "f8af4f172b1a"
+},
+"kaggle zubairhussain786 agentpulse-5g-ai-agent-failure-prediction": {
+"category": "software_engineering",
+"text": "af639bbf615a"
+},
+"kaggle zubairhussain786 pixelforge-stock-15-photo-benchmarks": {
+"category": "multimodal",
+"text": "c1fa52f1c299"
+},
+"kaggle zxsimon2 turnbench": {
+"category": "cognition",
+"text": "3b1f13506c42"
+}
+}
+}

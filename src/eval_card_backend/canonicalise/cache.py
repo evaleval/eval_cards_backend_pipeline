@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 # cache. Bump whenever a stage's cached output gains, loses, or re-types a
 # column, or changes table semantics in a way that makes pre-bump caches unsafe
 # to resume into downstream stages.
-CACHE_SCHEMA_VERSION = 39
+CACHE_SCHEMA_VERSION = 40
 
 _SCHEMA_MARKER = "_cache_schema.json"
 # Which EEE sources the cached tables were built from (private-source toggle
@@ -74,7 +74,9 @@ STAGE_OUTPUTS: dict[str, tuple[str, ...]] = {
         "collection_trajectories_raw",
         "collection_panels_raw",
     ),
-    "C": ("results_resolved",),
+    # board_categories: Stage J's categories for community Kaggle boards, and
+    # which boards were removed from results_resolved.
+    "C": ("results_resolved", "board_categories"),
     "D": ("fact_results_staging", "collection_keys"),
     "E": ("fact_results_signaled", "stage_e_dedup_stats"),
     "F": ("fact_results",),

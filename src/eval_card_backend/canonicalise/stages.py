@@ -5838,6 +5838,7 @@ def stage_j_eval_results_view(
     snapshot_id: str,
     eee_revision: str | None = None,
     unlinked_collections: frozenset[str] = frozenset(),
+    classifier=None,
 ) -> None:
     """Materialise `eval_results_view` — one row per (composite, benchmark,
     metric, model, protocol condition, judge condition, split). Foundation
@@ -5880,7 +5881,7 @@ def stage_j_eval_results_view(
     _ensure_merged_view_inputs(con)
     # One categorisation per benchmark; every view, aggregate and sidecar
     # reads this table.
-    evalcard_tags.build_benchmark_categories(con)
+    evalcard_tags.build_benchmark_categories(con, classifier)
 
     # Repo + revision for building eee_record_url deep-links back to the
     # raw EEE source records. `main` is a safe default — records are

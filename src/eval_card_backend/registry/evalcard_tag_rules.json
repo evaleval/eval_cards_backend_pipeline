@@ -975,6 +975,33 @@
     ],
     "councilof-ai--gspc-peritem-rows": [
       "safety"
+    ],
+    "genesym-trap": [
+      "natural_sciences"
+    ],
+    "geneturing-revisited": [
+      "natural_sciences"
+    ],
+    "cellgemma-model-card": [
+      "natural_sciences"
+    ],
+    "duellab-gamebench-2": [
+      "software_engineering"
+    ],
+    "forecastbench": [
+      "applied_reasoning"
+    ],
+    "eu-aio-harmful-manipulation": [
+      "safety"
+    ],
+    "agentboard": [
+      "agentic"
+    ],
+    "heretic-eval-bench": [
+      "safety"
+    ],
+    "spof-bench": [
+      "finance"
     ]
   },
   "task_title_ignored": [

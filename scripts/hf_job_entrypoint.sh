@@ -3,7 +3,7 @@
 # `scripts/ci_run_hf_job.py`.
 #
 # Clones the pinned pipeline and entity-registry commits, restores the
-# open-weights verdict cache from `$HF_TARGET_DATASET`, runs canonicalisation,
+# verdict caches from `$HF_TARGET_DATASET`, runs canonicalisation,
 # emits `snapshot_meta.json` on stdout (so the GitHub Actions orchestrator can
 # upload it as an artifact for `sync-alert.yml`), and publishes (or compares
 # in `--check-only` mode).
@@ -45,32 +45,34 @@ export EVALCARD_REGISTRY_SEED_DIR="$WORK_ROOT/eval-entity-registry/seed"
 python3 scripts/ci_install_resolver.py
 uv sync --no-dev
 
-# Restore open-weights verdict cache from target dataset so unchanged models
-# don't re-hit the Hub (~2,100 lookups) on every fresh container.
-OPENNESS_CACHE=".cache/canonicalise/hf_openness.json"
-OPENNESS_REMOTE="cache/hf_openness.json"
-mkdir -p "$(dirname "$OPENNESS_CACHE")"
-uv run python - <<'PY'
-import os, shutil
+# Restore the saved verdicts from the target dataset, so a fresh container
+# doesn't look up again what an earlier build settled: which models have open
+# weights (~2,100 Hub lookups) and the category a language model gave each
+# benchmark (paid calls).
+CACHE_DIR=".cache/canonicalise"
+VERDICT_CACHES=(hf_openness.json benchmark_categories.json)
+mkdir -p "$CACHE_DIR"
+uv run python - "$CACHE_DIR" "${VERDICT_CACHES[@]}" <<'PY'
+import os, shutil, sys
 from pathlib import Path
 from huggingface_hub import hf_hub_download
 
-target = os.environ["HF_TARGET_DATASET"]
-token = os.environ.get("HF_TOKEN") or None
-dest = Path(".cache/canonicalise/hf_openness.json")
-try:
-    cached = hf_hub_download(
-        repo_id=target,
-        filename="cache/hf_openness.json",
-        repo_type="dataset",
-        token=token,
-    )
-    shutil.copyfile(cached, dest)
-    print(f"[hf-job] restored openness cache ({dest.stat().st_size} bytes)")
-except Exception as exc:
-    print(f"[hf-job] no remote openness cache yet ({type(exc).__name__}); starting fresh")
+for name in sys.argv[2:]:
+    dest = Path(sys.argv[1]) / name
+    try:
+        cached = hf_hub_download(
+            repo_id=os.environ["HF_TARGET_DATASET"],
+            filename=f"cache/{name}",
+            repo_type="dataset",
+            token=os.environ.get("HF_TOKEN") or None,
+        )
+        shutil.copyfile(cached, dest)
+        print(f"[hf-job] restored {name} ({dest.stat().st_size} bytes)")
+    except Exception as exc:
+        print(f"[hf-job] no remote {name} yet ({type(exc).__name__}); starting fresh")
 PY
-BEFORE_OPENNESS_SHA="$(sha256sum "$OPENNESS_CACHE" 2>/dev/null | awk '{print $1}' || true)"
+BEFORE_DIR="$(mktemp -d)"
+cp -r "$CACHE_DIR/." "$BEFORE_DIR"
 
 # Stage a full local copy of EEE_datastore's `data/` tree directly inside the
 # HF Job via a single shallow sparse git checkout (GIT_LFS_SKIP_SMUDGE=1 skips
@@ -124,6 +126,10 @@ PY
 export EEE_LOCAL_DATASET_DIR="$EEE_DIR"
 export EEE_REFRESH_SNAPSHOT=0
 
+# Benchmarks nothing else categorises are put to a language model, billed to
+# the evaleval organisation. A build with no new benchmark makes no call.
+export ASK_BENCHMARK_CATEGORIES=1
+
 # A fresh HF container publishes the warehouse and discards local stage checkpoints.
 uv run python scripts/hf_canonicalise.py --warehouse warehouse --no-cache
 
@@ -139,24 +145,24 @@ echo "::EVALCARD_SNAPSHOT_META_B64_END::"
 
 if [ "$PUBLISH" = "1" ]; then
   uv run python scripts/ci_publish_warehouse.py
-  AFTER_OPENNESS_SHA="$(sha256sum "$OPENNESS_CACHE" 2>/dev/null | awk '{print $1}' || true)"
-  if [ -n "$AFTER_OPENNESS_SHA" ] && [ "$AFTER_OPENNESS_SHA" != "$BEFORE_OPENNESS_SHA" ]; then
-    uv run python - <<'PY'
-import os
+  for name in "${VERDICT_CACHES[@]}"; do
+    if [ ! -f "$CACHE_DIR/$name" ] || cmp -s "$CACHE_DIR/$name" "$BEFORE_DIR/$name"; then
+      continue
+    fi
+    uv run python - "$CACHE_DIR/$name" "cache/$name" <<'PY'
+import os, sys
 from huggingface_hub import HfApi
 
-target = os.environ["HF_TARGET_DATASET"]
-token = os.environ.get("HF_TOKEN") or None
-HfApi(token=token).upload_file(
-    path_or_fileobj=".cache/canonicalise/hf_openness.json",
-    path_in_repo="cache/hf_openness.json",
-    repo_id=target,
+HfApi(token=os.environ.get("HF_TOKEN") or None).upload_file(
+    path_or_fileobj=sys.argv[1],
+    path_in_repo=sys.argv[2],
+    repo_id=os.environ["HF_TARGET_DATASET"],
     repo_type="dataset",
-    commit_message="Update open-weights verdict cache",
+    commit_message=f"Update {sys.argv[2]}",
 )
-print("[hf-job] updated remote openness cache")
+print(f"[hf-job] updated {sys.argv[2]}")
 PY
-  fi
+  done
 else
   uv run python scripts/ci_publish_warehouse.py --check-only
 fi

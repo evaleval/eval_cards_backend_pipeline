@@ -8,6 +8,11 @@ evidence that decided them. Tags overlap: a benchmark can be
                An entry of only "general" is decisive too: it states that the
                benchmark is a multi-domain aggregate.
   parent       a slice (or a hierarchy sub-score) takes its parent's tags.
+  model        a language model's choice (`sources.benchmark_classifier`), for
+               a community Kaggle board, and for any benchmark the steps below
+               leave without a category. Where those steps found its category
+               too, their tags are kept with that category first. Not used
+               for an arena or an index, which the model is not offered.
   name         whole tokens of the benchmark's names, and run-together tokens
                that split completely into vocabulary words ("secureswe",
                "posttrainbench"). Names are split on every non-alphanumeric
@@ -25,7 +30,7 @@ evidence that decided them. Tags overlap: a benchmark can be
   none         ["general"], the catch-all.
 
 The token, metric and source tables live in registry/evalcard_tag_rules.json.
-`name` through `tasks` are inferences; the frontend marks them as such.
+`model` through `tasks` are inferences; the frontend marks them as such.
 
 The 20-tag vocabulary:
   general, composite_index, arena, knowledge, safety, agentic,
@@ -43,6 +48,10 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
+
+from eval_card_backend.sources.benchmark_classifier import (
+    UNCLEAR, Classifier, Subject,
+)
 
 _REGISTRY = Path(__file__).resolve().parent.parent / "registry"
 TAGS_PATH = _REGISTRY / "evalcard_tags.json"
@@ -63,11 +72,11 @@ COMPOSITE_INDEX = "composite_index"
 _MODIFIER_TAGS: tuple[str, ...] = (AGENTIC, ARENA, COMPOSITE_INDEX)
 
 BASES: tuple[str, ...] = (
-    "curated", "parent", "name", "metric", "card", "dataset", "description",
+    "curated", "parent", "model", "name", "metric", "card", "dataset", "description",
     "source", "tasks", "none",
 )
 INFERRED_BASES: frozenset[str] = frozenset(
-    {"name", "metric", "card", "dataset", "description", "source", "tasks"})
+    {"model", "name", "metric", "card", "dataset", "description", "source", "tasks"})
 
 # The fewest letters a curated name needs to claim the names that start with it.
 _MIN_SUITE_LETTERS = 4
@@ -311,12 +320,23 @@ def _from_task_titles(titles) -> list[str]:
                   key=lambda t: -hits[t])
 
 
-def categorise(evidence: Evidence, parent: Categorisation | None = None) -> Categorisation:
+def categorise(
+    evidence: Evidence, parent: Categorisation | None = None, model: str | None = None,
+) -> Categorisation:
+    """`model`: the category a language model chose, None when it chose none."""
     curated = curated_tags(evidence.names)
     if curated:
         return Categorisation(display_order(curated), "curated")
     if parent is not None:
         return Categorisation(parent.tags, "parent")
+    ruled = _categorise_by_rules(evidence)
+    if model is None or {ARENA, COMPOSITE_INDEX} & set(ruled.tags):
+        return ruled
+    kept = ruled.tags if model in ruled.tags else [t for t in ruled.tags if t == AGENTIC]
+    return Categorisation(display_order([model, *kept]), "model")
+
+
+def _categorise_by_rules(evidence: Evidence) -> Categorisation:
     steps = (
         ("name", lambda: _from_texts(evidence.names, compounds=True)),
         ("metric", lambda: _from_metrics(evidence.metrics)),
@@ -353,11 +373,28 @@ def resolve_benchmark_tags(
 BENCHMARK_CATEGORIES_TABLE = "benchmark_categories"
 
 
-def build_benchmark_categories(con) -> None:
+def _subject(row: tuple) -> Subject:
+    from eval_card_backend.canonicalise.board_categories import page_url
+
+    (benchmark_id, _, _, display_name, registry_name, slugs, metrics,
+     _, overview, goal, task_titles) = row
+    return Subject(
+        benchmark_id,
+        display_name or registry_name or benchmark_id,
+        page=page_url(benchmark_id),
+        description=" ".join(t for t in (overview, goal) if t),
+        tasks=tuple(task_titles or ()),
+        sources=tuple(slugs or ()),
+        metrics=tuple(metrics or ()),
+    )
+
+
+def build_benchmark_categories(con, classifier: Classifier | None = None) -> None:
     """Materialise `benchmark_categories(benchmark_id, derived_tags,
     tags_basis, primary_category)` for every benchmark in the `benchmarks`
     dim, slices after their parents. `derived_tags` is a JSON string list,
-    the form the views publish."""
+    the form the views publish. `classifier` is asked about the benchmarks
+    nothing else categorises."""
     rows = con.execute(
         """
         WITH dim AS (
@@ -411,6 +448,12 @@ def build_benchmark_categories(con) -> None:
     ).fetchall()
 
     pending = {r[0]: r for r in rows}
+    # Stage C writes this table; a connection built for Stage J alone lacks it.
+    con.execute("CREATE TABLE IF NOT EXISTS board_categories "
+                "(benchmark_id VARCHAR, category VARCHAR, hidden BOOLEAN)")
+    by_model = dict(con.execute(
+        "SELECT benchmark_id, category FROM board_categories WHERE category <> ?",
+        [UNCLEAR]).fetchall())
     decided: dict[str, Categorisation] = {}
 
     def decide(benchmark_id: str, chain: frozenset[str] = frozenset()) -> Categorisation:
@@ -433,9 +476,17 @@ def build_benchmark_categories(con) -> None:
                 task_titles=tuple(task_titles or ()),
             ),
             parent,
+            by_model.get(benchmark_id),
         )
         decided[benchmark_id] = result
         return result
+
+    undecided = [b for b in pending if decide(b).basis == "none"]
+    if classifier is not None and undecided:
+        chosen = classifier.verdicts([_subject(pending[b]) for b in undecided])
+        by_model.update({b: c for b, c in chosen.items() if c != UNCLEAR})
+        # Slices take their parents' tags, so all are decided again.
+        decided.clear()
 
     out = []
     for benchmark_id in pending:

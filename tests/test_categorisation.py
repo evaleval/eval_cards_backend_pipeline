@@ -11,6 +11,7 @@ from eval_card_backend.canonicalise import evalcard_tags
 from eval_card_backend.canonicalise.evalcard_tags import (
     Categorisation, Evidence, categorise, primary_category,
 )
+from eval_card_backend.sources import benchmark_classifier
 
 
 def _names(*names: str) -> Categorisation:
@@ -47,7 +48,7 @@ def test_compound_names_must_split_completely() -> None:
     assert _names("barcodes").tags == ("general",)
 
 
-def test_curated_entry_wins_and_composite_index_is_decisive() -> None:
+def test_curated_entry_wins_and_composite_index_is_decisive(monkeypatch) -> None:
     mmlu = _names("mmlu", "MMLU")
     assert mmlu == Categorisation(("knowledge",), "curated")
     # Multi-domain composite indexes are curated under composite_index rather
@@ -59,7 +60,8 @@ def test_curated_entry_wins_and_composite_index_is_decisive() -> None:
     assert _names("artificial-analysis-coding-index") == Categorisation(
         ("software_engineering", "composite_index"), "curated"
     )
-    assert _names("gift eval") == Categorisation(("general",), "curated")
+    monkeypatch.setitem(evalcard_tags._LOOSE_INDEX, "xq suite", ["general"])
+    assert _names("XQ Suite") == Categorisation(("general",), "curated")
 
 
 def test_arenas_keep_domain_primary_and_carry_arena_tag() -> None:
@@ -129,7 +131,7 @@ def test_source_needs_every_source_single_subject() -> None:
     assert mixed.basis == "none"
 
 
-def test_a_variant_takes_the_tags_of_the_suite_its_name_starts_with() -> None:
+def test_a_variant_takes_the_tags_of_the_suite_its_name_starts_with(monkeypatch) -> None:
     assert _names("MGSM French") == Categorisation(("mathematics",), "name")
     # the longest curated start decides, in whole words
     assert _names("GPQA Few Shot Diamond Set").tags == _names("GPQA").tags
@@ -137,7 +139,8 @@ def test_a_variant_takes_the_tags_of_the_suite_its_name_starts_with() -> None:
     # "Go" and "ACE" are curated but too short to claim other names
     assert _names("Go Fish").basis == _names("Ace Pilots").basis == "none"
     # a suite curated as general says nothing about its variants
-    assert _names("GIFT Eval Hourly").basis == "none"
+    monkeypatch.setitem(evalcard_tags._TIGHT_INDEX, "xqsuite", ["general"])
+    assert _names("XQ Suite Hourly").basis == "none"
     # a subject word in the name says more than the suite it starts with
     assert _names("MGSM cybersecurity").tags == ("safety",)
 
@@ -219,6 +222,29 @@ def test_table_has_one_row_per_benchmark_and_slices_inherit() -> None:
     assert rows["zz-9"] == ('["mathematics"]', "card", "mathematics")
     assert rows["pq-3"] == ('["logical_reasoning"]', "tasks", "logical_reasoning")
     assert set(rows) == {"xq-17", "xq-17 part", "zz-9", "pq-3"}
+
+
+def test_the_model_is_asked_only_about_what_the_rules_leave_and_slices_follow(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.setattr(benchmark_classifier, "SEED_PATH", tmp_path / "none.json")
+    asked: list[str] = []
+
+    def model(text: str, token: str | None) -> str:
+        asked.append(text)
+        return "law"
+
+    con = _con_with_dims()
+    con.execute("DELETE FROM fact_results WHERE metric_base_key = 'miou'")
+    evalcard_tags.build_benchmark_categories(
+        con, benchmark_classifier.Classifier(ask=True, model=model))
+    rows = {r[0]: r[1:] for r in con.execute(
+        "SELECT benchmark_id, primary_category, tags_basis FROM benchmark_categories"
+    ).fetchall()}
+    assert rows["xq-17"] == ("law", "model")
+    assert rows["xq-17 part"] == ("law", "parent")
+    assert rows["zz-9"] == ("mathematics", "card")
+    assert len(asked) == 1 and asked[0].startswith("Name: XQ 17\nReported by: src-a, src-b")
 
 
 def test_hierarchy_benchmark_nodes_read_the_table() -> None:
