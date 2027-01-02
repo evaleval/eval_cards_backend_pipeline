@@ -982,6 +982,7 @@
       ["_metric_qualifier", "VARCHAR"],
       ["_metric_extracted", "VARCHAR"],
       ["_metric_name_wins", "BOOLEAN"],
+      ["_metric_id_wins", "BOOLEAN"],
       ["_metric_raw", "VARCHAR"],
       ["_metric_id_resolved", "VARCHAR"],
       ["_benchmark_id_structured", "VARCHAR"],

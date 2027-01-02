@@ -64,6 +64,7 @@ def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) 
         metric_name_wins_py,
         metric_stated_catch_all_py,
         metric_from_evaluation_name_py,
+        metric_id_wins_py,
     ) = udfs.make_resolver_udfs(resolver, metric_catch_all_ids)
 
     con.create_function(
@@ -85,6 +86,11 @@ def register_udfs(con, resolver, metric_catch_all_ids: frozenset = frozenset()) 
     )
     con.create_function(
         "metric_name_wins", metric_name_wins_py,
+        ["VARCHAR", "VARCHAR", "VARCHAR", "VARCHAR"], "BOOLEAN",
+        null_handling="special",
+    )
+    con.create_function(
+        "metric_id_wins", metric_id_wins_py,
         ["VARCHAR", "VARCHAR", "VARCHAR", "VARCHAR"], "BOOLEAN",
         null_handling="special",
     )
