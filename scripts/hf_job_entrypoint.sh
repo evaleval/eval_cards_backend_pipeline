@@ -48,9 +48,10 @@ uv sync --no-dev
 # Restore the saved verdicts from the target dataset, so a fresh container
 # doesn't look up again what an earlier build settled: which models have open
 # weights (~2,100 Hub lookups) and the category a language model gave each
-# benchmark (paid calls).
+# benchmark (paid calls). benchmark_audits.json holds the reviews last read, for
+# a day when a review site cannot be.
 CACHE_DIR=".cache/canonicalise"
-VERDICT_CACHES=(hf_openness.json benchmark_categories.json)
+VERDICT_CACHES=(hf_openness.json benchmark_categories.json benchmark_audits.json)
 mkdir -p "$CACHE_DIR"
 uv run python - "$CACHE_DIR" "${VERDICT_CACHES[@]}" <<'PY'
 import os, shutil, sys
@@ -129,6 +130,9 @@ export EEE_REFRESH_SNAPSHOT=0
 # Benchmarks nothing else categorises are put to a language model, billed to
 # the evaleval organisation. A build with no new benchmark makes no call.
 export ASK_BENCHMARK_CATEGORIES=1
+
+# Read the published benchmark reviews again, so a new or changed one shows.
+export REFRESH_BENCHMARK_AUDITS=1
 
 # A fresh HF container publishes the warehouse and discards local stage checkpoints.
 uv run python scripts/hf_canonicalise.py --warehouse warehouse --no-cache

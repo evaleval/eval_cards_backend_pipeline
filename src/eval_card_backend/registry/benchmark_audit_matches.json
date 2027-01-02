@@ -1,0 +1,22 @@
+{
+ "_comment": "Benchmarks a review covers that its title alone does not find (canonicalise/benchmark_audits.py). `title` is the review's own title, so a review of a later version needs its own entry. `reviewed` is given where the title names no version. An id with no version is listed only when the snapshot has no id for the version reviewed.",
+ "matches": [
+  {"source": "epoch", "title": "AA-Omniscience v1.1", "benchmarks": ["aa-omniscience"]},
+  {"source": "epoch", "title": "Agents’ Last Exam v1.1", "benchmarks": ["agents-last-exam"]},
+  {"source": "epoch", "title": "APEX-Agents v1.1.3", "benchmarks": ["kaggle kaggle apex-agents-1-1", "kaggle mercor apex-agents-1-1"]},
+  {"source": "epoch", "title": "Berkeley Function Calling Leaderboard (BFCL) v4", "benchmarks": ["bfcl-v4"]},
+  {"source": "epoch", "title": "Chartography", "benchmarks": ["chartography no tools", "chartography-no-tools"]},
+  {"source": "epoch", "title": "CMT-Benchmark v1.0.0", "benchmarks": ["cmt-benchmark"]},
+  {"source": "epoch", "title": "CritPt v1", "benchmarks": ["critpt"]},
+  {"source": "epoch", "title": "ExploitBench v0.1", "benchmarks": ["epoch-ai exploitbench", "exploitbench"]},
+  {"source": "epoch", "title": "FrontierCode 1.1", "benchmarks": ["epoch-ai frontiercode"]},
+  {"source": "epoch", "title": "MazeBench v1.1", "benchmarks": ["epoch-ai mazebench"]},
+  {"source": "epoch", "title": "OSWorld 2.1", "benchmarks": ["kaggle kaggle osworld-2-1-binary-accuracy", "kaggle kaggle osworld-2-1-partial-score"]},
+  {"source": "epoch", "title": "PostTrainBench v1.1", "benchmarks": ["epoch-ai posttrainbench", "kaggle aisa-group kaggle-posttrainbench", "posttrainbench"]},
+  {"source": "epoch", "title": "RoboDojo-Sim (LLM + harness)", "benchmarks": ["robodojo sim"]},
+  {"source": "epoch", "title": "Terminal-Bench 4.0.0", "benchmarks": ["kaggle terminal-bench terminal-bench-v4", "terminal-bench-4"]},
+  {"source": "epoch", "title": "WeirdML v2", "benchmarks": ["epoch-ai weirdml"]},
+  {"source": "open_benchmark_review", "title": "FrontierRSI", "reviewed": "2026-12-04", "benchmarks": ["frontierrsi-v1.1"]},
+  {"source": "open_benchmark_review", "title": "PostTrainBench", "reviewed": "2026-11-04", "benchmarks": ["kaggle aisa-group kaggle-posttrainbench"]}
+ ]
+}
