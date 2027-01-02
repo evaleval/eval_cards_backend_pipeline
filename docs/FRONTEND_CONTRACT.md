@@ -102,6 +102,16 @@ Each `benchmarks[benchmark_id]` entry carries:
 
 Counts over root benchmarks' `benchmark_index.json` `saturation`: `benchmarks_count`, `computed_count`, `saturated_count` (`is_saturated`), `by_category` and `by_reason` (every code, zero included).
 
+### `benchmark_audits.json`
+
+Independent reviews of benchmarks. `sources` maps each source key to its `name` and `url`. Each `audits[]` item:
+- `source`, `slug`, `title` (the source's own title, which usually names the version reviewed), `url` (the review, or the source's list when it has no page of its own)
+- `verdict`: `verified`, `flawed` or `not_enough_info`; `reviewed` (ISO date)
+- `summary` (`string | null`), `defects`, `inspected` (`int | null`) and `unit` (`string | null`, what was counted, e.g. `tasks`): Open Benchmark Review only
+- `benchmarks`: the `benchmark_id`s the review covers, the version reviewed only; empty when the snapshot has none
+
+Two sources can review one benchmark and disagree; neither verdict takes precedence.
+
 ### `comparison_evals.parquet` / `comparison_metrics.parquet` / `comparison_scores.parquet`
 
 - `metric_group_order`: `["capability", "robustness", "efficiency", "cost", "speed", "latency", "rank", "other"]`.

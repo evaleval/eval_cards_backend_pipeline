@@ -29,7 +29,9 @@ from pathlib import Path
 import duckdb
 
 from eval_card_backend.canonicalise.sidecars import _json_finite
-from eval_card_backend.canonicalise import board_categories, sidecars, stages, udfs
+from eval_card_backend.canonicalise import (
+    benchmark_audits, board_categories, sidecars, stages, udfs,
+)
 from eval_card_backend.canonicalise.cache import (
     STAGE_ORDER,
     StageCache,
@@ -67,6 +69,7 @@ from eval_card_backend.sources import (
     registry as registry_src,
 )
 from eval_card_backend.sources._revision_cache import is_hand_built
+from eval_card_backend.sources.benchmark_audits import load_reviews
 from eval_card_backend.sources.benchmark_classifier import Classifier
 
 log = logging.getLogger(__name__)
@@ -761,10 +764,14 @@ def run(
             strict=(configs is None and config_limit is None),
         )
         panels_path = sidecars.write_collection_panels(con, out_dir, meta)
+        benchmark_audits.write_benchmark_audits(con, out_dir, meta, load_reviews(
+            Path(cache_root) / "benchmark_audits.json",
+            refresh=os.environ.get("REFRESH_BENCHMARK_AUDITS") == "1",
+        ))
         log.info(
             "Stage J: wrote sidecars (manifest, headline, hierarchy, "
             "comparison tables, benchmark_index, peer-ranks, organizations, "
-            "collections%s%s) to %s",
+            "collections, benchmark_audits%s%s) to %s",
             ", collection_context" if context_path else "",
             ", collection_panels" if panels_path else "",
             out_dir,

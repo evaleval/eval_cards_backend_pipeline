@@ -136,6 +136,7 @@ them.
 | `ENTITY_REGISTRY_REFRESH` | unset | Set to `1` to force-refetch the registry. |
 | `HF_OPENNESS_PROBE` | `1` | Set to `0` to skip the open-weights backfill (offline bakes, or to pin a snapshot to exactly what the registry states). |
 | `ASK_BENCHMARK_CATEGORIES` | unset | Set to `1` to ask a language model for the category of each new benchmark nothing else categorises, and of each new community Kaggle board. Paid calls on Hugging Face Inference Providers, billed to `evaleval`; `HF_TOKEN` must be allowed to make them. Only the published build sets it. Unset uses the saved answers. |
+| `REFRESH_BENCHMARK_AUDITS` | unset | Set to `1` to read the benchmark reviews of Epoch AI and Open Benchmark Review again. Only the published build sets it. Unset uses the saved reviews. |
 | `EEE_DATAFIX` | unset | Set to `1` to fill verified missing metadata from source evidence and clear identified invented defaults. Default off. |
 | `EEE_INCLUDE_PRIVATE` | unset | Set to `1` to replace public collection-member rows with processed private extract rows (see below). |
 | `EEE_PRIVATE_ALLOW_ZERO_MEMBERS` | unset | Set to `1` to allow a private extract whose member records are not public yet. |
