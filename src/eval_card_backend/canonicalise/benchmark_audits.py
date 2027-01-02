@@ -7,8 +7,8 @@ when its title, version included, is the benchmark's id or name. The table
 ("Terminal-Bench 4.0.0"), and the ids with no version where the snapshot has
 no separate entry for the version reviewed.
 
-A community Kaggle board named after a benchmark is someone's copy of it, not
-what was reviewed, and is never matched.
+A community Kaggle board named after a benchmark is usually someone's copy of
+it, not what was reviewed, so its name never matches; the table can list one.
 """
 from __future__ import annotations
 
