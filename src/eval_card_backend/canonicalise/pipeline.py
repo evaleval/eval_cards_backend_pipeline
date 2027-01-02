@@ -29,7 +29,7 @@ from pathlib import Path
 import duckdb
 
 from eval_card_backend.canonicalise.sidecars import _json_finite
-from eval_card_backend.canonicalise import sidecars, stages, udfs
+from eval_card_backend.canonicalise import board_categories, sidecars, stages, udfs
 from eval_card_backend.canonicalise.cache import (
     STAGE_ORDER,
     StageCache,
@@ -67,6 +67,7 @@ from eval_card_backend.sources import (
     registry as registry_src,
 )
 from eval_card_backend.sources._revision_cache import is_hand_built
+from eval_card_backend.sources.benchmark_classifier import Classifier
 
 log = logging.getLogger(__name__)
 
@@ -492,6 +493,14 @@ def run(
                     f"directory under {cache.root}."
                 )
 
+    # Asking the model costs money, so only the published build does
+    # (scripts/hf_job_entrypoint.sh); others use the saved verdicts.
+    classifier = Classifier(
+        cache_path=Path(cache_root) / "benchmark_categories.json",
+        ask=os.environ.get("ASK_BENCHMARK_CATEGORIES") == "1",
+        hf_token=settings.hf_token,
+    )
+
     # ---- Stage execution ----
     n_eee: int | None = None
     n_cards: int | None = None
@@ -574,6 +583,7 @@ def run(
         elif letter == "C":
             log.info("Stage C: resolving identities …")
             stages.stage_c_resolve_identities(con)
+            board_categories.apply(con, classifier)
             # New-record guard: every public record matching an adapted
             # study source_name must be listed in that extract's manifest.
             collections_src.assert_no_member_leak(con)
@@ -624,6 +634,7 @@ def run(
             stages.stage_j_eval_results_view(
                 con, snapshot_id, eee_revision=settings.eee_revision,
                 unlinked_collections=private_collection_ids,
+                classifier=classifier,
             )
             # Must precede the views that read from eval_results_view, and
             # the parquet emit at the end of this branch.
@@ -717,6 +728,7 @@ def run(
         stage_e_stats=stage_e_stats,
         n_unit_inconsistent=stages.count_unit_inconsistent_groups(con),
         stage_a_drops=stages.read_stage_a_drops(con),
+        hidden_boards=board_categories.hidden_boards(con),
         datafix_summary=datafix_accounting.as_dict(enabled=settings.datafix_enabled),
         view_layer_emitted=j_in_slice,
         eee_root=eee_root,
@@ -824,6 +836,7 @@ def _build_snapshot_meta(
     private_revision: str | None = None,
     n_fact_results: int | None = None,
     collection_adapter_accounting: dict[str, dict] | None = None,
+    hidden_boards: list[str] | None = None,
 ) -> dict:
     """Assemble `snapshot_meta.json` payload. Pure data: doesn't touch
     DuckDB. The HF-revision lookups talk to HF's HTTP API and are best-
@@ -917,6 +930,8 @@ def _build_snapshot_meta(
         "snapshot_id": snapshot_id,
         "generated_at": _make_snapshot_id(),
         "configs": chosen,
+        # Kaggle boards left out because nothing says what they test.
+        "hidden_boards": hidden_boards or [],
         "eee_revision": eee_pin["sha"],
         "registry_revision": registry_pin["sha"],
         "cards_revision": cards_pin["sha"],

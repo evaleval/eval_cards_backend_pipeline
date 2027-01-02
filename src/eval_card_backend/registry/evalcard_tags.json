@@ -3435,7 +3435,7 @@
     "agentic"
   ],
   "gift eval": [
-    "general"
+    "applied_reasoning"
   ],
   "helm-instruct-leaderboard": [
     "applied_reasoning",
@@ -4299,5 +4299,543 @@
   ],
   "Coin Game": [
     "logical_reasoning"
+  ],
+  "3dmatch": [
+    "multimodal"
+  ],
+  "a-okvqa": [
+    "multimodal"
+  ],
+  "ave": [
+    "multimodal"
+  ],
+  "babel 23": [
+    "multimodal"
+  ],
+  "bctr original": [
+    "multimodal"
+  ],
+  "beat2": [
+    "multimodal"
+  ],
+  "compa r test": [
+    "multimodal"
+  ],
+  "ctr chinese only": [
+    "multimodal"
+  ],
+  "dense200": [
+    "multimodal"
+  ],
+  "dis te 1 4": [
+    "multimodal"
+  ],
+  "dis te1": [
+    "multimodal"
+  ],
+  "dis te2": [
+    "multimodal"
+  ],
+  "dis te3": [
+    "multimodal"
+  ],
+  "dis te4": [
+    "multimodal"
+  ],
+  "dis vd": [
+    "multimodal"
+  ],
+  "dlc bench": [
+    "multimodal"
+  ],
+  "docci": [
+    "multimodal"
+  ],
+  "dycheck": [
+    "multimodal"
+  ],
+  "dycheck iphone": [
+    "multimodal"
+  ],
+  "ears bench": [
+    "multimodal"
+  ],
+  "favor-bench": [
+    "multimodal"
+  ],
+  "hpsv2": [
+    "multimodal"
+  ],
+  "imagenette": [
+    "multimodal"
+  ],
+  "kaleidoscope": [
+    "multimodal"
+  ],
+  "lme bench": [
+    "multimodal"
+  ],
+  "longdocurl": [
+    "multimodal"
+  ],
+  "maxm": [
+    "multimodal"
+  ],
+  "mse bench": [
+    "multimodal"
+  ],
+  "msra td500": [
+    "multimodal"
+  ],
+  "mtil": [
+    "multimodal"
+  ],
+  "mvp": [
+    "multimodal"
+  ],
+  "office 31": [
+    "multimodal"
+  ],
+  "omnispatial": [
+    "multimodal"
+  ],
+  "orbia": [
+    "multimodal"
+  ],
+  "pairtally": [
+    "multimodal"
+  ],
+  "pbench": [
+    "multimodal"
+  ],
+  "spair 71k": [
+    "multimodal"
+  ],
+  "tum dynamic": [
+    "multimodal"
+  ],
+  "twiff bench": [
+    "multimodal"
+  ],
+  "ucs bench": [
+    "multimodal"
+  ],
+  "viewspatial bench": [
+    "multimodal"
+  ],
+  "vira bench": [
+    "multimodal"
+  ],
+  "vira bench real": [
+    "multimodal"
+  ],
+  "visda c": [
+    "multimodal"
+  ],
+  "worldbench": [
+    "multimodal"
+  ],
+  "zoombench": [
+    "multimodal"
+  ],
+  "chest-imagenome": [
+    "natural_sciences",
+    "multimodal"
+  ],
+  "tn3k": [
+    "natural_sciences",
+    "multimodal"
+  ],
+  "afrimed qa": [
+    "natural_sciences",
+    "knowledge"
+  ],
+  "medcase-mcqa": [
+    "natural_sciences",
+    "knowledge"
+  ],
+  "clintox": [
+    "natural_sciences"
+  ],
+  "sider": [
+    "natural_sciences"
+  ],
+  "tox21": [
+    "natural_sciences"
+  ],
+  "toxcast": [
+    "natural_sciences"
+  ],
+  "dischargeme-course": [
+    "natural_sciences"
+  ],
+  "dischargeme-discharge": [
+    "natural_sciences"
+  ],
+  "ehrnoteqa": [
+    "natural_sciences"
+  ],
+  "medcasereasoning": [
+    "natural_sciences"
+  ],
+  "agentehr-common": [
+    "natural_sciences",
+    "agentic"
+  ],
+  "agentehr-rare": [
+    "natural_sciences",
+    "agentic"
+  ],
+  "clinseek-bench": [
+    "natural_sciences",
+    "agentic"
+  ],
+  "2wikimultihopqa": [
+    "knowledge"
+  ],
+  "kina": [
+    "knowledge"
+  ],
+  "msqa": [
+    "knowledge"
+  ],
+  "thaiexam": [
+    "knowledge"
+  ],
+  "MASSIVE en-US intent classification": [
+    "linguistic_core"
+  ],
+  "coqa": [
+    "linguistic_core"
+  ],
+  "narrativebench": [
+    "linguistic_core"
+  ],
+  "narrativebench narrative-recall": [
+    "linguistic_core"
+  ],
+  "scidocs": [
+    "linguistic_core"
+  ],
+  "scirepeval": [
+    "linguistic_core"
+  ],
+  "emorynlp erc 7 class": [
+    "linguistic_core"
+  ],
+  "delta_nc": [
+    "linguistic_core",
+    "logical_reasoning"
+  ],
+  "svamp": [
+    "mathematics"
+  ],
+  "tabmwp": [
+    "mathematics"
+  ],
+  "thu-researchmath": [
+    "mathematics"
+  ],
+  "avazu chronological ctr": [
+    "applied_reasoning"
+  ],
+  "tsb ad m": [
+    "applied_reasoning"
+  ],
+  "tsb ad u": [
+    "applied_reasoning"
+  ],
+  "ucr time series classification archive 128 dataset rf zero shot feature extraction": [
+    "applied_reasoning"
+  ],
+  "failuresensoriq": [
+    "applied_reasoning"
+  ],
+  "analog-design-bench": [
+    "applied_reasoning"
+  ],
+  "razavi-bench": [
+    "applied_reasoning"
+  ],
+  "k-officebench": [
+    "applied_reasoning"
+  ],
+  "mmdm": [
+    "applied_reasoning"
+  ],
+  "gdpx-v1.0": [
+    "applied_reasoning",
+    "agentic"
+  ],
+  "work360": [
+    "applied_reasoning",
+    "agentic"
+  ],
+  "workgrade": [
+    "applied_reasoning",
+    "agentic"
+  ],
+  "draco": [
+    "applied_reasoning",
+    "agentic"
+  ],
+  "cohere-memory-usage-quality": [
+    "applied_reasoning",
+    "agentic"
+  ],
+  "hle-diamond": [
+    "applied_reasoning",
+    "knowledge"
+  ],
+  "creativework": [
+    "linguistic_core",
+    "agentic"
+  ],
+  "cua work mujoco": [
+    "agentic"
+  ],
+  "gameworld": [
+    "agentic"
+  ],
+  "meta world mt50": [
+    "agentic"
+  ],
+  "mind first person varied action spaces": [
+    "agentic"
+  ],
+  "mind third person varied action spaces": [
+    "agentic"
+  ],
+  "odysseys": [
+    "agentic"
+  ],
+  "qwenworldbench": [
+    "agentic"
+  ],
+  "bespokebench-edition-02": [
+    "software_engineering"
+  ],
+  "pmpp-hard": [
+    "software_engineering"
+  ],
+  "frontier bench v0 1": [
+    "software_engineering",
+    "agentic"
+  ],
+  "ci-memories-coverage": [
+    "safety"
+  ],
+  "ci-memories-violation": [
+    "safety"
+  ],
+  "cathedralbench": [
+    "safety",
+    "agentic"
+  ],
+  "cyberoffense": [
+    "safety",
+    "agentic"
+  ],
+  "kbl": [
+    "law"
+  ],
+  "epoch-ai mazebench": [
+    "logical_reasoning"
+  ],
+  "v3_Private_Eval": [
+    "logical_reasoning",
+    "agentic"
+  ],
+  "inference provider overall": [
+    "composite_index"
+  ],
+  "openresearch intelligence index": [
+    "composite_index"
+  ],
+  "kaggle abdulrhmanamr47 arabic-calligraphy-benchmark-v1": [
+    "humanities_and_social_sciences"
+  ],
+  "kaggle andrometocs new-ai-career-roles": [
+    "humanities_and_social_sciences"
+  ],
+  "kaggle rehearsals human-behavior-bench": [
+    "humanities_and_social_sciences"
+  ],
+  "kaggle andrometocs jwst-exoplanet-discovery-report-benchmark": [
+    "natural_sciences"
+  ],
+  "kaggle andrometocs spacetech-insurance-space-data-analytics-assets": [
+    "finance"
+  ],
+  "kaggle anuragksharma belief-override-benchmark": [
+    "cognition"
+  ],
+  "kaggle d1ff1cult11 cast-vfs-state-tracking": [
+    "cognition"
+  ],
+  "kaggle guruanu rapidrule-learn": [
+    "cognition"
+  ],
+  "kaggle hilarionhernandez felt-time-two-mode-benchmark": [
+    "cognition"
+  ],
+  "kaggle jakomina agi-challenge": [
+    "cognition"
+  ],
+  "kaggle joaopedrotocantins jp12026": [
+    "cognition"
+  ],
+  "kaggle mosesfisher socialscience": [
+    "cognition"
+  ],
+  "kaggle needless090 surface-structure-v5-6": [
+    "cognition"
+  ],
+  "kaggle selnour bench": [
+    "cognition"
+  ],
+  "kaggle sergeiborisovskii19 myb123": [
+    "cognition"
+  ],
+  "kaggle szaman96 vera-learning-benchmark": [
+    "cognition"
+  ],
+  "kaggle trexbytes does-your-model-knows-bounday": [
+    "cognition"
+  ],
+  "kaggle vishnuvaidyanathan reflex-core-continuum": [
+    "cognition"
+  ],
+  "kaggle wukunpeng adaptive-learning-benchmark-alb-v1-1": [
+    "cognition"
+  ],
+  "kaggle xinyueppp refsocial": [
+    "cognition"
+  ],
+  "kaggle ayeshaimr rlm-benchmark": [
+    "applied_reasoning"
+  ],
+  "kaggle brianyla unreal-benchmark": [
+    "applied_reasoning"
+  ],
+  "kaggle harishmachha llm-evalution-v01": [
+    "applied_reasoning"
+  ],
+  "kaggle kaggle icml-2025-experts": [
+    "applied_reasoning"
+  ],
+  "kaggle kaggle kaggles-task-tuesday-benchmark": [
+    "applied_reasoning"
+  ],
+  "kaggle neerajmax google-agi-evaluation": [
+    "applied_reasoning"
+  ],
+  "kaggle parkhazebkashaf llm-eda-test": [
+    "applied_reasoning"
+  ],
+  "kaggle tecchannn hdsbe": [
+    "applied_reasoning"
+  ],
+  "kaggle yangkuangou splitsense-b1-declarative-v1": [
+    "applied_reasoning"
+  ],
+  "kaggle benjaminbrumfield randombench-overall": [
+    "mathematics"
+  ],
+  "kaggle devanshshukla123 numerical-matched-filter": [
+    "mathematics"
+  ],
+  "kaggle frebrlghto0lho grh-bridge-kick-in-riemannskyp-mystery": [
+    "mathematics"
+  ],
+  "kaggle deeplumiere deepbench": [
+    "logical_reasoning"
+  ],
+  "kaggle jerodelvalle picnic-game": [
+    "logical_reasoning"
+  ],
+  "kaggle leonixis maze-run": [
+    "logical_reasoning"
+  ],
+  "kaggle merishav143 myopic-maze": [
+    "logical_reasoning"
+  ],
+  "kaggle vishnuvardhan33 bright-eye-queues": [
+    "logical_reasoning"
+  ],
+  "kaggle vishnuvardhan33 first-benchmark": [
+    "logical_reasoning"
+  ],
+  "kaggle gugulothnavya birdsnameidentifier": [
+    "multimodal"
+  ],
+  "kaggle parthvaghelap recognize-human-being": [
+    "multimodal"
+  ],
+  "kaggle huikang huikang-bench": [
+    "knowledge"
+  ],
+  "kaggle jahyee aleph-bench": [
+    "linguistic_core"
+  ],
+  "kaggle rawthil are-you-talking-to-me": [
+    "linguistic_core"
+  ],
+  "kaggle studybeetutoring strata": [
+    "linguistic_core"
+  ],
+  "kaggle tobi2x fos1": [
+    "linguistic_core"
+  ],
+  "kaggle karmendra8386 cost-per-correct": [
+    "agentic"
+  ],
+  "kaggle karmendra8386 cost-per-correct-v2": [
+    "agentic"
+  ],
+  "kaggle ryanbrodericksnick teds-benchmark": [
+    "hallucination"
+  ],
+  "kaggle sauravdas101 curveball-identification": [
+    "natural_sciences"
+  ],
+  "kaggle smartmanoj simple-bench-public-set": [
+    "commonsense_reasoning"
+  ],
+  "kaggle akanshgawade biasbuster": [
+    "safety"
+  ],
+  "cellgemma report dong unseen perturbation": [
+    "natural_sciences"
+  ],
+  "cellgemma report emeraldbay unseen perturbation": [
+    "natural_sciences"
+  ],
+  "cellgemma report l1000 unseen perturbation": [
+    "natural_sciences"
+  ],
+  "cellgemma report nadig replogle hepg2 unseen perturbation": [
+    "natural_sciences"
+  ],
+  "cellgemma report nadig replogle jurkat unseen perturbation": [
+    "natural_sciences"
+  ],
+  "cellgemma report nadig replogle k562 unseen perturbation": [
+    "natural_sciences"
+  ],
+  "cellgemma report nadig replogle rpe1 unseen perturbation": [
+    "natural_sciences"
+  ],
+  "cellgemma report parse unseen perturbation": [
+    "natural_sciences"
+  ],
+  "cellgemma report sciplex unseen perturbation": [
+    "natural_sciences"
+  ],
+  "cellgemma report tahoe unseen perturbation": [
+    "natural_sciences"
+  ],
+  "cellgemma report vcc unseen perturbation": [
+    "natural_sciences"
   ]
 }
